@@ -5,8 +5,7 @@
 #   2. publishes the framework-dependent app into payload/app;
 #   3. copies the .NET 10 desktop runtime it carries into payload/runtime, from the SDK's packs or from a
 #      folder you pass in, so the installer can fall back to it on a machine that has none;
-#   4. zips both into src/GhNvda.Installer/payload.zip, where the installer project embeds it as a
-#      resource (the project's Exists() condition is relative to the project folder, not the repo root);
+#   4. zips both into payload.zip at the repo root and builds the installer, which embeds it;
 #   5. copies the single executable to dist\GhNvda-Setup-<version>-win-x64.exe.
 #
 # Nothing here downloads anything: the runtime has to be on the machine that builds the release, and the
@@ -27,7 +26,7 @@ if ([string]::IsNullOrWhiteSpace($version)) { throw 'Directory.Build.props has n
 $payload = Join-Path $root 'payload'
 $appPayload = Join-Path $payload 'app'
 $runtimePayload = Join-Path $payload 'runtime'
-$zip = Join-Path $root 'src/GhNvda.Installer/payload.zip'
+$zip = Join-Path $root 'payload.zip'
 $dist = Join-Path $root 'dist'
 
 if (Test-Path $payload) { Remove-Item $payload -Recurse -Force }

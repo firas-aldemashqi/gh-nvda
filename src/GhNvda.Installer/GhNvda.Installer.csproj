@@ -27,8 +27,8 @@
     one file. A developer build without it still compiles and runs: the installer then says, in Arabic,
     that it carries no payload.
   -->
-  <ItemGroup Condition="Exists('payload.zip')">
-    <EmbeddedResource Include="payload.zip" LogicalName="GhNvda.Installer.payload.zip" />
+  <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)..\..\payload.zip')">
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)..\..\payload.zip" LogicalName="GhNvda.Installer.payload.zip" />
   </ItemGroup>
 
 </Project>
