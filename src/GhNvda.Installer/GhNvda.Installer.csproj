@@ -21,4 +21,14 @@
     <ProjectReference Include="..\GhNvda.Services\GhNvda.Services.csproj" />
   </ItemGroup>
 
+  <!--
+    The release build puts payload.zip here: the framework-dependent app and the runtime it falls back to,
+    zipped by tools/make-release.ps1. It is embedded rather than shipped beside the exe so the release is
+    one file. A developer build without it still compiles and runs: the installer then says, in Arabic,
+    that it carries no payload.
+  -->
+  <ItemGroup Condition="Exists('payload.zip')">
+    <EmbeddedResource Include="payload.zip" LogicalName="GhNvda.Installer.payload.zip" />
+  </ItemGroup>
+
 </Project>

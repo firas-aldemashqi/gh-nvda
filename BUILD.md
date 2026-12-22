@@ -81,10 +81,13 @@ dotnet build GhNvda.sln -p:EnableWindowsTargeting=true
 
 ### المنصّب
 
+الإصدار ملف واحد: `GhNvda-Setup-<version>-win-x64.exe`، جوّاته التطبيق والـruntime اللي بيرجع له، فما في شي تفكّه بإيدك ولا مجلد تحطه جنبه.
+
 ```
-dotnet build src\GhNvda.Installer\GhNvda.Installer.csproj -c Release
-src\GhNvda.Installer\bin\Release\net10.0-windows\GhNvda.Installer.exe
+powershell -File tools\make-release.ps1
 ```
+
+السكربت بينشر التطبيق framework-dependent، وبينسخ الـruntime اللي معه، وبيزبّط التنين جوّا المنصّب كمورد مضمّن، وبيسيب الملف الواحد بمجلد `dist\`. وبتقدر تجرّب المنصّب بلا إصدار كامل إذا حطيت مجلد `payload` (فيه `app\` و`runtime\`) جنب الـexe.
 
 المنصّب بيطلب صلاحيات المدير (بالمانيفست)، وبيبني التطبيق بـ `C:\Program Files\GhNvda`، وبيضيف اختصار بقائمة ابدأ واختصار على سطح المكتب، وبيكتب مدخل إزالة التثبيت تحت `HKLM`. ما بيلمس `%LOCALAPPDATA%\GhNvda` أبداً، يعني الإعدادات والسجل بيضلّوا بعد أي إعادة تثبيت.
 
@@ -162,10 +165,16 @@ dotnet build GhNvda.sln -p:EnableWindowsTargeting=true
 
 ### Installer
 
+A release is one file: `GhNvda-Setup-<version>-win-x64.exe`. It carries the app and the .NET runtime it
+falls back to inside itself, so there is nothing to extract by hand and nothing to keep beside it.
+
 ```
-dotnet build src\GhNvda.Installer\GhNvda.Installer.csproj -c Release
-src\GhNvda.Installer\bin\Release\net10.0-windows\GhNvda.Installer.exe
+powershell -File tools\make-release.ps1
 ```
+
+The script publishes the framework-dependent app, copies the runtime it carries, zips both into the
+installer as an embedded resource, and leaves the single executable in `dist\`. To try the installer
+without a release build, put a `payload` folder (`app\` and `runtime\`) beside the built exe and run it.
 
 The installer asks for elevation (its manifest is `requireAdministrator`), copies the app to `C:\Program Files\GhNvda`, adds a Start menu shortcut and a desktop shortcut, and writes the uninstall entry under `HKLM\...\Uninstall\GhNvda`. It never touches `%LOCALAPPDATA%\GhNvda`, so settings and logs survive a reinstall.
 
@@ -285,7 +294,7 @@ issue-detail screens. The Arabic catalog holds 486 keys, generated into `Ar.g.cs
 generated constants agree key for key.
 
 `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true` reports 0 warnings and
-0 errors, and `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj` runs 168 tests, all passing.
+0 errors, and `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj` runs 176 tests, all passing.
 
 What that does not prove: the app has never run on this machine (no Windows desktop), DPAPI has never
 executed, and nothing has been tried against the live GitHub API. NOTES.md section 13 lists the merge
@@ -297,6 +306,6 @@ decisions and the rest of what is unverified.
 كتالوج النصوص فيه 486 مفتاح، ومولّد من `Resources/strings.ar.json` عبر `tools/generate-ar.py`، وفاحصه
 أخضر، واختبارات الكتالوج بتتأكد إنه كل مفتاح بالملف إله ثابت مولّد وبالعكس.
 
-البناء بـ `-warnaserror` بيطلع صفر تحذيرات وصفر أخطاء، والاختبارات 168 كلها ناجحة. بس التطبيق ما اشتغل
+البناء بـ `-warnaserror` بيطلع صفر تحذيرات وصفر أخطاء، والاختبارات 176 كلها ناجحة. بس التطبيق ما اشتغل
 هون (ما في ويندوز)، وDPAPI ما اشتغل، وما انبعت ولا طلب حقيقي على GitHub. القسم 13 من NOTES.md فيه قرارات
 الدمج وكل اللي لسا بدو تحقق.

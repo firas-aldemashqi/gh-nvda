@@ -13,7 +13,6 @@ namespace GhNvda.Installer;
 /// </summary>
 public partial class MainWindow : Window
 {
-    private readonly InstallEngine _engine;
     private readonly bool _uninstallMode;
 
     /// <summary>Creates the window in install mode, or in uninstall mode when the argument asks for it.</summary>
@@ -22,7 +21,6 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         _uninstallMode = uninstallMode;
-        _engine = new InstallEngine(Path.Combine(AppContext.BaseDirectory, "payload"));
 
         Localize();
         Wire();
@@ -76,14 +74,20 @@ public partial class MainWindow : Window
         {
             if (install)
             {
+                // The payload lives inside this executable. It is unpacked into a temporary folder of our
+                // own, installed from there, and removed again in the finally below, whether the install
+                // finishes, fails or is cancelled.
+                using var payload = EmbeddedPayload.Open();
+                var engine = new InstallEngine(payload.Directory);
+
                 // The plan is said before anything is copied: which runtime was found, and whether the
                 // app will use it or carry its own into the install folder.
-                _engine.Install(progress, plan => ShowStatus(DescribePlan(plan)));
+                engine.Install(progress, plan => ShowStatus(DescribePlan(plan)));
                 ShowStatus(Ar.Install.Done);
             }
             else
             {
-                _engine.Uninstall(progress);
+                new InstallEngine(AppContext.BaseDirectory).Uninstall(progress);
                 ShowStatus(Ar.Install.UninstallDone);
             }
         }

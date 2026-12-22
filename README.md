@@ -17,7 +17,7 @@ and the install path rules in place.
 - **Strings:** `Resources/strings.ar.json` is the only file with visible text. After editing it run
   `python tools/generate-ar.py` and build. Never put Arabic text in code.
 
-Current state: it compiles with zero warnings and 168 tests pass. A signed-in account opens its
+Current state: it compiles with zero warnings and 176 tests pass. A signed-in account opens its
 repositories and their issues from GitHub, and the demo session opens the same screens with no
 connection at all. Nothing on screen is invented: when a service fails, the screen says so in Arabic and
 the log records it. NOTES.md section 13 says what is verified and what is not.

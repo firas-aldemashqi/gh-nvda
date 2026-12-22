@@ -261,7 +261,7 @@ another app.
 
 `dotnet test src/GhNvda.Tests` runs on any machine: Contracts and Services target plain `net10.0` and
 the tests stub `HttpMessageHandler`, so nothing touches the network. 108 tests passed for this side
-alone; the merged tree runs 168. The device flow, the polling interval, `slow_down`, `expired_token`,
+alone; the merged tree runs 176. The device flow, the polling interval, `slow_down`, `expired_token`,
 `access_denied`, `device_flow_disabled`, the pasted token, the token store, the classification of every
 status code, the retry rules, the ETag path, the repository mapping, the issue mapping and session
 renewal are all covered.
@@ -381,7 +381,7 @@ read on both sides and combined; none was overwritten.
 **Numbers from this tree**
 
 - `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true`: 0 warnings, 0 errors.
-- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 168 passed, 0 failed, 0 skipped.
+- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 176 passed, 0 failed, 0 skipped.
 - Every test name from both sides is still present (108 and 64 respectively, 48 of them shared); the 8
   extra are new checks for the merged issue service: the detail mapping, the four sorts, the cursor, the
   second comment page, and an issue the account cannot see.
@@ -580,3 +580,42 @@ machine: the detection is pure over a version list, and the manifest is pure ove
   a decision on whether the update replaces the app files in place or hands off to the installer. None of
   that is built here, and nothing in this tree closes the door on it: the version, the asset name and the
   install layout are the three things it needs, and all three are fixed.
+
+## 18. One file: the payload lives inside the installer
+
+The release asset is now a single executable, `GhNvda-Setup-<version>-win-x64.exe`: no zip, no folder, no
+extraction step. Everything it installs is inside it.
+
+**How it is put together.** `tools/make-release.ps1` publishes the framework-dependent app into
+`payload/app`, copies the .NET 10 desktop runtime it carries into `payload/runtime`, zips the two into
+`payload.zip`, and builds the installer with that zip embedded as `GhNvda.Installer.payload.zip`. A build
+without the zip still compiles; the installer then says in Arabic that it carries no payload instead of
+installing half an app.
+
+**What happens when it runs.** `EmbeddedPayload.Open()` unpacks the payload into a folder it creates under
+the user's own temporary directory (`GhNvda-Setup-<guid>`), the engine installs from that folder, and the
+folder is deleted in a `finally`, so a failed or cancelled install cleans up as well. A developer's
+`payload/` folder beside the exe still wins when it exists, which is how the installer is tested without
+repacking.
+
+**Why that extraction is safe.** The folder is created under `%TEMP%`, which Windows already restricts to
+the signed-in user, with a fresh GUID in the name and never a fixed one, so there is nothing for another
+process to pre-create or swap. Every entry is checked before it is written: a rooted path, a drive letter
+or a `..` segment is refused rather than trusted, and the resolved path must still sit under the extraction
+folder. A run that is killed leaves its folder behind; `PayloadExtractor.SweepLeftovers` deletes folders
+that carry this installer's prefix and nothing else, and it runs before an install starts.
+
+**What the single file costs.** Said plainly, because it is a real trade:
+
+- **Antivirus reputation.** A fresh, unsigned installer that unpacks a runtime and writes an executable is
+  a shape heuristics look at closely, and SmartScreen reputation is earned per file and per signature, so a
+  new version starts close to zero again. Expect a warning on the first downloads until the binary builds
+  reputation, or until it is code-signed. This is the main cost, and it is not something the code can fix.
+- **Startup time.** The payload is extracted before the first file is installed: roughly the size of the
+  payload, once, plus the temporary disk space to hold it until the install ends.
+- **Temporary space.** About the size of the payload must be free under `%TEMP%` during the install. It is
+  removed afterwards, and a leftover is swept on the next run.
+- **Support.** The payload cannot be inspected without unpacking the exe, so a support case about the
+  payload needs the release build's script rather than the shipped file.
+
+The alternative that avoids all four is a zip or an MSI, which is exactly what the user did not want.
