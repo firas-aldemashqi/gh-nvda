@@ -64,14 +64,22 @@ Compress-Archive -Path (Join-Path $payload '*') -DestinationPath $zip -Compressi
 if (-not (Test-Path $zip)) { throw 'the payload archive was not written' }
 
 Write-Host 'building the installer with the payload inside it'
-dotnet build 'src/GhNvda.Installer/GhNvda.Installer.csproj' -c $Configuration -p:EnableWindowsTargeting=true
-if ($LASTEXITCODE -ne 0) { throw 'installer build failed' }
+# One file that runs on a machine with no .NET at all: a plain build leaves the payload in
+# GhNvda.Installer.dll and the .exe as a 160 KB apphost, and a framework-dependent exe cannot start on
+# the very machine the carried runtime exists for.
+$publishDir = Join-Path $root 'out/installer'
+if (Test-Path $publishDir) { Remove-Item $publishDir -Recurse -Force }
+dotnet publish 'src/GhNvda.Installer/GhNvda.Installer.csproj' -c $Configuration -r win-x64 --self-contained true `
+    -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+    -o $publishDir
+if ($LASTEXITCODE -ne 0) { throw 'installer publish failed' }
 
-$built = Join-Path $root "src/GhNvda.Installer/bin/$Configuration/net10.0-windows/GhNvda.Installer.exe"
+$built = Join-Path $publishDir 'GhNvda.Installer.exe'
 if (-not (Test-Path $built)) { throw "the installer was not built at $built" }
 
 $asset = Join-Path $dist "GhNvda-Setup-$version-win-x64.exe"
 Copy-Item $built $asset -Force
+Remove-Item $publishDir -Recurse -Force
 
 # The payload is a build input, not something to commit or ship beside the release.
 Remove-Item $zip -Force
