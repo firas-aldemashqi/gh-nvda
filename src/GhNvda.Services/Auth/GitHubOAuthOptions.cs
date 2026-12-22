@@ -8,14 +8,22 @@ namespace GhNvda.Services.Auth;
 /// because the device flow does not need it and a desktop app must never ship one.
 /// https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps#device-flow
 ///
-/// The id is configuration, not code: it is read from <see cref="ClientIdVariable"/> so a build never
-/// carries a value nobody can check, and a missing id produces a clear failure instead of a sign-in
-/// that cannot work. BUILD.md says how to register the app and set it.
+/// The client id is public by design: it identifies the app, and the device flow needs no client secret,
+/// so shipping it in the build is safe and it is what makes a first run work with nothing to configure.
+/// <see cref="DefaultClientId"/> is the GhNvda app registered on the owner's account. A build for a
+/// different app overrides it with <see cref="ClientIdVariable"/>; an empty override falls back to the
+/// default rather than to a sign-in that cannot start.
 /// </summary>
 public sealed class GitHubOAuthOptions
 {
-    /// <summary>The environment variable that holds the OAuth app's client id.</summary>
+    /// <summary>The environment variable that overrides the built-in client id.</summary>
     public const string ClientIdVariable = "GHNVDA_OAUTH_CLIENT_ID";
+
+    /// <summary>
+    /// The client id this build signs in as: the GhNvda OAuth app, with the device flow enabled. It is a
+    /// public identifier, not a secret, and it is here so a first run needs no environment at all.
+    /// </summary>
+    public const string DefaultClientId = "Ov23lich73Y2clEB65Tj";
 
     /// <summary>Creates the options for one client id.</summary>
     public GitHubOAuthOptions(string clientId)
@@ -38,7 +46,16 @@ public sealed class GitHubOAuthOptions
     /// <summary>True when a sign-in can start at all.</summary>
     public bool HasClientId => !string.IsNullOrWhiteSpace(ClientId);
 
-    /// <summary>Reads the client id from the environment, so no build carries a hard-coded value.</summary>
+    /// <summary>
+    /// Reads the client id: the environment variable when it holds a value, otherwise the built-in one.
+    /// </summary>
     public static GitHubOAuthOptions FromEnvironment() =>
-        new(Environment.GetEnvironmentVariable(ClientIdVariable) ?? string.Empty);
+        new(Resolve(Environment.GetEnvironmentVariable(ClientIdVariable)));
+
+    /// <summary>
+    /// The client id a build should use: a configured value when there is one, the built-in default
+    /// otherwise. Kept separate from the environment so the rule is testable without touching the process.
+    /// </summary>
+    public static string Resolve(string? configured) =>
+        string.IsNullOrWhiteSpace(configured) ? DefaultClientId : configured.Trim();
 }

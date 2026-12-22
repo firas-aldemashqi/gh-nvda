@@ -191,26 +191,25 @@ Keep the checkout on a Latin path such as `D:\projects\gh-nvda`. A few build too
 
 ---
 
-## تهيئة تسجيل الدخول / Signing in to GitHub
+## تسجيل الدخول / Signing in to GitHub
 
 ### بالعربي
 
-التطبيق بيسجّل الدخول بـ device flow، وهاد بيحتاج معرّف تطبيق OAuth من GitHub. مرة وحدة بس:
+ما في شي تجهّزه. التطبيق مبني بمعرّف تطبيق OAuth تبع GhNvda، وبيعمل تسجيل دخول مباشرة:
 
-1. افتح <https://github.com/settings/applications/new>.
-2. سمّ التطبيق `GhNvda`، وحط أي رابط في Homepage URL (ما بينستعمل).
-3. بعد ما تنشئه، افتح إعدادات التطبيق وفعّل **Enable Device Flow**.
-4. خد **Client ID**. ما بدك الـ client secret.
+1. افتح التطبيق واضغط «تسجيل الدخول».
+2. بيعطيك رمز من ثمانية محارف ورابط <https://github.com/login/device>.
+3. افتح الرابط من أي جهاز، دخّل الرمز، ووافق على الصلاحيات.
 
-بعدها حط المعرّف بمتغيّر بيئة اسمه `GHNVDA_OAUTH_CLIENT_ID`:
+المعرّف مش سر: هو بيعرّف التطبيق بس، وdevice flow ما بيحتاج client secret أصلاً. ولهيك هو مبني بالكود.
+
+إذا بدك تبني نسخة بتطبيق OAuth تاني، حط معرّفك بمتغيّر بيئة، وهو بيغلب المدمج:
 
 ```
-setx GHNVDA_OAUTH_CLIENT_ID "المعرّف-هون"
+setx GHNVDA_OAUTH_CLIENT_ID "معرّفك-هون"
 ```
 
-سكّر نافذة الأوامر وافتح وحدة جديدة، وبعدها شغّل `run.cmd`.
-
-إذا ما كان المعرّف مضبوط، زر «تسجيل الدخول» بيرجّع رسالة عربية واضحة إنه التطبيق غير مهيّأ، وما بيبعت ولا طلب لـ GitHub.
+سكّر نافذة الأوامر وافتح وحدة جديدة، وبعدها شغّل `run.cmd`. وإذا المتغيّر فاضي أو مسافات بس، التطبيق بيرجع للمعرّف المدمج.
 
 الرمز بينحفظ مشفّر بـ DPAPI لحساب ويندوز الحالي، بملف واحد لكل حساب تحت:
 
@@ -222,22 +221,23 @@ setx GHNVDA_OAUTH_CLIENT_ID "المعرّف-هون"
 
 ### In English
 
-The app signs in with the OAuth **device flow**, which needs one value from GitHub: the client id of a
-registered OAuth app.
+Nothing to configure. The build carries the GhNvda OAuth app's client id, so a first run signs in:
 
-1. Open <https://github.com/settings/applications/new>.
-2. Name it `GhNvda`; the Homepage URL can be anything, it is never used.
-3. After creating it, open the app's settings and enable **Enable Device Flow**.
-4. Copy the **Client ID**. The client secret is not needed and must never be shipped.
+1. Open the app and choose **Sign in**.
+2. It shows an eight-character code and <https://github.com/login/device>.
+3. Open that page anywhere, enter the code, and approve the scopes.
 
-Set the id in the environment before starting the app:
+The client id is not a secret: it identifies the app, and the device flow needs no client secret, which
+is why it ships in the build.
+
+To build against a different OAuth app, set its id in the environment; it overrides the built-in one:
 
 ```
 setx GHNVDA_OAUTH_CLIENT_ID "your-client-id"
 ```
 
-Open a new terminal afterwards, then `run.cmd`. Without the id the sign-in button reports, in Arabic,
-that the app is not configured, and no request is sent.
+Open a new terminal afterwards, then `run.cmd`. An empty or blank variable falls back to the built-in id
+rather than to a sign-in that cannot start.
 
 The token is stored DPAPI-encrypted for the current Windows account, one file per account under
 `%LOCALAPPDATA%\GhNvda\credentials`, so a copied file is unreadable elsewhere. No log line ever
@@ -262,7 +262,7 @@ issue-detail screens. The Arabic catalog holds 486 keys, generated into `Ar.g.cs
 generated constants agree key for key.
 
 `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true` reports 0 warnings and
-0 errors, and `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj` runs 148 tests, all passing.
+0 errors, and `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj` runs 155 tests, all passing.
 
 What that does not prove: the app has never run on this machine (no Windows desktop), DPAPI has never
 executed, and nothing has been tried against the live GitHub API. NOTES.md section 13 lists the merge
@@ -274,6 +274,6 @@ decisions and the rest of what is unverified.
 كتالوج النصوص فيه 486 مفتاح، ومولّد من `Resources/strings.ar.json` عبر `tools/generate-ar.py`، وفاحصه
 أخضر، واختبارات الكتالوج بتتأكد إنه كل مفتاح بالملف إله ثابت مولّد وبالعكس.
 
-البناء بـ `-warnaserror` بيطلع صفر تحذيرات وصفر أخطاء، والاختبارات 148 كلها ناجحة. بس التطبيق ما اشتغل
+البناء بـ `-warnaserror` بيطلع صفر تحذيرات وصفر أخطاء، والاختبارات 155 كلها ناجحة. بس التطبيق ما اشتغل
 هون (ما في ويندوز)، وDPAPI ما اشتغل، وما انبعت ولا طلب حقيقي على GitHub. القسم 13 من NOTES.md فيه قرارات
 الدمج وكل اللي لسا بدو تحقق.

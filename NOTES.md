@@ -208,14 +208,16 @@ an issue service. The placeholder switches are gone and the placeholder client, 
 issue service and in-memory token store are deleted. What is left of that era is
 `PlaceholderAuthService`, which is the demo session the shell is inspected with (`--demo`).
 
-### The one thing that has to be configured
+### The one thing that used to have to be configured
 
-**An OAuth app client id.** `GitHubAuthService` reads `GHNVDA_OAUTH_CLIENT_ID` through
-`GitHubOAuthOptions.FromEnvironment()`, and with no id a sign-in reports `Error.NotConfigured` in
-Arabic instead of failing somewhere deeper. The app must be registered at
-https://github.com/settings/applications/new with **device flow enabled** (OAuth apps: the app's
-settings page; the docs call it out in the device-flow section). BUILD.md has the steps. No client
-secret is used or stored: the device flow does not need one, and a desktop app must never carry one.
+**The OAuth app client id, now built in.** `GitHubAuthOptions.FromEnvironment()` reads
+`GHNVDA_OAUTH_CLIENT_ID` when it holds a value and otherwise falls back to `DefaultClientId`, the GhNvda
+OAuth app registered on the owner's account, so a first run needs no environment at all. The id is public:
+it identifies the app, the device flow needs no client secret, and shipping it is what makes the app
+usable out of the box. A build for a different app overrides it with the variable; a blank variable falls
+back to the built-in id instead of failing with `Error.NotConfigured`, which is now reached only when a
+build is deliberately made with an empty id. BUILD.md says how to sign in, and how to point a build at
+another app.
 
 ### Decisions this pass made
 
@@ -259,7 +261,7 @@ secret is used or stored: the device flow does not need one, and a desktop app m
 
 `dotnet test src/GhNvda.Tests` runs on any machine: Contracts and Services target plain `net10.0` and
 the tests stub `HttpMessageHandler`, so nothing touches the network. 108 tests passed for this side
-alone; the merged tree runs 148. The device flow, the polling interval, `slow_down`, `expired_token`,
+alone; the merged tree runs 155. The device flow, the polling interval, `slow_down`, `expired_token`,
 `access_denied`, `device_flow_disabled`, the pasted token, the token store, the classification of every
 status code, the retry rules, the ETag path, the repository mapping, the issue mapping and session
 renewal are all covered.
@@ -379,7 +381,7 @@ read on both sides and combined; none was overwritten.
 **Numbers from this tree**
 
 - `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true`: 0 warnings, 0 errors.
-- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 148 passed, 0 failed, 0 skipped.
+- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 155 passed, 0 failed, 0 skipped.
 - Every test name from both sides is still present (108 and 64 respectively, 48 of them shared); the 8
   extra are new checks for the merged issue service: the detail mapping, the four sorts, the cursor, the
   second comment page, and an issue the account cannot see.
