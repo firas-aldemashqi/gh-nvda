@@ -177,7 +177,7 @@ public partial class SignInView : UserControl, IScreen
     {
         if (result.Succeeded && result.Account is { } account)
         {
-            var text = Strings.Format(Ar.Auth.SignIn.Success, account.DisplayLabel);
+            var text = Strings.Format(Ar.Auth.SignIn.Success, Bidi.Isolate(account.DisplayLabel));
             ShowStatus(text);
             AnnouncementRequested?.Invoke(this, new AnnouncementRequest(text, AnnouncementPriority.Polite));
             SignedIn?.Invoke(account);

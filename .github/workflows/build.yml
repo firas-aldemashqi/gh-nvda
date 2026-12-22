@@ -28,9 +28,11 @@ jobs:
       - name: Test
         run: dotnet test GhNvda.sln -c Debug --no-build --logger "trx;LogFileName=tests.trx"
 
-      - name: Capture screenshots
+      # Not best effort any more: the step photographs the sign-in window and the shell, and fails when
+      # either one is missing, empty, or not right-to-left. A green run therefore means the pixels were
+      # looked at, not that the app merely compiled.
+      - name: Capture screenshots and prove the direction
         id: screenshots
-        continue-on-error: true
         shell: pwsh
         run: ./tools/capture-screenshots.ps1
 
@@ -40,7 +42,7 @@ jobs:
         with:
           name: screenshots
           path: screenshots
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - name: Upload test results
         if: always()

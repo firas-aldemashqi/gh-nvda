@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using GhNvda.App.Accessibility;
 using GhNvda.Contracts.Localization;
 
 namespace GhNvda.App.Controls;
@@ -22,10 +23,12 @@ public static class ConfirmDialog
             Height = 280,
             MinWidth = 380,
             MinHeight = 200,
-            FlowDirection = FlowDirection.RightToLeft,
             WindowStartupLocation = owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner,
             ShowInTaskbar = false,
         };
+
+        // Direction and language come from the one place that owns them, not from a literal here.
+        Rtl.Apply(window);
 
         if (owner is not null)
         {

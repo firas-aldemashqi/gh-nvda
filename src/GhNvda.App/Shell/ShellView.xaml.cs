@@ -369,11 +369,11 @@ public partial class ShellView : UserControl
 
         parts.Add(Strings.Format(
             Ar.Status.Repository,
-            _currentRepository is { } repository ? repository.FullName : Ar.Status.NoRepository));
+            _currentRepository is { } repository ? Bidi.Isolate(repository.FullName) : Ar.Status.NoRepository));
 
         if (_currentIssue is { } issue)
         {
-            parts.Add(Strings.Format(Ar.Status.Issue, NumberText.Format(issue.Number)));
+            parts.Add(Strings.Format(Ar.Status.Issue, Bidi.Isolate(NumberText.Format(issue.Number))));
         }
         parts.Add(Strings.Format(Ar.Status.Connection, Ar.App.Status.Offline));
 

@@ -19,11 +19,13 @@ public static class RepositoryText
             ? Ar.Repo.List.Visibility.Private
             : Ar.Repo.List.Visibility.Public;
 
+        // The full name, the branch-like words and the date are Latin runs inside an Arabic sentence:
+        // isolating them keeps their own order and stops the sentence around them from moving them.
         return Strings.Format(
             Ar.Repo.List.Item.A11y,
-            repository.FullName,
+            Bidi.Isolate(repository.FullName),
             visibility,
-            DateText.Format(repository.UpdatedAt));
+            Bidi.Isolate(DateText.Format(repository.UpdatedAt)));
     }
 
     /// <summary>The element id a screen restores focus to for this repository.</summary>

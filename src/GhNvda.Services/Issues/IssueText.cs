@@ -19,11 +19,11 @@ public static class IssueText
 
         return Strings.Format(
             Ar.Issue.List.Item.A11y,
-            NumberText.Format(issue.Number),
-            issue.Title,
-            issue.AuthorLogin,
+            Bidi.Isolate(NumberText.Format(issue.Number)),
+            Bidi.Isolate(issue.Title),
+            Bidi.Isolate(issue.AuthorLogin),
             CommentCount(issue.CommentCount),
-            Strings.Format(Ar.Issue.List.Item.Updated, DateText.Format(issue.UpdatedAt)));
+            Strings.Format(Ar.Issue.List.Item.Updated, Bidi.Isolate(DateText.Format(issue.UpdatedAt))));
     }
 
     /// <summary>The count of comments as a short Arabic phrase, including the "no comments" case.</summary>
@@ -49,7 +49,7 @@ public static class IssueText
 
     /// <summary>The line that names the repository an issue belongs to.</summary>
     public static string RepositoryLine(string fullName) =>
-        Strings.Format(Ar.Issue.List.Repository, fullName);
+        Strings.Format(Ar.Issue.List.Repository, Bidi.Isolate(fullName));
 
     /// <summary>
     /// The metadata block of the detail screen: state, who opened it and when, when it changed, labels,
@@ -62,20 +62,20 @@ public static class IssueText
         var lines = new List<string>
         {
             Strings.Format(Ar.Common.Label.Line, Ar.Issue.Detail.State.Label, StateName(issue.State, issue.StateReason)),
-            Strings.Format(Ar.Issue.View.OpenedBy, issue.AuthorLogin, DateText.Format(issue.CreatedAt)),
-            Strings.Format(Ar.Issue.Detail.Updated, DateText.Format(issue.UpdatedAt)),
+            Strings.Format(Ar.Issue.View.OpenedBy, Bidi.Isolate(issue.AuthorLogin), Bidi.Isolate(DateText.Format(issue.CreatedAt))),
+            Strings.Format(Ar.Issue.Detail.Updated, Bidi.Isolate(DateText.Format(issue.UpdatedAt))),
             Strings.Format(
                 Ar.Common.Label.Line,
                 Ar.Issue.View.Labels,
-                issue.Labels.Count == 0 ? Ar.Issue.View.NoLabels : Join(issue.Labels)),
+                issue.Labels.Count == 0 ? Ar.Issue.View.NoLabels : Bidi.Isolate(Join(issue.Labels))),
             Strings.Format(
                 Ar.Common.Label.Line,
                 Ar.Issue.View.Assignees,
-                issue.Assignees.Count == 0 ? Ar.Issue.View.NoAssignees : Join(issue.Assignees)),
+                issue.Assignees.Count == 0 ? Ar.Issue.View.NoAssignees : Bidi.Isolate(Join(issue.Assignees))),
             Strings.Format(
                 Ar.Common.Label.Line,
                 Ar.Issue.View.Milestone,
-                string.IsNullOrWhiteSpace(issue.MilestoneTitle) ? Ar.Issue.View.NoMilestone : issue.MilestoneTitle!),
+                string.IsNullOrWhiteSpace(issue.MilestoneTitle) ? Ar.Issue.View.NoMilestone : Bidi.Isolate(issue.MilestoneTitle!)),
             Strings.Format(Ar.Common.Label.Line, Ar.Issue.View.Comments.Title, CommentCount(issue.Comments.Count)),
         };
 
@@ -89,9 +89,9 @@ public static class IssueText
 
         return Strings.Format(
             Ar.Issue.Detail.Comment.A11y,
-            NumberText.Format(oneBasedIndex),
-            comment.AuthorLogin,
-            DateText.Format(comment.CreatedAt));
+            Bidi.Isolate(NumberText.Format(oneBasedIndex)),
+            Bidi.Isolate(comment.AuthorLogin),
+            Bidi.Isolate(DateText.Format(comment.CreatedAt)));
     }
 
     /// <summary>The element id a screen restores focus to for this issue.</summary>

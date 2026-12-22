@@ -2,7 +2,9 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:controls="clr-namespace:GhNvda.App.Controls"
-             PreviewKeyDown="OnPreviewKeyDown">
+             PreviewKeyDown="OnPreviewKeyDown"
+             FlowDirection="RightToLeft"
+             Language="ar-SY">
     <!--
         The issue detail, hosted in the detail region. Every block of text is a read-only field a reader
         can enter, arrow through and copy; nothing is drawn by hand. Tab order runs top to bottom:

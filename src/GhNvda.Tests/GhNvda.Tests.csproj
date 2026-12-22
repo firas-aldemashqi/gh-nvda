@@ -2,7 +2,7 @@
 
   <!--
     Tests for the foundation. WP9 grows this project; the files here are the checks that must pass
-    before a later work package can claim its strings, its digits or its log are correct.
+    before a later work package can claim its strings, its digits, its direction or its log are correct.
   -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -24,6 +24,19 @@
 
   <ItemGroup>
     <None Include="..\..\Resources\strings.ar.json" Link="Resources\strings.ar.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!--
+    The app's XAML and the three files that own a window, copied next to the tests. They cannot be
+    referenced as a project: the app targets net10.0-windows and these tests run anywhere. Reading them
+    as files is what lets a test hold the direction in place on a machine with no WPF.
+  -->
+  <ItemGroup>
+    <None Include="..\GhNvda.App\**\*.xaml" Link="AppXaml\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\GhNvda.Installer\**\*.xaml" Link="InstallerXaml\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\GhNvda.App\App.xaml.cs" Link="AppSource\App.xaml.cs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\GhNvda.App\Controls\ConfirmDialog.cs" Link="AppSource\ConfirmDialog.cs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\GhNvda.App\Controls\ErrorDialog.cs" Link="AppSource\ErrorDialog.cs" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

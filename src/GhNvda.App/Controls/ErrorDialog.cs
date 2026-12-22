@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using GhNvda.App.Accessibility;
 using GhNvda.Contracts.Localization;
 using GhNvda.Contracts.Models;
 
@@ -27,10 +28,12 @@ public static class ErrorDialog
             Height = 460,
             MinWidth = 420,
             MinHeight = 280,
-            FlowDirection = FlowDirection.RightToLeft,
             WindowStartupLocation = owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner,
             ShowInTaskbar = false,
         };
+
+        // Direction and language come from the one place that owns them, not from a literal here.
+        Rtl.Apply(window);
 
         if (owner is not null)
         {

@@ -259,7 +259,7 @@ secret is used or stored: the device flow does not need one, and a desktop app m
 
 `dotnet test src/GhNvda.Tests` runs on any machine: Contracts and Services target plain `net10.0` and
 the tests stub `HttpMessageHandler`, so nothing touches the network. 108 tests passed for this side
-alone; the merged tree runs 132. The device flow, the polling interval, `slow_down`, `expired_token`,
+alone; the merged tree runs 141. The device flow, the polling interval, `slow_down`, `expired_token`,
 `access_denied`, `device_flow_disabled`, the pasted token, the token store, the classification of every
 status code, the retry rules, the ETag path, the repository mapping, the issue mapping and session
 renewal are all covered.
@@ -379,7 +379,7 @@ read on both sides and combined; none was overwritten.
 **Numbers from this tree**
 
 - `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true`: 0 warnings, 0 errors.
-- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 132 passed, 0 failed, 0 skipped.
+- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 141 passed, 0 failed, 0 skipped.
 - Every test name from both sides is still present (108 and 64 respectively, 48 of them shared); the 8
   extra are new checks for the merged issue service: the detail mapping, the four sorts, the cursor, the
   second comment page, and an issue the account cannot see.
@@ -391,3 +391,71 @@ read on both sides and combined; none was overwritten.
 - DPAPI has never executed (the store is tested with a stand-in protector).
 - Nothing has been tried against the live GitHub API; the API and issue tests stub the HTTP handler.
 - The installer project compiles and its path logic is tested; it has not installed anything.
+
+## 14. Direction: why the captured windows read backwards, and what now holds it
+
+**The root cause.** WPF takes the paragraph base direction of every text run from the element's
+`FlowDirection`, and the shaping, typography and number substitution from `FrameworkElement.Language`.
+This tree set direction in exactly one place, a `FlowDirection="RightToLeft"` attribute on `MainWindow`,
+and set neither the language nor the culture. So:
+
+- every other surface (the screens' XAML roots, the panes and dialogs built in C#, the installer window)
+  was right-to-left only if it inherited that one attribute, and nothing in the tree said so or checked it;
+- the text engine ran under `en-US`, so the app formatted and shaped Arabic as if it were English;
+- with a left-to-right base level, the bidi algorithm still draws an Arabic run right-to-left on its own,
+  but it orders the *runs* of a mixed sentence left to right. Every sentence on these screens mixes in a
+  repository name, a login, a number or a date, so the sentence reads with its parts reversed, which is
+  what the screenshots showed. The same missing base direction puts the navigation on the left.
+
+**Why nothing caught it.** `capture-screenshots.ps1` ended with `exit 0` whatever happened, the workflow
+marked the step `continue-on-error: true`, and no step looked at the window's direction. A mirrored or
+left-to-right capture was reported as a success, so the first person to notice was a person looking at
+the PNG.
+
+**What changed.**
+
+1. `Bidi` (`src/GhNvda.Contracts/Localization/Bidi.cs`) is the one place that states the direction and the
+   UI language, and the only place a bidi control character may be inserted. `Bidi.Isolate` wraps a Latin
+   value (repository name, login, label, milestone, date, number) in U+2066 … U+2069 so its own order is
+   fixed and the Arabic around it cannot reorder it; `Strip` and `HasControls` make that testable. Screen
+   readers ignore the two characters.
+2. `Rtl` (`src/GhNvda.App/Accessibility/Rtl.cs`) is applied once, at the very top of `OnStartup`, before
+   any window exists: it sets `FrameworkElement.Language` to `ar-SY` for everything built in code, and the
+   thread culture and UI culture to the app's Arabic culture with Latin digits. `Rtl.Apply(Window)` sets
+   direction and language on a window the code creates, and both dialogs now go through it instead of
+   carrying their own literal.
+3. Every window and screen root declares it itself, so no surface depends on inheritance: `MainWindow`,
+   `ShellView`, `SignInView`, `RepositoriesView`, `IssueListView`, `IssueDetailView`, `ErrorLogView`,
+   `NotBuiltView`, and the installer's window all carry `FlowDirection="RightToLeft"` and
+   `Language="ar-SY"`.
+4. The text builders isolate the Latin values they insert: `RepositoryText.Describe`, `IssueText`
+   (`DescribeRow`, `RepositoryLine`, `MetadataLines`, `DescribeComment`), the shell's status lines and the
+   sign-in success line.
+5. The capture step now proves the direction instead of assuming it. The app, started with
+   `--layout-report <path>`, writes a small JSON naming the window's `FlowDirection`, its language, its
+   culture, and each region's `FlowDirection` and pixel rectangle (`src/GhNvda.App/Shell/LayoutReport.cs`).
+   `tools/capture-screenshots.ps1` photographs the sign-in window and the shell, and fails when a PNG is
+   missing or under 4 KB, when the window or any region is not `RightToLeft`, when the language is not
+   `ar-SY`, or when the navigation is not to the right of the list. The workflow step is no longer
+   `continue-on-error`, and the artifact upload now fails when there is nothing to upload. The capture
+   itself also calls `SetLayout(hdc, 0)` before `PrintWindow`: a right-to-left window photographed through
+   a device context carrying the layout bit comes out mirrored, which is a false alarm that looks exactly
+   like this defect.
+
+**What the screenshots should now show.** The sign-in window with its title bar content and its fields
+starting from the right: the heading and the intro at the right margin, the device-code field and its
+buttons flowing right to left, the token field's label on its right, and the Arabic sentences reading in
+order with the Latin values (`octocat`, `owner/name`, dates) in their own order inside them. The shell with
+the navigation on the right edge, the list in the middle, the detail region on the left, the status bar
+under them reading from the right, and the same sentence behaviour in every row and in the status lines.
+
+**Test that pins it.** `src/GhNvda.Tests/DirectionTests.cs` (9 tests) reads the app's XAML and the three
+sources that own a window, and fails if a window or screen root does not declare both attributes, if any
+XAML asks for `LeftToRight`, if `Rtl.Apply()` is not called before `new MainWindow()`, if either dialog
+stops going through `Rtl.Apply(window)`, if the catalog ever holds a bidi control character, or if a value
+that crosses between Arabic and Latin stops being isolated. It caught this pass's own miss: `ShellView.xaml`
+had no direction until the test was run.
+
+**What is still unverified.** No window was rendered here: the proof above is the test plus the report the
+app writes, and the pixels are only checked by the CI run on a Windows runner. The report and the
+screenshot together are the evidence; either one alone is not.
