@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <None Include="..\..\Resources\strings.ar.json" Link="Resources\strings.ar.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\Directory.Build.props" Link="Directory.Build.props" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!--

@@ -17,6 +17,9 @@ public static class InstallerPaths
     /// <summary>The executable the shortcut points at.</summary>
     public const string ExecutableName = "GhNvda.App.exe";
 
+    /// <summary>Catalog key for a package with no payload next to it.</summary>
+    public const string PayloadMissingKey = "Install.PayloadMissing";
+
     /// <summary>The uninstall key, under HKLM, that makes the app appear in Windows settings.</summary>
     public const string UninstallKeyPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\GhNvda";
 

@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using GhNvda.Contracts.Localization;
+using GhNvda.Services.Installation;
 
 namespace GhNvda.Installer;
 
@@ -75,7 +76,9 @@ public partial class MainWindow : Window
         {
             if (install)
             {
-                _engine.Install(progress);
+                // The plan is said before anything is copied: which runtime was found, and whether the
+                // app will use it or carry its own into the install folder.
+                _engine.Install(progress, plan => ShowStatus(DescribePlan(plan)));
                 ShowStatus(Ar.Install.Done);
             }
             else
@@ -86,7 +89,7 @@ public partial class MainWindow : Window
         }
         catch (Exception exception)
         {
-            ShowStatus(Ar.Install.Failed + " " + exception.Message);
+            ShowStatus(DescribeFailure(exception));
         }
         finally
         {
@@ -104,6 +107,32 @@ public partial class MainWindow : Window
             Progress.Value = 0;
             ShowStatus(Ar.Install.Working);
         }
+    }
+
+    /// <summary>
+    /// The Arabic sentence for the runtime decision, plus the note that says whether the runtime in use
+    /// belongs to the machine or to the install folder. Every word is catalog text.
+    /// </summary>
+    private static string DescribePlan(InstallPlan plan)
+    {
+        var sentence = Strings.FormatKey(plan.MessageKey, plan.MessageArguments.ToArray());
+        var note = plan.CopiesRuntime ? Ar.Install.Runtime.Note.Copied : Ar.Install.Runtime.Note.Borrowed;
+
+        return sentence + " " + note;
+    }
+
+    /// <summary>
+    /// A failure as an Arabic sentence. The engine throws catalog keys, so a known failure is shown as its
+    /// sentence; anything else is the general sentence, and the detail stays out of the window because the
+    /// installer is Arabic only.
+    /// </summary>
+    private static string DescribeFailure(Exception exception)
+    {
+        var message = exception.Message;
+
+        return message.StartsWith("Install.", StringComparison.Ordinal)
+            ? Strings.Get(message)
+            : Ar.Install.Failed;
     }
 
     private void ShowStatus(string text) => StatusBox.Text = text;

@@ -53,8 +53,9 @@ jobs:
           if-no-files-found: warn
 
   publish:
-    # The package the user downloads and runs: a self-contained win-x64 build, so no .NET runtime is
-    # needed on his machine, plus our own installer next to the payload folder it copies.
+    # The download the user gets: one package holding our installer, the framework-dependent app, and the
+    # runtime the installer copies into the app's own folder when the machine has no .NET 10 desktop
+    # runtime. The installer itself is self-contained, because it has to start on a machine with no .NET.
     runs-on: windows-latest
     steps:
       - name: Check out
@@ -65,8 +66,11 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Publish the app self-contained
-        run: dotnet publish src/GhNvda.App/GhNvda.App.csproj -c Release -r win-x64 --self-contained true -o out/app
+      - name: Publish the app framework-dependent
+        run: dotnet publish src/GhNvda.App/GhNvda.App.csproj -c Release --self-contained false -o out/app
+
+      - name: Publish the app self-contained, to lift the runtime out of it
+        run: dotnet publish src/GhNvda.App/GhNvda.App.csproj -c Release -r win-x64 --self-contained true -o out/sc
 
       - name: Publish the installer self-contained
         run: dotnet publish src/GhNvda.Installer/GhNvda.Installer.csproj -c Release -r win-x64 --self-contained true -o out/installer
@@ -74,13 +78,27 @@ jobs:
       - name: Lay out the package
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path package/payload | Out-Null
-          Copy-Item out/app/* package/payload -Recurse -Force
+          New-Item -ItemType Directory -Force -Path package/payload/app, package/payload/runtime | Out-Null
+          Copy-Item out/app/* package/payload/app -Recurse -Force
+          Copy-Item out/sc/* package/payload/runtime -Recurse -Force
+          # payload/runtime carries the runtime and only the runtime: the app's own assemblies belong to
+          # payload/app, and a second copy here would be copied over the top of them at install time.
+          Remove-Item package/payload/runtime/GhNvda.App.* -Force
+          Remove-Item package/payload/runtime/GhNvda.Contracts.* -Force
+          Remove-Item package/payload/runtime/GhNvda.Services.* -Force
           Copy-Item out/installer/* package -Recurse -Force
+
+          if (-not (Test-Path package/GhNvda.Installer.exe)) { throw 'the installer is missing from the package' }
+          if (-not (Test-Path package/payload/app/GhNvda.App.exe)) { throw 'payload/app is missing the app' }
+          if (-not (Test-Path package/payload/runtime/hostfxr.dll)) { throw 'payload/runtime is missing hostfxr.dll' }
+          if (-not (Test-Path package/payload/runtime/coreclr.dll)) { throw 'payload/runtime is missing coreclr.dll' }
+          if (-not (Test-Path package/payload/runtime/PresentationFramework.dll)) { throw 'payload/runtime is missing PresentationFramework.dll' }
+          if (Test-Path package/payload/runtime/GhNvda.App.dll) { throw 'payload/runtime still carries the app' }
+
+          'app: ' + (Get-ChildItem package/payload/app -File | Measure-Object).Count + ' files'
+          'runtime: ' + (Get-ChildItem package/payload/runtime -File | Measure-Object).Count + ' files'
           Get-ChildItem package | Select-Object Name, Length | Format-Table
 
-      # The artifact itself is the download: GitHub serves it as a zip, so uploading the folder means
-      # one extraction, not two. GhNvda.Installer.exe sits at the top with the payload folder beside it.
       - name: Upload the package
         uses: actions/upload-artifact@v7
         with:

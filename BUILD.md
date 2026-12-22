@@ -92,6 +92,14 @@ src\GhNvda.Installer\bin\Release\net10.0-windows\GhNvda.Installer.exe
 
 المنصّب مكتوب عندنا: بلا Inno Setup وبلا WiX. كل اللي بيعمله موجود بملف `src/GhNvda.Installer/InstallEngine.cs`.
 
+**موضوع الـruntime.** حزمة وحدة، وبلا إنترنت. قبل ما ينسخ أي شي، المنصّب بيدوّر على .NET 10 Desktop Runtime موجود على الجهاز، وبيقول بالعربي شو لقى:
+
+- **في نسخة متوافقة** (أي 10.x): بينزل ملفات التطبيق بس، والتطبيق بيشتغل على نسخة الجهاز من مجلده. ما بينسخ ولا ملف من الـruntime، وما بيسجّل شي.
+- **ما في نسخة، أو النسخة من إصدار تاني**: بينسخ الـruntime اللي معه جوّا مجلد التطبيق، والتطبيق بيشتغل من هناك. ما بيغيّر شي على مستوى الويندوز، وما بيلمس النسخة الموجودة.
+- **لازم بس الحزمة ما فيها نسخة**: التثبيت بيوقف وبيقول بالعربي، بدل ما ينزّل تطبيق ما بيشتغل.
+
+إزالة التثبيت بتحذف اللي أضافه بالضبط: الملفات يلي كتبها (مسجّلة بـ`install-manifest.json`)، والمجلدات اللي بتفضى، والاختصارات، ومدخل الإزالة. النسخة المستعارة من الجهاز ما بتنسجّل بهالقائمة، ولهيك ما بتنشال.
+
 ### وين بينكتب السجل والإعدادات
 
 ```
@@ -164,6 +172,21 @@ The installer asks for elevation (its manifest is `requireAdministrator`), copie
 To uninstall: Settings, Apps, "GhNvda", or run `"C:\Program Files\GhNvda\GhNvda.Installer.exe" --uninstall`. The window opens on the same screen either way, says which of the two it is doing, and asks before it changes anything.
 
 It is our own installer on purpose: no Inno Setup, no WiX, no third-party runtime. Everything it does is in `src/GhNvda.Installer/InstallEngine.cs`, readable and testable.
+
+**The runtime question.** One package, offline. Before it copies anything the installer looks for a .NET 10
+Desktop Runtime already on the machine, and says in Arabic which case it found:
+
+- **A compatible one is there** (any 10.x): only the app files are installed and the app runs on that
+  runtime from its own folder. Nothing about the runtime is copied, and nothing is registered.
+- **It is missing, or it is another major version**: the runtime the installer carries is copied into the
+  app's own folder and the app runs from there. Nothing machine-wide is created or changed, and a runtime
+  that was already there is left alone.
+- **It is needed and the package carries none**: the install stops and says so in Arabic, instead of laying
+  down an app that cannot start.
+
+Uninstall removes exactly what the install added: the files it wrote (recorded in `install-manifest.json`),
+the folders that become empty, the shortcuts and the uninstall entry. A runtime the app borrowed belongs to
+the machine, is not in that list, and is never touched.
 
 ### First run
 
@@ -262,7 +285,7 @@ issue-detail screens. The Arabic catalog holds 486 keys, generated into `Ar.g.cs
 generated constants agree key for key.
 
 `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true` reports 0 warnings and
-0 errors, and `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj` runs 155 tests, all passing.
+0 errors, and `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj` runs 168 tests, all passing.
 
 What that does not prove: the app has never run on this machine (no Windows desktop), DPAPI has never
 executed, and nothing has been tried against the live GitHub API. NOTES.md section 13 lists the merge
@@ -274,6 +297,6 @@ decisions and the rest of what is unverified.
 كتالوج النصوص فيه 486 مفتاح، ومولّد من `Resources/strings.ar.json` عبر `tools/generate-ar.py`، وفاحصه
 أخضر، واختبارات الكتالوج بتتأكد إنه كل مفتاح بالملف إله ثابت مولّد وبالعكس.
 
-البناء بـ `-warnaserror` بيطلع صفر تحذيرات وصفر أخطاء، والاختبارات 155 كلها ناجحة. بس التطبيق ما اشتغل
+البناء بـ `-warnaserror` بيطلع صفر تحذيرات وصفر أخطاء، والاختبارات 168 كلها ناجحة. بس التطبيق ما اشتغل
 هون (ما في ويندوز)، وDPAPI ما اشتغل، وما انبعت ولا طلب حقيقي على GitHub. القسم 13 من NOTES.md فيه قرارات
 الدمج وكل اللي لسا بدو تحقق.

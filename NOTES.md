@@ -261,7 +261,7 @@ another app.
 
 `dotnet test src/GhNvda.Tests` runs on any machine: Contracts and Services target plain `net10.0` and
 the tests stub `HttpMessageHandler`, so nothing touches the network. 108 tests passed for this side
-alone; the merged tree runs 155. The device flow, the polling interval, `slow_down`, `expired_token`,
+alone; the merged tree runs 168. The device flow, the polling interval, `slow_down`, `expired_token`,
 `access_denied`, `device_flow_disabled`, the pasted token, the token store, the classification of every
 status code, the retry rules, the ETag path, the repository mapping, the issue mapping and session
 renewal are all covered.
@@ -381,7 +381,7 @@ read on both sides and combined; none was overwritten.
 **Numbers from this tree**
 
 - `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true`: 0 warnings, 0 errors.
-- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 155 passed, 0 failed, 0 skipped.
+- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 168 passed, 0 failed, 0 skipped.
 - Every test name from both sides is still present (108 and 64 respectively, 48 of them shared); the 8
   extra are new checks for the merged issue service: the detail mapping, the four sorts, the cursor, the
   second comment page, and an issue the account cannot see.
@@ -520,3 +520,63 @@ reading the files is what lets a machine with no WPF enforce an Arabic-only scre
 **What is still unverified.** No window was shown here, so the demo shell and the dialog are proven by
 their tests and by the scan, not by pixels; the CI run is what shows them. The scan proves that the sinks
 it knows about receive no developer text; a new kind of sink would need adding to its list.
+
+## 16. The installer: one package, two runtime paths, and an exact uninstall
+
+The user settled this behaviour, and it is implemented as stated.
+
+**One package, offline.** There is one installer project (`src/GhNvda.Installer`) and one payload folder
+next to it, `payload/`: `payload/app/` is the framework-dependent app, `payload/runtime/` is the .NET 10
+desktop runtime the installer carries. Nothing is downloaded at any point. The payload is built by the
+release step and is not committed.
+
+**The check.** `DotnetDesktopRuntime` reads the machine and nothing else: it looks for
+`shared\Microsoft.WindowsDesktop.App\<version>` under `DOTNET_ROOT`, `%ProgramFiles%\dotnet`,
+`%LOCALAPPDATA%\Microsoft\dotnet` and `%ProgramFiles(x86)%\dotnet`. A version is compatible when its
+major is 10, because a `net10.0-windows` app does not roll forward across majors: 8 or 9 is
+present-but-incompatible, not usable. The newest compatible version wins.
+
+**The two paths.** `InstallPlanner` turns the answer into a plan and an Arabic sentence, and the window
+says it before it copies anything:
+
+- compatible runtime found → `RuntimeChoice.BorrowSystem`: only the app files are laid down, and the app
+  runs on the machine's runtime from its own folder. Nothing about the runtime is copied, which is the
+  disk space the user asked to save.
+- absent or incompatible → `RuntimeChoice.CarryLocal`: the carried runtime is copied into the app's own
+  folder next to the app, and `GhNvda.App.runtimeconfig.json` is rewritten to name
+  `Microsoft.WindowsDesktop.App` as an *included* framework rather than one the machine owes, so the app
+  runs from that folder. Nothing is registered, nothing machine-wide is created, and an existing runtime
+  is not touched.
+- needed but the package carries none → the install stops with `Install.Runtime.PayloadMissing` in Arabic
+  rather than laying down an app that cannot start.
+
+**The uninstall.** The install writes `install-manifest.json` in the app folder: the relative path of every
+file it added, and whether it carried the runtime. Uninstall reads it and removes exactly those files, then
+the folders that became empty, then the shortcuts and the uninstall entry. A borrowed runtime is not in the
+manifest, so uninstalling cannot remove it. An install from before the manifest existed falls back to
+removing the folder.
+
+**Tests.** `src/GhNvda.Tests/InstallerRuntimeTests.cs` (13 tests): the compatibility rule (any 10.x yes, 9
+and 11 no), newest compatible wins, the three plans and their catalog sentences, the borrow path adding no
+runtime file, the carry path writing an `includedFrameworks` config with no `framework` reference, the
+manifest round trip, and that a borrowed runtime cannot appear in a removal list. All of it runs on any
+machine: the detection is pure over a version list, and the manifest is pure over strings.
+
+## 17. One build, one version, and the updater we are not writing yet
+
+- **One package only.** One installer project, one payload, one release asset. The two work packages' zips
+  that were merged here are not release assets and must not be published; a release publishes the single
+  installer. Anything older that carries the same name has to be deleted when it is replaced, so nobody
+  downloads the wrong one.
+- **One version.** The number lives in `Directory.Build.props` (`<Version>`), every project inherits it,
+  and the installer writes its own stamped version into the uninstall entry, so a release and its entry
+  cannot disagree. A test fails if any source file carries the number as a literal.
+- **Stable asset name.** `GhNvda-Setup-<version>-win-x64.exe`, one asset per release, with the version in
+  the name and nothing else in it. That is the name the future updater will look for.
+- **What the updater will need, when the user has agreed a design.** A release the app can read without a
+  token (the repository is private today, which is why this was deferred): a published release with that
+  asset name, a `latest.json` or the release API carrying the version and the asset URL, the version
+  compared against `InstallEngine.ProductVersion`, a download that verifies the file before running it, and
+  a decision on whether the update replaces the app files in place or hands off to the installer. None of
+  that is built here, and nothing in this tree closes the door on it: the version, the asset name and the
+  install layout are the three things it needs, and all three are fixed.

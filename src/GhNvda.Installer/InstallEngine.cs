@@ -1,20 +1,30 @@
 using System.IO;
 using System.Security;
+using GhNvda.Contracts.Localization;
 using GhNvda.Services.Installation;
 using Microsoft.Win32;
 
 namespace GhNvda.Installer;
 
 /// <summary>
-/// The work the window drives: copy the payload, make the shortcuts, write the uninstall entry, and undo
-/// all of it. Every step reports progress and throws a message the window can show; nothing here decides
-/// what the user reads.
+/// The work the window drives: decide how the app gets its .NET desktop runtime, copy the payload, make
+/// the shortcuts, write the uninstall entry, and undo exactly that.
+///
+/// The runtime rule is the user's: a compatible runtime already on the machine is used and left untouched,
+/// and the app runs on it from its own folder; anything else means the runtime the installer carries is
+/// copied into the app's folder, so nothing machine-wide is created, registered or changed. What the
+/// install added is written to a manifest, which is what an uninstall removes: a borrowed runtime never
+/// appears in it, so uninstalling leaves it alone.
 ///
 /// What it deliberately does not touch: %LOCALAPPDATA%\GhNvda. Settings and the log belong to the user's
 /// account and survive both an install and an uninstall.
 /// </summary>
 public sealed class InstallEngine
 {
+    private const string AppFolder = "app";
+    private const string RuntimeFolder = "runtime";
+    private const string RuntimeConfigName = "GhNvda.App.runtimeconfig.json";
+
     private readonly string _payloadDirectory;
 
     /// <summary>Creates the engine over the payload that ships next to the installer.</summary>
@@ -23,18 +33,39 @@ public sealed class InstallEngine
         _payloadDirectory = payloadDirectory;
     }
 
+    /// <summary>The decision the last install made, for the window to show. Null before the first install.</summary>
+    public InstallPlan? LastPlan { get; private set; }
+
+    /// <summary>The folder the app's own files are laid down from.</summary>
+    private string AppPayload => Directory.Exists(Path.Combine(_payloadDirectory, AppFolder))
+        ? Path.Combine(_payloadDirectory, AppFolder)
+        : _payloadDirectory;
+
+    /// <summary>The folder the carried runtime is laid down from, when the package carries one.</summary>
+    private string RuntimePayload => Path.Combine(_payloadDirectory, RuntimeFolder);
+
+    /// <summary>True when this package carries a runtime to fall back on.</summary>
+    public bool CarriesRuntime => Directory.Exists(RuntimePayload) && Directory.EnumerateFiles(RuntimePayload, "*", SearchOption.AllDirectories).Any();
+
+    /// <summary>What this machine offers, and what the install would do about it.</summary>
+    public InstallPlan Plan() => InstallPlanner.For(DotnetDesktopRuntime.Detect(), CarriesRuntime);
+
     /// <summary>The folder the app is installed into, under Program Files.</summary>
     public static string InstallDirectory => InstallerPaths.DefaultInstallDirectory;
 
     /// <summary>True when the app is already in the install folder.</summary>
     public static bool IsInstalled() => File.Exists(InstallerPaths.ExecutablePath(InstallDirectory));
 
-    /// <summary>Copies the payload, then the shortcuts, then the uninstall entry. Progress runs 0 to 100.</summary>
-    public void Install(IProgress<int> progress)
+    /// <summary>
+    /// Decides the runtime question, copies what the decision needs, then the shortcuts and the uninstall
+    /// entry. <paramref name="planned"/> is called with the decision before anything is copied, so the
+    /// window can say which case it found. Progress runs 0 to 100.
+    /// </summary>
+    public void Install(IProgress<int> progress, Action<InstallPlan>? planned = null)
     {
         if (!Directory.Exists(_payloadDirectory))
         {
-            throw new InvalidOperationException("Payload missing: " + _payloadDirectory);
+            throw new InvalidOperationException(InstallerPaths.PayloadMissingKey);
         }
 
         var target = InstallDirectory;
@@ -44,14 +75,37 @@ public sealed class InstallEngine
             throw new InvalidOperationException(problem ?? "Install.PathNotLatin");
         }
 
+        var plan = Plan();
+        LastPlan = plan;
+        planned?.Invoke(plan);
+
+        if (plan.CopiesRuntime && !CarriesRuntime)
+        {
+            throw new InvalidOperationException(InstallPlanner.PayloadMissingKey);
+        }
+
         Directory.CreateDirectory(target);
 
-        var files = Directory.GetFiles(_payloadDirectory, "*", SearchOption.AllDirectories);
+        var added = new List<string>();
+        var sources = new List<(string Source, string Relative)>();
+
+        foreach (var file in Directory.GetFiles(AppPayload, "*", SearchOption.AllDirectories))
+        {
+            sources.Add((file, Path.GetRelativePath(AppPayload, file)));
+        }
+
+        if (plan.CopiesRuntime)
+        {
+            foreach (var file in Directory.GetFiles(RuntimePayload, "*", SearchOption.AllDirectories))
+            {
+                sources.Add((file, Path.GetRelativePath(RuntimePayload, file)));
+            }
+        }
+
         var copied = 0;
 
-        foreach (var file in files)
+        foreach (var (source, relative) in sources)
         {
-            var relative = Path.GetRelativePath(_payloadDirectory, file);
             var destination = Path.Combine(target, relative);
             var folder = Path.GetDirectoryName(destination);
 
@@ -60,22 +114,41 @@ public sealed class InstallEngine
                 Directory.CreateDirectory(folder);
             }
 
-            File.Copy(file, destination, overwrite: true);
+            File.Copy(source, destination, overwrite: true);
+            added.Add(relative);
             copied++;
 
-            if (files.Length > 0)
+            if (sources.Count > 0)
             {
-                progress.Report((int)(copied * 90.0 / files.Length));
+                progress.Report((int)(copied * 85.0 / sources.Count));
             }
         }
 
+        if (plan.CopiesRuntime)
+        {
+            // The app runs on the runtime in its own folder: the runtimeconfig names the frameworks that
+            // folder carries instead of asking the machine for them.
+            var runtimeConfig = Path.Combine(target, RuntimeConfigName);
+            File.WriteAllText(runtimeConfig, InstallPlanner.StandaloneRuntimeConfig(plan.RuntimeVersion ?? "10.0.0"));
+            added.Add(RuntimeConfigName);
+        }
+
+        progress.Report(90);
+
+        var manifest = new InstallManifest(plan.CopiesRuntime, added);
+        File.WriteAllText(Path.Combine(target, InstallManifest.FileName), manifest.Serialize());
+
         CreateShortcuts(InstallerPaths.ExecutablePath(target), target);
         progress.Report(95);
-        WriteUninstallEntry(target, files.Length);
+        WriteUninstallEntry(target, added.Count);
         progress.Report(100);
     }
 
-    /// <summary>Removes the shortcuts, the uninstall entry and the install folder. Leaves AppData alone.</summary>
+    /// <summary>
+    /// Removes exactly what the install added: the files in the manifest, then the folders that became
+    /// empty, then the shortcuts and the uninstall entry. A runtime the app borrowed is not in the
+    /// manifest, so it is never touched. Leaves AppData alone.
+    /// </summary>
     public void Uninstall(IProgress<int> progress)
     {
         RemoveShortcuts();
@@ -83,12 +156,71 @@ public sealed class InstallEngine
         RemoveUninstallEntry();
         progress.Report(60);
 
-        if (Directory.Exists(InstallDirectory))
+        var target = InstallDirectory;
+
+        if (Directory.Exists(target))
         {
-            Directory.Delete(InstallDirectory, recursive: true);
+            var manifest = ReadManifest(target);
+
+            if (manifest is null)
+            {
+                // An install from before the manifest existed: the folder is all the installer added.
+                Directory.Delete(target, recursive: true);
+            }
+            else
+            {
+                foreach (var path in manifest.RemovalPaths(target))
+                {
+                    TryDeleteFile(path);
+                }
+
+                PruneEmptyFolders(target);
+            }
         }
 
         progress.Report(100);
+    }
+
+    private static InstallManifest? ReadManifest(string installDirectory)
+    {
+        var path = Path.Combine(installDirectory, InstallManifest.FileName);
+
+        return File.Exists(path) ? InstallManifest.Deserialize(File.ReadAllText(path)) : null;
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch (IOException)
+        {
+            // A file held open is reported by the folder not being empty; it is not worth failing over.
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
+    private static void PruneEmptyFolders(string root)
+    {
+        foreach (var directory in Directory.GetDirectories(root, "*", SearchOption.AllDirectories)
+                     .OrderByDescending(path => path.Length))
+        {
+            if (!Directory.EnumerateFileSystemEntries(directory).Any())
+            {
+                Directory.Delete(directory);
+            }
+        }
+
+        if (Directory.Exists(root) && !Directory.EnumerateFileSystemEntries(root).Any())
+        {
+            Directory.Delete(root);
+        }
     }
 
     private static void CreateShortcuts(string executable, string workingDirectory)

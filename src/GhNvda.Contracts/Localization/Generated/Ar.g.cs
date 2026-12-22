@@ -543,6 +543,20 @@ public static partial class Ar
             public const string Install = "تثبيت";
             public const string Uninstall = "إلغاء التثبيت";
         }
+
+        public static class Runtime
+        {
+            public const string Absent = "ما في .NET Desktop Runtime {0} على الجهاز، فمنسخ النسخة الموجودة مع المنصّب جوّا مجلد التطبيق، وما منلمس ويندوز.";
+            public const string Borrowed = "على الجهاز نسخة .NET Desktop Runtime {0}، فالتطبيق رح يشتغل عليها، وما رح ننسخ نسخة تانية.";
+            public const string Incompatible = "النسخة الموجودة {0} مو متوافقة (بدنا {1})، فمنسخ النسخة الموجودة مع المنصّب جوّا مجلد التطبيق، وما منلمس النسخة الموجودة.";
+            public const string PayloadMissing = "لازم نسخة .NET Desktop Runtime جوّا مجلد التطبيق، بس المنصّب ما فيه نسخة. نزّل حزمة كاملة.";
+
+            public static class Note
+            {
+                public const string Borrowed = "النسخة يلي عالجهاز ما بتنشال عند إزالة التثبيت.";
+                public const string Copied = "النسخة يلي انسخت جوّا مجلد التطبيق بتنشال معه عند إزالة التثبيت.";
+            }
+        }
     }
 
     public static class Issue
