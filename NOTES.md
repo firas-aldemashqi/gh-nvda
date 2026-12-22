@@ -259,7 +259,7 @@ secret is used or stored: the device flow does not need one, and a desktop app m
 
 `dotnet test src/GhNvda.Tests` runs on any machine: Contracts and Services target plain `net10.0` and
 the tests stub `HttpMessageHandler`, so nothing touches the network. 108 tests passed for this side
-alone; the merged tree runs 141. The device flow, the polling interval, `slow_down`, `expired_token`,
+alone; the merged tree runs 143. The device flow, the polling interval, `slow_down`, `expired_token`,
 `access_denied`, `device_flow_disabled`, the pasted token, the token store, the classification of every
 status code, the retry rules, the ETag path, the repository mapping, the issue mapping and session
 renewal are all covered.
@@ -379,7 +379,7 @@ read on both sides and combined; none was overwritten.
 **Numbers from this tree**
 
 - `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true`: 0 warnings, 0 errors.
-- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 141 passed, 0 failed, 0 skipped.
+- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 143 passed, 0 failed, 0 skipped.
 - Every test name from both sides is still present (108 and 64 respectively, 48 of them shared); the 8
   extra are new checks for the merged issue service: the detail mapping, the four sorts, the cursor, the
   second comment page, and an issue the account cannot see.
@@ -431,12 +431,18 @@ the PNG.
 4. The text builders isolate the Latin values they insert: `RepositoryText.Describe`, `IssueText`
    (`DescribeRow`, `RepositoryLine`, `MetadataLines`, `DescribeComment`), the shell's status lines and the
    sign-in success line.
-5. The capture step now proves the direction instead of assuming it. The app, started with
+5. Every screen publishes the regions its report measures. `ILayoutRegions` (`src/GhNvda.App/Shell/LayoutRegions.cs`)
+   is implemented by `ShellView` (five regions) and by `SignInView` (`SignInRegion`, its form, and
+   `StatusRegion`, its status pane), so the report describes the screen that is actually on the window
+   instead of finding nothing. `LayoutReport` asks the hosted screen first and falls back to the shell's
+   named regions only for a screen that publishes none.
+6. The capture step now proves the direction instead of assuming it. The app, started with
    `--layout-report <path>`, writes a small JSON naming the window's `FlowDirection`, its language, its
    culture, and each region's `FlowDirection` and pixel rectangle (`src/GhNvda.App/Shell/LayoutReport.cs`).
    `tools/capture-screenshots.ps1` photographs the sign-in window and the shell, and fails when a PNG is
    missing or under 4 KB, when the window or any region is not `RightToLeft`, when the language is not
-   `ar-SY`, or when the navigation is not to the right of the list. The workflow step is no longer
+   `ar-SY`, when a screen publishes fewer than two regions, when the sign-in report lacks its form or its
+   status region, or when the navigation is not to the right of the list with the detail region left of it. The workflow step is no longer
    `continue-on-error`, and the artifact upload now fails when there is nothing to upload. The capture
    itself also calls `SetLayout(hdc, 0)` before `PrintWindow`: a right-to-left window photographed through
    a device context carrying the layout bit comes out mirrored, which is a false alarm that looks exactly
@@ -449,7 +455,7 @@ order with the Latin values (`octocat`, `owner/name`, dates) in their own order 
 the navigation on the right edge, the list in the middle, the detail region on the left, the status bar
 under them reading from the right, and the same sentence behaviour in every row and in the status lines.
 
-**Test that pins it.** `src/GhNvda.Tests/DirectionTests.cs` (9 tests) reads the app's XAML and the three
+**Test that pins it.** `src/GhNvda.Tests/DirectionTests.cs` (11 tests) reads the app's XAML and the three
 sources that own a window, and fails if a window or screen root does not declare both attributes, if any
 XAML asks for `LeftToRight`, if `Rtl.Apply()` is not called before `new MainWindow()`, if either dialog
 stops going through `Rtl.Apply(window)`, if the catalog ever holds a bidi control character, or if a value

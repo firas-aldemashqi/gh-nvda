@@ -2,6 +2,7 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 
 namespace GhNvda.App.Shell;
@@ -14,11 +15,15 @@ namespace GhNvda.App.Shell;
 /// Arabic off a bitmap: the screenshot shows the pixels, this file says which element is where, and
 /// the capture step fails when the two disagree. It is a test hook, like <c>--demo</c>, and it is
 /// inert unless the flag is passed.
+///
+/// Every screen reports its own regions through <see cref="ILayoutRegions"/>, so the report always
+/// describes the screen that is on the window: the shell reports five, the sign-in screen reports its
+/// form and its status pane.
 /// </summary>
 public static class LayoutReport
 {
-    /// <summary>The regions the capture step checks, in reading order.</summary>
-    private static readonly string[] RegionNames =
+    /// <summary>The regions the shell puts on the window, used when the hosted screen cannot say.</summary>
+    private static readonly string[] ShellRegionNames =
     {
         "TopBarRegion",
         "SidebarRegion",
@@ -27,22 +32,30 @@ public static class LayoutReport
         "StatusBarRegion",
     };
 
-    /// <summary>Writes the report for one window. Never throws: a report that cannot be written is logged by the caller.</summary>
+    /// <summary>Writes the report for one window. Never throws on a missing region; the caller guards the file.</summary>
     public static void Write(Window window, string path)
     {
         ArgumentNullException.ThrowIfNull(window);
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        var root = window.Content as FrameworkElement;
+        var hosted = (window.Content as ContentControl)?.Content as FrameworkElement;
         var regions = new List<RegionEntry>();
 
-        foreach (var name in RegionNames)
+        foreach (var region in Regions(hosted))
         {
-            if (Find(root, name) is { } element && element.IsVisible)
+            if (!region.Element.IsVisible)
             {
-                var bounds = Bounds(element, window);
-                regions.Add(new RegionEntry(name, element.FlowDirection.ToString(), bounds.Left, bounds.Top, bounds.Width, bounds.Height));
+                continue;
             }
+
+            var bounds = Bounds(region.Element, window);
+            regions.Add(new RegionEntry(
+                region.Name,
+                region.Element.FlowDirection.ToString(),
+                bounds.Left,
+                bounds.Top,
+                bounds.Width,
+                bounds.Height));
         }
 
         var report = new WindowEntry(
@@ -51,10 +64,35 @@ public static class LayoutReport
             CultureInfo.CurrentUICulture.Name,
             window.ActualWidth,
             window.ActualHeight,
+            hosted?.GetType().Name ?? string.Empty,
             regions);
 
         var json = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true });
         File.WriteAllText(path, json);
+    }
+
+    /// <summary>
+    /// The regions of the hosted screen: what it publishes, or, for a screen that publishes nothing, the
+    /// shell's named regions found in the visual tree.
+    /// </summary>
+    private static IReadOnlyList<LayoutRegion> Regions(FrameworkElement? hosted)
+    {
+        if (hosted is ILayoutRegions publisher)
+        {
+            return publisher.LayoutRegions;
+        }
+
+        var found = new List<LayoutRegion>();
+
+        foreach (var name in ShellRegionNames)
+        {
+            if (Find(hosted, name) is { } element)
+            {
+                found.Add(new LayoutRegion(name, element));
+            }
+        }
+
+        return found;
     }
 
     /// <summary>The pixel rectangle of an element inside the window, whatever its nesting.</summary>
@@ -97,13 +135,14 @@ public static class LayoutReport
         return null;
     }
 
-    /// <summary>The window's direction, language and culture.</summary>
+    /// <summary>The window's direction, language, culture, the hosted screen and its regions.</summary>
     public sealed record WindowEntry(
         string FlowDirection,
         string Language,
         string Culture,
         double Width,
         double Height,
+        string Screen,
         IReadOnlyList<RegionEntry> Regions);
 
     /// <summary>One region: its direction and where it sits inside the window.</summary>

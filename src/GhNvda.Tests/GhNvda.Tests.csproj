@@ -37,6 +37,7 @@
     <None Include="..\GhNvda.App\App.xaml.cs" Link="AppSource\App.xaml.cs" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\GhNvda.App\Controls\ConfirmDialog.cs" Link="AppSource\ConfirmDialog.cs" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\GhNvda.App\Controls\ErrorDialog.cs" Link="AppSource\ErrorDialog.cs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\GhNvda.App\Screens\SignIn\SignInView.xaml.cs" Link="AppSource\SignInView.xaml.cs" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

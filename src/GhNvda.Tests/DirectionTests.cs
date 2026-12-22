@@ -117,6 +117,34 @@ public class DirectionTests
     }
 
     [Fact]
+    public void EveryScreenPublishesTheRegionsItsReportMeasures()
+    {
+        // The shell reports five regions and the sign-in screen reports its form and its status pane.
+        // These are the names the capture step looks for; renaming one without updating the check, or
+        // dropping the region from the screen, fails here.
+        var shell = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "AppXaml", "Shell", "ShellView.xaml"));
+        var signIn = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "AppXaml", "Screens", "SignIn", "SignInView.xaml"));
+
+        foreach (var name in new[] { "TopBarRegion", "SidebarRegion", "ListRegion", "DetailRegion", "StatusBarRegion" })
+        {
+            Assert.Contains("x:Name=\"" + name + "\"", shell, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("x:Name=\"SignInRegion\"", signIn, StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"StatusPane\"", signIn, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheSignInScreenReportsBothOfItsRegions()
+    {
+        var source = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "AppSource", "SignInView.xaml.cs"));
+
+        Assert.Contains("ILayoutRegions", source, StringComparison.Ordinal);
+        Assert.Contains("new LayoutRegion(\"SignInRegion\", SignInRegion)", source, StringComparison.Ordinal);
+        Assert.Contains("new LayoutRegion(\"StatusRegion\", StatusPane)", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheCatalogItselfHoldsNoBidiControlCharacters()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Resources", "strings.ar.json");

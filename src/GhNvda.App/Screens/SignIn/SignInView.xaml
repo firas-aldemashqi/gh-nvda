@@ -4,7 +4,9 @@
              xmlns:controls="clr-namespace:GhNvda.App.Controls"
              FlowDirection="RightToLeft"
              Language="ar-SY">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <ScrollViewer x:Name="SignInRegion"
+                  VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
         <StackPanel MaxWidth="820" Margin="24">
             <TextBlock x:Name="TitleText"
                        AutomationProperties.HeadingLevel="Level1"

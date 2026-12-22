@@ -21,7 +21,7 @@ namespace GhNvda.App.Shell;
 /// The shell: five regions, F6 between them, a sidebar of sections, and whatever screen the navigation
 /// service reports. It hosts screens and forwards their announcements; it never talks to GitHub itself.
 /// </summary>
-public partial class ShellView : UserControl
+public partial class ShellView : UserControl, ILayoutRegions
 {
     private readonly AppServices _services;
     private readonly AccountInfo _account;
@@ -51,6 +51,15 @@ public partial class ShellView : UserControl
 
         _services.Navigation.CurrentChanged += OnNavigationChanged;
 
+        LayoutRegions = new[]
+        {
+            new LayoutRegion("TopBarRegion", TopBarRegion),
+            new LayoutRegion("SidebarRegion", SidebarRegion),
+            new LayoutRegion("ListRegion", ListRegion),
+            new LayoutRegion("DetailRegion", DetailRegion),
+            new LayoutRegion("StatusBarRegion", StatusBarRegion),
+        };
+
         // Screens ask the shell to navigate and tell it which row holds focus; the shell owns both.
         _services.ScreenContext.Navigate = NavigateFromScreenAsync;
         _services.ScreenContext.RecordFocus = RecordFocus;
@@ -76,6 +85,9 @@ public partial class ShellView : UserControl
         new SectionNode(Ar.Log.Title, ScreenIds.ErrorLog),
         new SectionNode(Ar.Nav.Settings, ScreenIds.NotBuilt),
     };
+
+    /// <summary>The five regions, in reading order, as the layout report and the capture step read them.</summary>
+    public IReadOnlyList<LayoutRegion> LayoutRegions { get; }
 
     /// <summary>Puts focus in the sidebar, so the first thing the reader lands on is the app's navigation.</summary>
     public void FocusFirstRegion()

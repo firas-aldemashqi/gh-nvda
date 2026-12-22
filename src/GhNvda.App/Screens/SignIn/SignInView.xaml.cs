@@ -20,7 +20,7 @@ namespace GhNvda.App.Screens.SignIn;
 /// no storage. Every step of the device flow arrives as a reported state, so the screen shows and
 /// announces exactly what the service said, and a failure is shown, spoken and logged.
 /// </summary>
-public partial class SignInView : UserControl, IScreen
+public partial class SignInView : UserControl, IScreen, ILayoutRegions
 {
     private readonly AppServices _services;
     private CancellationTokenSource? _flow;
@@ -31,6 +31,12 @@ public partial class SignInView : UserControl, IScreen
         _services = services;
 
         InitializeComponent();
+
+        LayoutRegions = new[]
+        {
+            new LayoutRegion("SignInRegion", SignInRegion),
+            new LayoutRegion("StatusRegion", StatusPane),
+        };
 
         Localize();
         Wire();
@@ -53,6 +59,12 @@ public partial class SignInView : UserControl, IScreen
 
     /// <inheritdoc />
     public IReadOnlyDictionary<KeyGesture, string> Shortcuts { get; } = new Dictionary<KeyGesture, string>();
+
+    /// <summary>
+    /// The two regions this screen shows, so the layout report describes the sign-in window as it is
+    /// rather than finding nothing: the form, and the status pane under it.
+    /// </summary>
+    public IReadOnlyList<LayoutRegion> LayoutRegions { get; }
 
     /// <summary>Puts focus on the primary action.</summary>
     public void FocusFirstElement() => ConnectButton.Focus();

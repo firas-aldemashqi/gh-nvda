@@ -6,10 +6,11 @@
 #      FlowDirection and where it landed, and this script asserts the window and every region are
 #      RightToLeft and that the navigation sits to the right of the list.
 #
-# The capture itself is GDI. A window laid out right-to-left can be captured mirrored when the device
-# context carries the layout bit, so SetLayout(0) is called on the target DC before PrintWindow: without
-# it a correct window photographs as a left-to-right one with reversed text, which is a false alarm
-# nobody can tell from a real defect.
+# The capture copies the screen region the window occupies, not the window's own rendering. PrintWindow
+# photographs a right-to-left window mirrored - reversed text, panes in the wrong order - and that stayed
+# byte-for-byte identical with LAYOUT_LTR, with LAYOUT_RTL and with no SetLayout call at all, because
+# PW_RENDERFULLCONTENT renders through the compositor and ignores the device context. Copying the pixels
+# that are actually on the screen cannot mirror them: what is captured is what a person would see.
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
@@ -30,34 +31,44 @@ Add-Type @"
 using System;
 using System.Runtime.InteropServices;
 public class NativeShot {
-    [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
-    [DllImport("gdi32.dll")] public static extern int SetLayout(IntPtr hdc, int layout);
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out RECT rect, int size);
     public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
 }
 "@
 
+# Physical pixels: the rectangle this script measures and the pixels it copies must be the same space.
+[void][NativeShot]::SetProcessDPIAware()
+
 function Save-Window([IntPtr]$hwnd, [string]$path) {
+    # DWMWA_EXTENDED_FRAME_BOUNDS (9): the window as it is drawn, without the invisible resize border
+    # that GetWindowRect includes. Measuring with GetWindowRect alone made the copied rectangle a few
+    # pixels wider than the window, which put a strip of desktop along one edge of every screenshot.
     $rect = New-Object NativeShot+RECT
-    if (-not [NativeShot]::GetWindowRect($hwnd, [ref]$rect)) { return 'GetWindowRect failed' }
+    $dwm = [NativeShot]::DwmGetWindowAttribute($hwnd, 9, [ref]$rect, [System.Runtime.InteropServices.Marshal]::SizeOf($rect))
+    if ($dwm -ne 0 -or ($rect.Right - $rect.Left) -le 0 -or ($rect.Bottom - $rect.Top) -le 0) {
+        if (-not [NativeShot]::GetWindowRect($hwnd, [ref]$rect)) { return 'GetWindowRect failed' }
+    }
     $width = $rect.Right - $rect.Left
     $height = $rect.Bottom - $rect.Top
     if ($width -le 0 -or $height -le 0) { return "window has no size ($width x $height)" }
 
+    [void][NativeShot]::SetForegroundWindow($hwnd)
+    Start-Sleep -Milliseconds 600
+
     $bitmap = New-Object System.Drawing.Bitmap $width, $height
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-    $hdc = $graphics.GetHdc()
-    # LAYOUT_LTR (0): never photograph a right-to-left window through a mirrored device context.
-    [void][NativeShot]::SetLayout($hdc, 0)
-    $ok = [NativeShot]::PrintWindow($hwnd, $hdc, 2)
-    [void][NativeShot]::SetLayout($hdc, 0)
-    $graphics.ReleaseHdc($hdc)
-    $graphics.Dispose()
-    if (-not $ok) {
-        $bitmap.Dispose()
-        return 'PrintWindow returned false'
+    try {
+        $graphics.CopyFromScreen($rect.Left, $rect.Top, 0, 0, (New-Object System.Drawing.Size $width, $height))
     }
+    catch {
+        $graphics.Dispose()
+        $bitmap.Dispose()
+        return "the screen copy failed: $($_.Exception.Message)"
+    }
+    $graphics.Dispose()
     $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
     $bitmap.Dispose()
 
@@ -84,19 +95,36 @@ function Test-Direction([string]$reportPath) {
         }
     }
 
+    # Every screen publishes its own regions; a report with none describes nothing.
+    if ($layout.regions.Count -lt 2) {
+        return "the report describes $($layout.regions.Count) region(s) of $($layout.screen); a screen publishes its regions"
+    }
+
     $sidebar = $layout.regions | Where-Object { $_.name -eq 'SidebarRegion' }
     $list = $layout.regions | Where-Object { $_.name -eq 'ListRegion' }
     $detail = $layout.regions | Where-Object { $_.name -eq 'DetailRegion' }
+    $signIn = $layout.regions | Where-Object { $_.name -eq 'SignInRegion' }
+    $status = $layout.regions | Where-Object { $_.name -eq 'StatusRegion' }
 
-    if ($null -eq $sidebar -or $null -eq $list) { return 'the shell regions are missing from the report' }
-    if ($sidebar.left -le $list.left) {
-        return "the navigation is not on the right: sidebar left $($sidebar.left), list left $($list.left)"
-    }
-    if ($null -ne $detail -and $list.left -le $detail.left) {
-        return "the regions are not in right-to-left order: list left $($list.left), detail left $($detail.left)"
+    if ($null -ne $sidebar) {
+        if ($null -eq $list -or $null -eq $detail) { return 'the shell is missing the list or the detail region' }
+        if ($sidebar.left -le $list.left) {
+            return "the navigation is not on the right: sidebar left $($sidebar.left), list left $($list.left)"
+        }
+        if ($list.left -le $detail.left) {
+            return "the regions are not in right-to-left order: list left $($list.left), detail left $($detail.left)"
+        }
+        return 'ok'
     }
 
-    return 'ok'
+    if ($null -ne $signIn) {
+        if ($null -eq $status) { return 'the sign-in screen is missing its status region' }
+        if ($signIn.left -lt 0) { return "the sign-in form starts off the window: left $($signIn.left)" }
+        if ($status.top -le $signIn.top) { return "the sign-in status is not under the form: status top $($status.top), form top $($signIn.top)" }
+        return 'ok'
+    }
+
+    return "the report describes a screen this check does not know: $($layout.screen)"
 }
 
 function Shoot([string[]]$arguments, [string]$path) {
