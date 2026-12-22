@@ -19,7 +19,9 @@ public static class ErrorDialog
     {
         var title = ErrorText.Title(error.Kind);
         var message = ErrorText.Body(error);
-        var detail = string.IsNullOrWhiteSpace(error.Detail) ? Ar.Log.EmptyDetail : error.Detail;
+        // The technical field is a catalog sentence, not the developer detail: the app is Arabic only,
+        // and the English detail, the status code and the exception text are in the error log.
+        var detail = Ar.Error.Detail.InLog;
 
         var window = new Window
         {

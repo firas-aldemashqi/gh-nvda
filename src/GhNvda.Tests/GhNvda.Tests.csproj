@@ -38,6 +38,9 @@
     <None Include="..\GhNvda.App\Controls\ConfirmDialog.cs" Link="AppSource\ConfirmDialog.cs" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\GhNvda.App\Controls\ErrorDialog.cs" Link="AppSource\ErrorDialog.cs" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\GhNvda.App\Screens\SignIn\SignInView.xaml.cs" Link="AppSource\SignInView.xaml.cs" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\GhNvda.App\**\*.cs" Exclude="..\GhNvda.App\bin\**;..\GhNvda.App\obj\**" Link="AppSourceFull\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\GhNvda.Services\**\*.cs" Exclude="..\GhNvda.Services\bin\**;..\GhNvda.Services\obj\**" Link="ServicesSource\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\GhNvda.Contracts\**\*.cs" Exclude="..\GhNvda.Contracts\bin\**;..\GhNvda.Contracts\obj\**;..\GhNvda.Contracts\Localization\Generated\**" Link="ContractsSource\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

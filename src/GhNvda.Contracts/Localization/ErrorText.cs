@@ -4,8 +4,9 @@ namespace GhNvda.Contracts.Localization;
 
 /// <summary>
 /// Turns a classified failure into the Arabic title and sentence the user hears and reads.
-/// One pair per kind: a screen never prints a raw English error, and the technical detail goes
-/// underneath it in the error dialog and in the log.
+/// One pair per kind. This is the only way a failure becomes words: <see cref="GitHubError.Detail"/> is
+/// developer text and never appears here, because the app is Arabic only. The detail, the status code and
+/// the exception message stay in the error log, which is where a developer looks.
 /// </summary>
 public static class ErrorText
 {
@@ -27,20 +28,22 @@ public static class ErrorText
     /// <summary>The full sentence for a whole error, with its own arguments filled in.</summary>
     public static string Body(GitHubError error)
     {
-        var detail = string.IsNullOrWhiteSpace(error.Detail) ? Ar.Common.Unknown : error.Detail;
+        ArgumentNullException.ThrowIfNull(error);
 
+        // No branch reads the failure's developer detail: every sentence is catalog text, and the one
+        // sentence that stands in for the detail points at the log instead of printing it.
         return error.Kind switch
         {
             GitHubErrorKind.Auth => Ar.Error.Auth.Invalid.Body,
             GitHubErrorKind.Permission => Ar.Error.Forbidden.Body,
             GitHubErrorKind.NotFound => Ar.Error.NotFound.Body,
-            GitHubErrorKind.Validation => Strings.Format(Ar.Error.Validation.Body, detail),
-            GitHubErrorKind.RateLimit => Strings.Format(Ar.Error.RateLimit.Body, detail),
+            GitHubErrorKind.Validation => Strings.Format(Ar.Error.Validation.Body, Ar.Error.Detail.InLog),
+            GitHubErrorKind.RateLimit => Ar.Error.RateLimit.Wait,
             GitHubErrorKind.Network => Ar.Error.Network.Unreachable.Body,
             GitHubErrorKind.Canceled => Ar.Device.Cancelled,
             GitHubErrorKind.NotImplemented => Ar.Error.NotImplemented.Body,
             GitHubErrorKind.NotConfigured => Ar.Error.NotConfigured.Body,
-            _ => Strings.Format(Ar.Error.Unknown.Body, detail),
+            _ => Ar.Error.Unknown.Plain,
         };
     }
 }

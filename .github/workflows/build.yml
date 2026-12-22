@@ -51,3 +51,41 @@ jobs:
           name: test-results
           path: '**/tests.trx'
           if-no-files-found: warn
+
+  publish:
+    # The package the user downloads and runs: a self-contained win-x64 build, so no .NET runtime is
+    # needed on his machine, plus our own installer next to the payload folder it copies.
+    runs-on: windows-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Install the .NET 10 SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Publish the app self-contained
+        run: dotnet publish src/GhNvda.App/GhNvda.App.csproj -c Release -r win-x64 --self-contained true -o out/app
+
+      - name: Publish the installer self-contained
+        run: dotnet publish src/GhNvda.Installer/GhNvda.Installer.csproj -c Release -r win-x64 --self-contained true -o out/installer
+
+      - name: Lay out the package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package/payload | Out-Null
+          Copy-Item out/app/* package/payload -Recurse -Force
+          Copy-Item out/installer/* package -Recurse -Force
+          Get-ChildItem package | Select-Object Name, Length | Format-Table
+
+      - name: Pack
+        shell: pwsh
+        run: Compress-Archive -Path package/* -DestinationPath GhNvda-windows-x64.zip -Force
+
+      - name: Upload the package
+        uses: actions/upload-artifact@v7
+        with:
+          name: GhNvda-windows-x64
+          path: GhNvda-windows-x64.zip
+          if-no-files-found: error

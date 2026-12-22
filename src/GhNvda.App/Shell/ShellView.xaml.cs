@@ -63,6 +63,11 @@ public partial class ShellView : UserControl, ILayoutRegions
         // Screens ask the shell to navigate and tell it which row holds focus; the shell owns both.
         _services.ScreenContext.Navigate = NavigateFromScreenAsync;
         _services.ScreenContext.RecordFocus = RecordFocus;
+
+        // A demo shell has no token, so the screens must not ask GitHub for anything: they say in Arabic
+        // that there is no account. This is what keeps the demo path coherent instead of a failed request
+        // with an error dialog over the shell.
+        _services.ScreenContext.IsDemoSession = IsDemoSession;
     }
 
     /// <summary>

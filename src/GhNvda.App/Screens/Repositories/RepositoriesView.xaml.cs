@@ -64,7 +64,16 @@ public partial class RepositoriesView : UserControl, IScreen, IFocusTarget
     };
 
     /// <inheritdoc />
-    public Task LoadAsync(CancellationToken ct) => LoadPageAsync(reset: true, ct);
+    public Task LoadAsync(CancellationToken ct)
+    {
+        if (_context.IsDemoSession)
+        {
+            ShowDemoState();
+            return Task.CompletedTask;
+        }
+
+        return LoadPageAsync(reset: true, ct);
+    }
 
     /// <inheritdoc />
     public bool FocusElement(string elementId)
@@ -241,6 +250,13 @@ public partial class RepositoriesView : UserControl, IScreen, IFocusTarget
         if (e.Key == Key.R && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
         {
             e.Handled = true;
+
+            if (_context.IsDemoSession)
+            {
+                ShowDemoState();
+                return;
+            }
+
             _ = LoadPageAsync(reset: true, CancellationToken.None);
         }
     }
@@ -250,6 +266,19 @@ public partial class RepositoriesView : UserControl, IScreen, IFocusTarget
         var parameter = new IssueListParameter(repository.OwnerLogin, repository.Name);
         var entry = new NavigationEntry(ScreenIds.IssuesList, ShellRegionId.List, Ar.Issue.List.Title, parameter);
         _ = _context.Navigate(entry);
+    }
+
+    /// <summary>
+    /// The demo session has no GitHub account, so the list says so in Arabic and stays empty. Nothing is
+    /// requested, so nothing fails, and no dialog lands on top of the shell the reviewer is photographing.
+    /// </summary>
+    private void ShowDemoState()
+    {
+        _rows.Reset();
+        RepositoryList.Items.Clear();
+        MoreButton.Visibility = Visibility.Collapsed;
+        ShowStatus(Ar.App.Demo.SignedOut);
+        AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.App.Demo.SignedOut, AnnouncementPriority.Polite));
     }
 
     private void ShowStatus(string text) => StatusPane.SetReadableText(text);

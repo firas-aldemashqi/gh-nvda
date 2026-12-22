@@ -116,6 +116,7 @@ public static partial class Ar
         public static class Demo
         {
             public const string Banner = "وضع تجريبي: بلا اتصال بـ GitHub.";
+            public const string SignedOut = "وضع تجريبي: ما في حساب مسجّل، فما في بيانات من GitHub. سجّل الدخول لتشوف مستودعاتك وبلاغاتك.";
         }
 
         public static class Menu
@@ -423,6 +424,11 @@ public static partial class Ar
             }
         }
 
+        public static class Detail
+        {
+            public const string InLog = "التفاصيل التقنية محفوظة في سجل الأخطاء.";
+        }
+
         public static class Forbidden
         {
             public const string Body = "الحساب لا يملك صلاحية على هذا العنصر.";
@@ -477,6 +483,7 @@ public static partial class Ar
             public const string Body = "يتجدد حد الطلبات في {0}. أعد المحاولة بعد ذلك.";
             public const string Secondary = "يطلب GitHub منك الانتظار قليلًا. أعد المحاولة بعد {0} ثانية.";
             public const string Title = "تجاوزت حد الطلبات";
+            public const string Wait = "وصلت لحد الطلبات من GitHub. شريط الحالة بيبيّن وقت تجديده، جرّب بعدها.";
         }
 
         public static class Server
@@ -493,6 +500,7 @@ public static partial class Ar
         public static class Unknown
         {
             public const string Body = "تعذر إتمام العملية. رمز الخطأ {0}.";
+            public const string Plain = "تعذر إتمام العملية. جرّب مرة تانية، وإذا تكرر الخطأ افتح سجل الأخطاء.";
         }
 
         public static class Validation

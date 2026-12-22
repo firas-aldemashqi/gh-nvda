@@ -2,7 +2,10 @@ namespace GhNvda.Contracts.Models;
 
 /// <summary>
 /// Every failure from the API layer arrives as one of these, already classified.
-/// The UI turns <see cref="Kind"/> into an Arabic sentence and shows <see cref="Detail"/> under it.
+/// The UI turns <see cref="Kind"/> into an Arabic sentence through <c>ErrorText</c>. <see cref="Detail"/>
+/// is developer text in English, from an exception message, an HTTP reason phrase or a status code: it is
+/// written to the error log and is never shown or announced, because the app is Arabic only. A test
+/// (<c>DeveloperTextTests</c>) fails if a user-visible path reads it.
 /// </summary>
 public sealed record GitHubError(
     GitHubErrorKind Kind,

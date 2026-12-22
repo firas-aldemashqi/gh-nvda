@@ -259,7 +259,7 @@ secret is used or stored: the device flow does not need one, and a desktop app m
 
 `dotnet test src/GhNvda.Tests` runs on any machine: Contracts and Services target plain `net10.0` and
 the tests stub `HttpMessageHandler`, so nothing touches the network. 108 tests passed for this side
-alone; the merged tree runs 143. The device flow, the polling interval, `slow_down`, `expired_token`,
+alone; the merged tree runs 148. The device flow, the polling interval, `slow_down`, `expired_token`,
 `access_denied`, `device_flow_disabled`, the pasted token, the token store, the classification of every
 status code, the retry rules, the ETag path, the repository mapping, the issue mapping and session
 renewal are all covered.
@@ -379,7 +379,7 @@ read on both sides and combined; none was overwritten.
 **Numbers from this tree**
 
 - `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true`: 0 warnings, 0 errors.
-- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 143 passed, 0 failed, 0 skipped.
+- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 148 passed, 0 failed, 0 skipped.
 - Every test name from both sides is still present (108 and 64 respectively, 48 of them shared); the 8
   extra are new checks for the merged issue service: the detail mapping, the four sorts, the cursor, the
   second comment page, and an issue the account cannot see.
@@ -465,3 +465,56 @@ had no direction until the test was run.
 **What is still unverified.** No window was rendered here: the proof above is the test plus the report the
 app writes, and the pixels are only checked by the CI run on a Windows runner. The report and the
 screenshot together are the evidence; either one alone is not.
+
+## 15. Two defects the honest capture exposed
+
+### The demo shell was not a session, and it said so with a dialog
+
+The demo hook opens a local session named `demo` and hands it to the shell. The screens behind that shell
+are the real ones, so the repository list asked `GitHubRepositoryService` for data, `GitHubTokenSession`
+found no token and threw `GitHubErrorKind.Auth`, and `RepositoriesView` did what it does for any failure:
+it put the error dialog on top of the shell. The screenshot therefore showed the shell with
+«الرمز غير صالح» over it, and the dialog's technical field carried the English sentence from
+`GitHubTokenSession.NoSession()`.
+
+That is not a demo of the app: a session with no account is a state, not a failure. It is now explicit.
+`ScreenContext.IsDemoSession` is set by the shell from the same test the banner uses, and
+`RepositoriesView` answers it with `App.Demo.SignedOut` in Arabic ("وضع تجريبي: ما في حساب مسجّل...") and
+makes no request at all, on load and on `Ctrl+R`. So the demo really lands on a signed-out shell: banner,
+empty list with a reason, no dialog, nothing invented. The capture step photographs that state and the
+layout report proves it is right-to-left.
+
+### An English developer sentence reached the screen
+
+The app is Arabic only, and the technical detail of a failure is English by nature: an exception message,
+an HTTP reason phrase, a status code. Two paths printed it:
+
+- `ErrorText.Body` interpolated `error.Detail` into the Arabic sentence for `Validation`, `RateLimit` and
+  `Unknown`, so the sentence itself carried English;
+- `ErrorDialog` showed `error.Detail` in its technical field, which NVDA reads out loud.
+
+Both are closed. `ErrorText.Body` reads no part of the detail: `Validation` fills its template with
+`Error.Detail.InLog`, `RateLimit` uses `Error.RateLimit.Wait` (the status bar already carries the reset
+time), and `Unknown` uses `Error.Unknown.Plain`. The dialog's technical field says
+`Error.Detail.InLog`: the detail is in the log, which is where a developer looks, and the log screen and
+the log file are the only two places that read it. `GitHubError.Detail` now says so in its own
+documentation, so the next person writing a screen does not reach for it.
+
+**How it is enforced.** `src/GhNvda.Tests/DeveloperTextTests.cs` (5 tests) holds the line three ways:
+
+1. every failure kind is built with a real English detail (`"Nobody is signed in on this machine."`) and
+   the sentence builder must not let a word of it through;
+2. every source file the app and the services ship is scanned, and a line that hands text to a
+   user-visible sink (`SetReadableText`, `ShowStatus`, `Announce`, `new AnnouncementRequest`,
+   `ErrorDialog.Show`, `.Text =`, `Title =`, `SetHelpText`, `SetName`) fails if it also names
+   `error.Detail`, `error.Message`, `ReasonPhrase` or `StackTrace`. The log screen and the log store are
+   the two whitelisted files;
+3. every sentence `ErrorText` can produce must be catalog text: strip the numbers and it has to be a
+   catalog value or a catalog template with its placeholders filled.
+
+The scan is source-level on purpose: the app targets `net10.0-windows` and these tests run anywhere, so
+reading the files is what lets a machine with no WPF enforce an Arabic-only screen.
+
+**What is still unverified.** No window was shown here, so the demo shell and the dialog are proven by
+their tests and by the scan, not by pixels; the CI run is what shows them. The scan proves that the sinks
+it knows about receive no developer text; a new kind of sink would need adding to its list.

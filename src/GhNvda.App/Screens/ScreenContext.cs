@@ -48,6 +48,13 @@ public sealed class ScreenContext
 
     /// <summary>Tells the shell which element the user is on, so back and forward can restore it.</summary>
     public Action<string?> RecordFocus { get; set; } = _ => { };
+
+    /// <summary>
+    /// True when the shell was opened by the demo session, which is not a GitHub sign-in. The screens
+    /// then say in Arabic that there is no account, instead of asking GitHub for data that cannot come:
+    /// a demo shell has no token, so every request would fail with a dialog over the shell.
+    /// </summary>
+    public bool IsDemoSession { get; set; }
 }
 
 /// <summary>
