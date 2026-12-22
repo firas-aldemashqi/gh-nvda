@@ -1,0 +1,16 @@
+<Window x:Class="GhNvda.App.Shell.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        FlowDirection="RightToLeft"
+        Width="1200"
+        Height="820"
+        MinWidth="720"
+        MinHeight="480"
+        WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True">
+    <!--
+        One window for the whole app. Its content is either the sign-in view or the shell view;
+        the window itself owns nothing but the title and the direction.
+    -->
+    <ContentControl x:Name="RootHost" Focusable="False" />
+</Window>

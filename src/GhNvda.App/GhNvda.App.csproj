@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The WPF application: shell, controls and screens. OutputType WinExe means the app never opens a
+    console window, which matters on this machine: no stray black windows at start or at any point after.
+    The Arabic strings arrive as generated constants in GhNvda.Contracts, so this project embeds no
+    resource file and reads no JSON at run time.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>GhNvda.App</RootNamespace>
+    <AssemblyName>GhNvda.App</AssemblyName>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GhNvda.Contracts\GhNvda.Contracts.csproj" />
+    <ProjectReference Include="..\GhNvda.Services\GhNvda.Services.csproj" />
+  </ItemGroup>
+
+</Project>

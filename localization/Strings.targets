@@ -1,0 +1,53 @@
+<Project>
+
+  <!--
+    Arabic string catalog: one source of truth, checked before every build.
+
+    A missing key cannot reach the user. Two mechanisms, both at build time:
+      1. ValidateArabicStrings fails the build when the catalog is broken or when code
+         names a key that the catalog does not define (GHSTR001..GHSTR020).
+      2. GenerateArabicStrings emits Ar.g.cs with one const per key. Code references
+         Ar.Repo.List.Title, so a key that is not in the catalog does not compile.
+    There is no runtime fallback: Strings.Get throws MissingStringException.
+  -->
+
+  <PropertyGroup>
+    <StringCatalogRoot>$(MSBuildThisFileDirectory)..\</StringCatalogRoot>
+    <StringCatalogPath>$(StringCatalogRoot)Resources\strings.ar.json</StringCatalogPath>
+    <StringGlossaryPath>$(StringCatalogRoot)Resources\glossary.ar.json</StringGlossaryPath>
+    <StringToolProject>$(StringCatalogRoot)tools\StringCatalog.Tool\StringCatalog.Tool.csproj</StringToolProject>
+    <StringGeneratedDirectory>$(IntermediateOutputPath)Strings\</StringGeneratedDirectory>
+    <StringGeneratedRoot>Ar</StringGeneratedRoot>
+    <!-- Set to false only for design-time builds in an IDE without the SDK. Never for a shipped build. -->
+    <StringCatalogEnabled Condition="'$(StringCatalogEnabled)' == ''">true</StringCatalogEnabled>
+  </PropertyGroup>
+
+  <Target Name="ValidateArabicStrings"
+          BeforeTargets="PrepareForBuild"
+          Condition="'$(StringCatalogEnabled)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+    <Error Condition="!Exists('$(StringCatalogPath)')"
+           Code="GHSTR100"
+           Text="Arabic string catalog is missing: $(StringCatalogPath). The build stops here because an empty catalog would ship an interface with no text." />
+    <Exec Command="dotnet run --project &quot;$(StringToolProject)&quot; -c Release -- validate --input &quot;$(StringCatalogPath)&quot; --glossary &quot;$(StringGlossaryPath)&quot; --sources &quot;$(MSBuildProjectDirectory)&quot; --root $(StringGeneratedRoot)"
+          StandardOutputImportance="high"
+          StandardErrorImportance="high"
+          ContinueOnError="false" />
+  </Target>
+
+  <Target Name="GenerateArabicStrings"
+          BeforeTargets="BeforeCompile;CoreCompile"
+          DependsOnTargets="ValidateArabicStrings"
+          Condition="'$(StringCatalogEnabled)' == 'true' and '$(DesignTimeBuild)' != 'true'"
+          Inputs="$(StringCatalogPath)"
+          Outputs="$(StringGeneratedDirectory)Ar.g.cs;$(StringGeneratedDirectory)ArKeys.g.cs">
+    <MakeDir Directories="$(StringGeneratedDirectory)" />
+    <Exec Command="dotnet run --project &quot;$(StringToolProject)&quot; -c Release -- generate --input &quot;$(StringCatalogPath)&quot; --out &quot;$(StringGeneratedDirectory)&quot; --root $(StringGeneratedRoot)"
+          ContinueOnError="false" />
+    <ItemGroup>
+      <Compile Include="$(StringGeneratedDirectory)Ar.g.cs" />
+      <Compile Include="$(StringGeneratedDirectory)ArKeys.g.cs" />
+      <FileWrites Include="$(StringGeneratedDirectory)Ar.g.cs;$(StringGeneratedDirectory)ArKeys.g.cs" />
+    </ItemGroup>
+  </Target>
+
+</Project>

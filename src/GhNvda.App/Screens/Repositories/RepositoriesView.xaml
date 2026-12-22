@@ -1,0 +1,51 @@
+<UserControl x:Class="GhNvda.App.Screens.Repositories.RepositoriesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GhNvda.App.Controls"
+             PreviewKeyDown="OnPreviewKeyDown">
+    <!--
+        One screen, five parts: the title, the status line, the paged list, the load-more button.
+        The list virtualises by item, so a reader that arrows down keeps its place while rows arrive.
+        Tab order is the reading order: list, more, status.
+    -->
+    <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Name="TitleText"
+                   AutomationProperties.HeadingLevel="Level1"
+                   FontSize="20"
+                   TextWrapping="Wrap" />
+
+        <controls:ReadOnlyTextPane x:Name="StatusPane"
+                                   Grid.Row="1"
+                                   Margin="0,8,0,8"
+                                   MinHeight="44"
+                                   MaxHeight="90"
+                                   TabIndex="2"
+                                   AutomationProperties.LiveSetting="Polite" />
+
+        <ListBox x:Name="RepositoryList"
+                 Grid.Row="2"
+                 SelectionMode="Single"
+                 TabIndex="0"
+                 ScrollViewer.CanContentScroll="True"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 VirtualizingPanel.IsVirtualizing="True"
+                 VirtualizingPanel.VirtualizationMode="Recycling"
+                 VirtualizingPanel.ScrollUnit="Item"
+                 VirtualizingPanel.IsVirtualizingWhenGrouping="True" />
+
+        <Button x:Name="MoreButton"
+                Grid.Row="3"
+                Margin="0,8,0,0"
+                Padding="12,6"
+                HorizontalAlignment="Right"
+                TabIndex="1"
+                Visibility="Collapsed" />
+    </Grid>
+</UserControl>

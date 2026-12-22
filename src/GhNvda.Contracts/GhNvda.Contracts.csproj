@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    WP0 — frozen contracts.
+    Types, interfaces and the resource-key index that every other work package builds against.
+    WPF is referenced because the navigation contract carries KeyGesture and UIElement.
+    Nobody edits this project without an entry in contracts/CHANGES.md.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>GhNvda.Contracts</RootNamespace>
+    <AssemblyName>GhNvda.Contracts</AssemblyName>
+  </PropertyGroup>
+
+</Project>

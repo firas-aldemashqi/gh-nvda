@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Our own installer: no Inno Setup, no MSI, no third-party bundler.
+    It copies the app payload to a Latin folder under Program Files, makes the two shortcuts, writes the
+    uninstall entry Windows settings reads, and removes all of it on request. Per-user settings stay in
+    AppData and are never touched. The manifest asks for elevation, which the user approved.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RootNamespace>GhNvda.Installer</RootNamespace>
+    <AssemblyName>GhNvda.Installer</AssemblyName>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GhNvda.Contracts\GhNvda.Contracts.csproj" />
+    <ProjectReference Include="..\GhNvda.Services\GhNvda.Services.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,51 @@
+name: build
+
+# The build loop: every push compiles the solution and runs the tests on a Windows runner, so compile
+# errors reach us without the user's machine. The screenshot step is best effort and never fails the
+# build; if a WPF window cannot be rendered in the runner session, the job log says so.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Install the .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore
+        run: dotnet restore GhNvda.sln
+
+      - name: Build with warnings as errors
+        run: dotnet build GhNvda.sln -c Debug --no-restore -warnaserror
+
+      - name: Test
+        run: dotnet test GhNvda.sln -c Debug --no-build --logger "trx;LogFileName=tests.trx"
+
+      - name: Capture screenshots
+        id: screenshots
+        continue-on-error: true
+        shell: pwsh
+        run: ./tools/capture-screenshots.ps1
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots
+          if-no-files-found: warn
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: '**/tests.trx'
+          if-no-files-found: warn

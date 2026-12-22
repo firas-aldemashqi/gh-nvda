@@ -1,0 +1,64 @@
+<UserControl x:Class="GhNvda.App.Screens.Issues.IssueListView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GhNvda.App.Controls"
+             PreviewKeyDown="OnPreviewKeyDown">
+    <!--
+        The issue list. Tab order is the reading order: filter, sort, refresh, the list, load more.
+        The list virtualises by item so a long repository can be arrowed through without the reader
+        losing its place, and the load-more button appends rows instead of rebuilding the list.
+    -->
+    <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Name="TitleText"
+                   AutomationProperties.HeadingLevel="Level1"
+                   FontSize="20"
+                   TextWrapping="Wrap" />
+
+        <TextBlock x:Name="RepositoryLineText"
+                   Grid.Row="1"
+                   Margin="0,4,0,0"
+                   TextWrapping="Wrap" />
+
+        <StackPanel Grid.Row="2" Margin="0,8,0,0" Orientation="Horizontal">
+            <ComboBox x:Name="FilterCombo" MinWidth="160" Padding="6,4" TabIndex="0" />
+            <ComboBox x:Name="SortCombo" Margin="8,0,0,0" MinWidth="180" Padding="6,4" TabIndex="1" />
+            <Button x:Name="RefreshButton" Margin="8,0,0,0" Padding="12,6" TabIndex="2" />
+        </StackPanel>
+
+        <controls:ReadOnlyTextPane x:Name="StatusPane"
+                                   Grid.Row="3"
+                                   Margin="0,8,0,8"
+                                   MinHeight="44"
+                                   MaxHeight="90"
+                                   TabIndex="5"
+                                   AutomationProperties.LiveSetting="Polite" />
+
+        <ListBox x:Name="IssueList"
+                 Grid.Row="4"
+                 SelectionMode="Single"
+                 TabIndex="3"
+                 ScrollViewer.CanContentScroll="True"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 VirtualizingPanel.IsVirtualizing="True"
+                 VirtualizingPanel.VirtualizationMode="Recycling"
+                 VirtualizingPanel.ScrollUnit="Item"
+                 VirtualizingPanel.IsVirtualizingWhenGrouping="True" />
+
+        <Button x:Name="MoreButton"
+                Grid.Row="5"
+                Margin="0,8,0,0"
+                Padding="12,6"
+                HorizontalAlignment="Right"
+                TabIndex="4"
+                Visibility="Collapsed" />
+    </Grid>
+</UserControl>

@@ -1,0 +1,78 @@
+<UserControl x:Class="GhNvda.App.Shell.ShellView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GhNvda.App.Controls"
+             Loaded="OnLoaded"
+             PreviewKeyDown="OnPreviewKeyDown">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border x:Name="TopBarRegion"
+                Grid.Row="0"
+                Padding="8"
+                BorderBrush="LightGray"
+                BorderThickness="0,0,0,1">
+            <DockPanel LastChildFill="True">
+                <Button x:Name="NotificationsButton"
+                        DockPanel.Dock="Left"
+                        Margin="6,0,0,0"
+                        Padding="10,4" />
+                <Button x:Name="RepositorySwitcherButton"
+                        DockPanel.Dock="Left"
+                        Margin="6,0,0,0"
+                        Padding="10,4" />
+                <TextBox x:Name="SearchBox"
+                         Padding="4"
+                         VerticalContentAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="300" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border x:Name="SidebarRegion"
+                    Grid.Column="0"
+                    Padding="6"
+                    BorderBrush="LightGray"
+                    BorderThickness="0,0,1,0">
+                <TreeView x:Name="SectionsTree" />
+            </Border>
+
+            <Grid Grid.Column="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="2*" />
+                    <ColumnDefinition Width="3*" />
+                </Grid.ColumnDefinitions>
+
+                <Border x:Name="ListRegion"
+                        Grid.Column="0"
+                        Padding="6"
+                        BorderBrush="LightGray"
+                        BorderThickness="0,0,1,0">
+                    <ContentControl x:Name="ListHost" Focusable="False" />
+                </Border>
+
+                <Border x:Name="DetailRegion"
+                        Grid.Column="1"
+                        Padding="6">
+                    <ContentControl x:Name="DetailHost" Focusable="False" />
+                </Border>
+            </Grid>
+        </Grid>
+
+        <Border x:Name="StatusBarRegion"
+                Grid.Row="2"
+                Padding="6"
+                BorderBrush="LightGray"
+                BorderThickness="0,1,0,0">
+            <controls:ReadOnlyTextPane x:Name="StatusText" MaxHeight="140" MinHeight="52" />
+        </Border>
+    </Grid>
+</UserControl>

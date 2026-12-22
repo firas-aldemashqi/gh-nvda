@@ -1,0 +1,44 @@
+namespace GhNvda.Contracts.Localization;
+
+/// <summary>
+/// The catalog keys the log writes. An entry stores the key and its arguments, not the finished Arabic
+/// sentence, so the reader renders it in today's wording and the file stays small.
+///
+/// These are keys, not text: the values live in Resources/strings.ar.json and are read with
+/// <see cref="Strings.Get"/>. A key here that the catalog does not define fails StringCatalogTests.
+/// </summary>
+public static class LogMessages
+{
+    /// <summary>The app started.</summary>
+    public const string AppStarted = "Log.Message.AppStarted";
+
+    /// <summary>The app closed.</summary>
+    public const string AppStopped = "Log.Message.AppStopped";
+
+    /// <summary>A sign-in succeeded. One argument: the account label.</summary>
+    public const string SignedIn = "Log.Message.SignedIn";
+
+    /// <summary>The account signed out.</summary>
+    public const string SignedOut = "Log.Message.SignedOut";
+
+    /// <summary>A list finished loading. One argument: the number of rows.</summary>
+    public const string Loaded = "Log.Message.Loaded";
+
+    /// <summary>The log was cleared.</summary>
+    public const string LogCleared = "Log.Message.LogCleared";
+
+    /// <summary>A service is not implemented in this build.</summary>
+    public const string NotConnected = "Log.Message.NotConnected";
+
+    /// <summary>The user cancelled the operation.</summary>
+    public const string Cancelled = "Log.Message.Cancelled";
+
+    /// <summary>The demo session opened. One argument: the login.</summary>
+    public const string DemoSession = "Log.Message.DemoSession";
+
+    /// <summary>A request is about to be repeated. One argument: the wait in seconds.</summary>
+    public const string RetryScheduled = "Log.Message.RetryScheduled";
+
+    /// <summary>An expiring access token was renewed with its refresh token.</summary>
+    public const string TokenRefreshed = "Log.Message.TokenRefreshed";
+}

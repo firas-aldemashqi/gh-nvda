@@ -1,0 +1,18 @@
+<Project>
+  <!--
+    Shared settings for every project in the solution.
+    Deliberately plain: no analyzers beyond the compiler, no code-style enforcement,
+    so a build never fails for a reason unrelated to the code being written.
+  -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <EnableNETAnalyzers>false</EnableNETAnalyzers>
+    <Version>0.1.0</Version>
+    <Product>GhNvda</Product>
+    <Company>GhNvda</Company>
+    <NeutralLanguage>en</NeutralLanguage>
+  </PropertyGroup>
+</Project>

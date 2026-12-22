@@ -1,0 +1,13 @@
+<Project>
+
+  <!-- Import this from the application project. It wires the catalog into the build. -->
+  <PropertyGroup>
+    <NeutralLanguage>ar</NeutralLanguage>
+    <SatelliteResourceLanguages>ar</SatelliteResourceLanguages>
+    <!-- No resx of any other culture exists, so ResourceManager has nothing to fall back to. -->
+    <StringCatalogEnabled Condition="'$(StringCatalogEnabled)' == ''">true</StringCatalogEnabled>
+  </PropertyGroup>
+
+  <Import Project="Strings.targets" />
+
+</Project>

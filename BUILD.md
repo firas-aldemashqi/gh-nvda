@@ -1,0 +1,279 @@
+# البناء والتشغيل / Build and run
+
+## بالعربي
+
+### شو بتحتاج مرة وحدة
+
+1. ويندوز 10 إصدار 1809 أو أحدث.
+2. .NET 10 SDK. إذا ما كان مثبّت:
+   ```
+   winget install --id Microsoft.DotNet.SDK.10 -e
+   ```
+   بعدها سكّر نافذة الأوامر وافتح وحدة جديدة، وتأكد:
+   ```
+   dotnet --version
+   ```
+   لازم يطلع رقم بيبلّش بـ 10.
+
+ما في شي تاني. المشروع ما بيستعمل أي حزمة NuGet غير تبع الاختبارات، وما بيحتاج مصمّم مرئي ولا Visual Studio.
+
+### البناء
+
+من مجلد المشروع:
+
+```
+build.cmd
+```
+
+السكربت بيتأكد من إصدار الـ SDK، وبعدها بيبني الحل كله بأمر:
+
+```
+dotnet build GhNvda.sln -c Debug -warnaserror
+```
+
+`-warnaserror` يعني أي تحذير بيوقف البناء. هاد مقصود: التحذير اللي بينمرّ اليوم بيصير خطأ بعد شهر.
+
+بدك تبني بإيدك بلا السكربت؟ نفس الأمر بينفع. من داخل Visual Studio كمان بينفتح الحل عادي.
+
+### التشغيل
+
+```
+run.cmd
+```
+
+أو شغّل الملف مباشرة:
+
+```
+src\GhNvda.App\bin\Debug\net10.0-windows\GhNvda.App.exe
+```
+
+التطبيق WinExe، يعني ما بيفتح نافذة سوداء ولا بيطلّع كونسول بأي لحظة.
+
+### الاختبارات
+
+```
+dotnet test GhNvda.sln
+```
+
+مشروع الاختبار `GhNvda.Tests` هدفه `net10.0` عادي، بلا WPF، فبيشتغل وين ما كان في .NET 10، حتى على لينكس. هاد مقصود: المنطق اللي بينفع نختبره (التنقّل، تنسيق الفروقات، سياسة إعلان التقدّم، مسارات التثبيت) انفصل بمشاريع `net10.0`، والتطبيق والمنصّب ضلّوا `net10.0-windows`.
+
+إذا كنت على غير ويندوز وبدك تبني الحل كله:
+
+```
+dotnet build GhNvda.sln -p:EnableWindowsTargeting=true
+```
+
+### أول تشغيل
+
+بتطلع شاشة الدخول، وفيها تلات طرق:
+
+- «تسجيل الدخول»: device flow حقيقي. بيحتاج معرّف تطبيق OAuth، والقسم «تهيئة تسجيل الدخول» تحت بيشرح كيف تجيبه. إذا المعرّف ناقص، الرسالة بتقول إنه التطبيق غير مهيّأ وما بتنبعت ولا طلب لـ GitHub.
+- حقل التوكن تحت: بيمشي إذا ما بتحب تمرّ بالجهاز.
+- «دخول تجريبي بلا GitHub»: بيفتح القشرة بلا أي اتصال، وضلّ كأداة فحص للشاشات.
+
+بعد الدخول بتشوف النافذة بخمس مناطق:
+
+- `F6` بينقل بين المناطق، و`Shift+F6` بالعكس.
+- `Ctrl+L` بيفتح سجل الأخطاء.
+- `Alt` مع السهم الأيسر رجوع، ومع الأيمن تقدّم.
+
+قائمة المستودعات بتجيب مستودعات حسابك من GitHub. `Enter` على مستودع بيفتح بلاغاته، و`Enter` على بلاغ بيفتح تفاصيله مع تعليقاته، و`Ctrl+R` بيعيد تحميل الشاشة اللي إنت عليها.
+
+### المنصّب
+
+```
+dotnet build src\GhNvda.Installer\GhNvda.Installer.csproj -c Release
+src\GhNvda.Installer\bin\Release\net10.0-windows\GhNvda.Installer.exe
+```
+
+المنصّب بيطلب صلاحيات المدير (بالمانيفست)، وبيبني التطبيق بـ `C:\Program Files\GhNvda`، وبيضيف اختصار بقائمة ابدأ واختصار على سطح المكتب، وبيكتب مدخل إزالة التثبيت تحت `HKLM`. ما بيلمس `%LOCALAPPDATA%\GhNvda` أبداً، يعني الإعدادات والسجل بيضلّوا بعد أي إعادة تثبيت.
+
+للإزالة: الإعدادات ← التطبيقات ← «GhNvda»، أو شغّل `"C:\Program Files\GhNvda\GhNvda.Installer.exe" --uninstall`. نفس النافذة بتطلع بالحالتين، وبتقول شو رح تعمل، وبتسأل قبل ما تغيّر شي.
+
+المنصّب مكتوب عندنا: بلا Inno Setup وبلا WiX. كل اللي بيعمله موجود بملف `src/GhNvda.Installer/InstallEngine.cs`.
+
+### وين بينكتب السجل والإعدادات
+
+```
+%LOCALAPPDATA%\GhNvda\logs\app-YYYYMMDD.jsonl
+%LOCALAPPDATA%\GhNvda\settings.json
+```
+
+السجل بينحفظ سبعة أيام، وكل سطر بينكتب بعد تنقية أي توكن. بتقدر تقرأه من داخل التطبيق: قسم «سجل الأخطاء».
+
+### إذا فشل البناء
+
+- `dotnet: command not found` معناها الـ SDK مو مثبّت أو النافذة قديمة. سكّرها وافتح وحدة جديدة.
+- خطأ `NETSDK1045` معناها إصدار SDK أقدم من 10.
+- خطأ بملف `.cs`: الرسالة بتقول الملف والسطر. ابنِ بـ `dotnet build GhNvda.sln` بلا `-warnaserror` إذا بدك تشوف كل التحذيرات مع بعض.
+
+### مسارات لاتينية فقط
+
+المشروع كله بمسارات لاتينية، وبيشتغل من أي مجلد. إذا حبيت تحطه تحت `D:\مشاريعي`، حطّه بمجلد فرعي لاتيني متل `D:\projects\gh-nvda`، لأن بعض أدوات البناء بتتلخبط مع المسارات العربية.
+
+---
+
+## In English
+
+### Prerequisites (once)
+
+1. Windows 10 build 1809 or newer.
+2. The .NET 10 SDK: `winget install --id Microsoft.DotNet.SDK.10 -e`, then open a new terminal and check `dotnet --version` starts with `10`.
+
+Nothing else. No NuGet packages outside the test project, no visual designer, no Visual Studio required.
+
+### Build
+
+```
+build.cmd
+```
+
+The script checks the SDK version, then runs `dotnet build GhNvda.sln -c Debug -warnaserror`. Warnings are errors on purpose. You can run that command yourself, and the solution opens in Visual Studio unchanged.
+
+### Run
+
+```
+run.cmd
+```
+
+or start `src\GhNvda.App\bin\Debug\net10.0-windows\GhNvda.App.exe`. The app is a WinExe, so it never opens a console window.
+
+### Test
+
+```
+dotnet test GhNvda.sln
+```
+
+`GhNvda.Tests` targets plain `net10.0` with no WPF, so it runs anywhere .NET 10 runs, Linux included. That is deliberate: the logic worth testing (navigation, diff formatting, the progress announcement policy, installer paths) sits in `net10.0` projects, while the app and the installer stay `net10.0-windows`.
+
+On a non-Windows machine, build the whole solution with:
+
+```
+dotnet build GhNvda.sln -p:EnableWindowsTargeting=true
+```
+
+### Installer
+
+```
+dotnet build src\GhNvda.Installer\GhNvda.Installer.csproj -c Release
+src\GhNvda.Installer\bin\Release\net10.0-windows\GhNvda.Installer.exe
+```
+
+The installer asks for elevation (its manifest is `requireAdministrator`), copies the app to `C:\Program Files\GhNvda`, adds a Start menu shortcut and a desktop shortcut, and writes the uninstall entry under `HKLM\...\Uninstall\GhNvda`. It never touches `%LOCALAPPDATA%\GhNvda`, so settings and logs survive a reinstall.
+
+To uninstall: Settings, Apps, "GhNvda", or run `"C:\Program Files\GhNvda\GhNvda.Installer.exe" --uninstall`. The window opens on the same screen either way, says which of the two it is doing, and asks before it changes anything.
+
+It is our own installer on purpose: no Inno Setup, no WiX, no third-party runtime. Everything it does is in `src/GhNvda.Installer/InstallEngine.cs`, readable and testable.
+
+### First run
+
+The sign-in screen appears with three ways in:
+
+- **Sign in** runs the real device flow. It needs an OAuth app client id, and the "Signing in to GitHub" section below says how to register the app. Without the id the app says in Arabic that it is not configured and sends no request.
+- **The token field** takes a personal access token, for anyone who would rather not go through the device.
+- **Demo session, no GitHub** opens the shell with no connection at all. It is an inspection hook for the screens, not a sign-in.
+
+The shell has five regions: `F6` cycles them, `Shift+F6` reverses, `Ctrl+L` opens the error log, `Alt+Left` and `Alt+Right` go back and forward.
+
+The repository list loads the account's repositories from GitHub. `Enter` on a repository opens its issues, `Enter` on an issue opens it with its comments, and `Ctrl+R` reloads the screen you are on.
+
+### Where state lives
+
+`%LOCALAPPDATA%\GhNvda\logs\app-YYYYMMDD.jsonl` (seven days, tokens redacted, readable inside the app) and `%LOCALAPPDATA%\GhNvda\settings.json`.
+
+### When the build fails
+
+- `dotnet` not found: the SDK is missing or the terminal predates the install. Open a new one.
+- `NETSDK1045`: the SDK is older than 10.
+- A `.cs` error names the file and line. Drop `-warnaserror` to see every warning at once.
+
+Keep the checkout on a Latin path such as `D:\projects\gh-nvda`. A few build tools mishandle Arabic folder names.
+
+---
+
+## تهيئة تسجيل الدخول / Signing in to GitHub
+
+### بالعربي
+
+التطبيق بيسجّل الدخول بـ device flow، وهاد بيحتاج معرّف تطبيق OAuth من GitHub. مرة وحدة بس:
+
+1. افتح <https://github.com/settings/applications/new>.
+2. سمّ التطبيق `GhNvda`، وحط أي رابط في Homepage URL (ما بينستعمل).
+3. بعد ما تنشئه، افتح إعدادات التطبيق وفعّل **Enable Device Flow**.
+4. خد **Client ID**. ما بدك الـ client secret.
+
+بعدها حط المعرّف بمتغيّر بيئة اسمه `GHNVDA_OAUTH_CLIENT_ID`:
+
+```
+setx GHNVDA_OAUTH_CLIENT_ID "المعرّف-هون"
+```
+
+سكّر نافذة الأوامر وافتح وحدة جديدة، وبعدها شغّل `run.cmd`.
+
+إذا ما كان المعرّف مضبوط، زر «تسجيل الدخول» بيرجّع رسالة عربية واضحة إنه التطبيق غير مهيّأ، وما بيبعت ولا طلب لـ GitHub.
+
+الرمز بينحفظ مشفّر بـ DPAPI لحساب ويندوز الحالي، بملف واحد لكل حساب تحت:
+
+```
+%LOCALAPPDATA%\GhNvda\credentials
+```
+
+يعني الملف المنسوخ لجهاز تاني أو لحساب تاني ما بينقرأ. وما في ولا سطر بالسجل بيحتوي الرمز.
+
+### In English
+
+The app signs in with the OAuth **device flow**, which needs one value from GitHub: the client id of a
+registered OAuth app.
+
+1. Open <https://github.com/settings/applications/new>.
+2. Name it `GhNvda`; the Homepage URL can be anything, it is never used.
+3. After creating it, open the app's settings and enable **Enable Device Flow**.
+4. Copy the **Client ID**. The client secret is not needed and must never be shipped.
+
+Set the id in the environment before starting the app:
+
+```
+setx GHNVDA_OAUTH_CLIENT_ID "your-client-id"
+```
+
+Open a new terminal afterwards, then `run.cmd`. Without the id the sign-in button reports, in Arabic,
+that the app is not configured, and no request is sent.
+
+The token is stored DPAPI-encrypted for the current Windows account, one file per account under
+`%LOCALAPPDATA%\GhNvda\credentials`, so a copied file is unreadable elsewhere. No log line ever
+contains it.
+
+### Tests on any machine
+
+```
+dotnet test src\GhNvda.Tests\GhNvda.Tests.csproj
+```
+
+The tests stub the HTTP handler, so they need no network and no Windows desktop: they run on Windows
+and on Linux alike.
+
+---
+
+## حالة الشجرة / Where this tree stands
+
+Both halves are in one tree now: sign-in and the API client, and the repository, issue-list and
+issue-detail screens. The Arabic catalog holds 486 keys, generated into `Ar.g.cs` and `ArKeys.g.cs` by
+`tools/generate-ar.py`; its validator is green, and `StringCatalogTests` proves the catalog and the
+generated constants agree key for key.
+
+`dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true` reports 0 warnings and
+0 errors, and `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj` runs 132 tests, all passing.
+
+What that does not prove: the app has never run on this machine (no Windows desktop), DPAPI has never
+executed, and nothing has been tried against the live GitHub API. NOTES.md section 13 lists the merge
+decisions and the rest of what is unverified.
+
+### بالعربي
+
+الشطرين صاروا شجرة وحدة: تسجيل الدخول وطبقة الـ API، وشاشات المستودعات وقائمة البلاغات وتفاصيل البلاغ.
+كتالوج النصوص فيه 486 مفتاح، ومولّد من `Resources/strings.ar.json` عبر `tools/generate-ar.py`، وفاحصه
+أخضر، واختبارات الكتالوج بتتأكد إنه كل مفتاح بالملف إله ثابت مولّد وبالعكس.
+
+البناء بـ `-warnaserror` بيطلع صفر تحذيرات وصفر أخطاء، والاختبارات 132 كلها ناجحة. بس التطبيق ما اشتغل
+هون (ما في ويندوز)، وDPAPI ما اشتغل، وما انبعت ولا طلب حقيقي على GitHub. القسم 13 من NOTES.md فيه قرارات
+الدمج وكل اللي لسا بدو تحقق.

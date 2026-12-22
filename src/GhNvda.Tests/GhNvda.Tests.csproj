@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Tests for the foundation. WP9 grows this project; the files here are the checks that must pass
+    before a later work package can claim its strings, its digits or its log are correct.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>GhNvda.Tests</RootNamespace>
+    <AssemblyName>GhNvda.Tests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GhNvda.Contracts\GhNvda.Contracts.csproj" />
+    <ProjectReference Include="..\GhNvda.Services\GhNvda.Services.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\Resources\strings.ar.json" Link="Resources\strings.ar.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

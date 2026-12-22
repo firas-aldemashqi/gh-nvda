@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    WP1 (Auth/), WP2 (Api/), WP3 (Repositories/ and later domain services), plus the platform pieces
+    WP0 owns: Logging/, Settings/, AppPaths. No project here knows anything about the UI.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>GhNvda.Services</RootNamespace>
+    <AssemblyName>GhNvda.Services</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GhNvda.Contracts\GhNvda.Contracts.csproj" />
+  </ItemGroup>
+
+</Project>

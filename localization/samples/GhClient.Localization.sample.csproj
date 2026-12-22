@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>GhClient</AssemblyName>
+    <RootNamespace>GhClient</RootNamespace>
+    <NeutralLanguage>ar</NeutralLanguage>
+    <SatelliteResourceLanguages>ar</SatelliteResourceLanguages>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\src\Strings.cs" Link="Localization\Strings.cs" />
+  </ItemGroup>
+
+  <Import Project="..\build\GhClient.Localization.props" />
+
+</Project>
