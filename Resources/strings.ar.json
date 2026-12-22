@@ -249,6 +249,7 @@
   "Install.Runtime.Note.Borrowed": "النسخة يلي عالجهاز ما بتنشال عند إزالة التثبيت.",
   "Install.Runtime.Note.Copied": "النسخة يلي انسخت جوّا مجلد التطبيق بتنشال معه عند إزالة التثبيت.",
   "Install.Runtime.PayloadMissing": "لازم نسخة .NET Desktop Runtime جوّا مجلد التطبيق، بس المنصّب ما فيه نسخة. نزّل حزمة كاملة.",
+  "Install.Runtime.UnreadableVersion": "ما قدرنا نقرأ نسخة .NET Desktop Runtime يلي مع المنصّب، فما منكتب إعداد ما بينطابق معها. نزّل حزمة كاملة.",
   "Install.SettingsNote": "إعداداتك بتضل بمجلد AppData تبع حسابك.",
   "Install.ShortcutDesktop": "اختصار سطح المكتب",
   "Install.ShortcutStartMenu": "اختصار قائمة ابدأ",

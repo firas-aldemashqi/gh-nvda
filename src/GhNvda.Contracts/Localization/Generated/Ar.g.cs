@@ -550,6 +550,7 @@ public static partial class Ar
             public const string Borrowed = "على الجهاز نسخة .NET Desktop Runtime {0}، فالتطبيق رح يشتغل عليها، وما رح ننسخ نسخة تانية.";
             public const string Incompatible = "النسخة الموجودة {0} مو متوافقة (بدنا {1})، فمنسخ النسخة الموجودة مع المنصّب جوّا مجلد التطبيق، وما منلمس النسخة الموجودة.";
             public const string PayloadMissing = "لازم نسخة .NET Desktop Runtime جوّا مجلد التطبيق، بس المنصّب ما فيه نسخة. نزّل حزمة كاملة.";
+            public const string UnreadableVersion = "ما قدرنا نقرأ نسخة .NET Desktop Runtime يلي مع المنصّب، فما منكتب إعداد ما بينطابق معها. نزّل حزمة كاملة.";
 
             public static class Note
             {

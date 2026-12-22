@@ -261,7 +261,7 @@ another app.
 
 `dotnet test src/GhNvda.Tests` runs on any machine: Contracts and Services target plain `net10.0` and
 the tests stub `HttpMessageHandler`, so nothing touches the network. 108 tests passed for this side
-alone; the merged tree runs 176. The device flow, the polling interval, `slow_down`, `expired_token`,
+alone; the merged tree runs 185. The device flow, the polling interval, `slow_down`, `expired_token`,
 `access_denied`, `device_flow_disabled`, the pasted token, the token store, the classification of every
 status code, the retry rules, the ETag path, the repository mapping, the issue mapping and session
 renewal are all covered.
@@ -381,7 +381,7 @@ read on both sides and combined; none was overwritten.
 **Numbers from this tree**
 
 - `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true`: 0 warnings, 0 errors.
-- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 176 passed, 0 failed, 0 skipped.
+- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 185 passed, 0 failed, 0 skipped.
 - Every test name from both sides is still present (108 and 64 respectively, 48 of them shared); the 8
   extra are new checks for the merged issue service: the detail mapping, the four sorts, the cursor, the
   second comment page, and an issue the account cannot see.
@@ -619,3 +619,56 @@ that carry this installer's prefix and nothing else, and it runs before an insta
   payload needs the release build's script rather than the shipped file.
 
 The alternative that avoids all four is a zip or an MSI, which is exactly what the user did not want.
+
+## 19. The runtime version in the config comes from the runtime, not from a constant
+
+The defect, found by reading the installer before anyone installed it: on the carry path the installer wrote
+a runtimeconfig naming `Microsoft.WindowsDesktop.App` **10.0.0** while the runtime it had just copied into
+the app's folder was a specific patch version such as **10.0.16**. The host matches the name and version in
+that file against the files in the folder, so on a machine with no .NET 10 the app could install and then
+refuse to start with a version-not-found error. The worst kind of failure: the install reports success and
+the app never opens.
+
+**What it does now.**
+
+- `RuntimePayload.ReadVersion(runtimeDirectory)` reads the version from the runtime being copied, never from
+  a constant and never from the machine that happens to be installing. The authority is the runtime's own
+  `Microsoft.WindowsDesktop.App.deps.json`, whose `libraries` entry names the framework and its version; the
+  folder name is the fallback for a payload laid down straight from
+  `shared\Microsoft.WindowsDesktop.App\<version>`. When neither yields a version the install stops with
+  `Install.Runtime.UnreadableVersion` rather than writing a file it cannot match.
+- `RuntimePayload.RewriteForRuntime(originalConfig, version, carry)` rewrites the app's **own** runtimeconfig
+  instead of substituting a template: the target framework, the config properties and anything else the SDK
+  wrote stay exactly as they are, and only the framework entry changes. `carry: true` turns the framework
+  reference into `includedFrameworks` at the carried version; `carry: false` keeps it a framework reference
+  at the version found on the machine, which is what the borrow path now writes.
+- Both builders refuse a version that is not a real version (`Version.TryParse`, major above zero), so an
+  empty or invented string cannot reach a file.
+
+**The same class of mistake, elsewhere in the install path.** Checked and fixed:
+
+- the runtimeconfig file name was a literal `GhNvda.App.runtimeconfig.json`; it is now derived from
+  `InstallerPaths.ExecutableName`, so it follows the executable it belongs to;
+- the borrowed path used to leave the app's original config untouched, which described a framework the
+  machine might not have; it now writes the version it actually found;
+- the carried path used to *replace* the SDK's runtimeconfig with a template that hard-coded `net10.0`; it
+  now edits the real file, so the target framework and config properties come from the app;
+- the uninstall entry's version comes from the assembly, which comes from `Directory.Build.props`, so there
+  is no second copy of the number anywhere;
+- the manifest lists the files the install actually wrote, not an assumed set, which is why the uninstall
+  removes exactly those.
+
+**Tests.** Five more in `InstallerRuntimeTests` (185 in the project now): the written config names the
+version of the runtime that is actually carried; a config built from a constant would disagree and the test
+fails; the borrow path names the runtime it borrows; a config with no real version is refused; the version
+is read from the files and not from the folder name; an unreadable runtime is reported rather than guessed;
+the app's own runtimeconfig is rewritten with its `tfm` and config properties intact; and a source scan
+fails if any file ever hands a literal `"10.x"` to either config builder again.
+
+**Version.** This ships as **0.2.1**, its own release, so the fixed installer is never mistaken for the one
+that wrote the wrong version.
+
+**What is still unverified.** No Windows here: the version is read from a real runtime folder only on a
+machine that has one, and the app that starts (or does not) from the carried runtime is proven by the CI
+machine the user installs on, not by this one. The reading logic itself is tested against the exact shape
+the shared framework ships.

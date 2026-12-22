@@ -69,10 +69,16 @@ public static class InstallPlanner
 
     /// <summary>
     /// The runtimeconfig the app needs when its runtime sits next to it instead of machine-wide: no
-    /// framework reference, and the frameworks the folder carries named as included.
+    /// framework reference, and the framework the folder carries named as included, at the exact version
+    /// that folder holds. The caller must pass the version read from the runtime being copied, never a
+    /// constant: the host checks this name and version against the folder, and a wrong patch version is an
+    /// app that installs and then refuses to start.
     /// </summary>
-    public static string StandaloneRuntimeConfig(string frameworkVersion, string targetFramework = "net10.0") =>
-        """
+    public static string StandaloneRuntimeConfig(string frameworkVersion, string targetFramework = "net10.0")
+    {
+        RequireVersion(frameworkVersion, nameof(frameworkVersion));
+
+        return """
         {
           "runtimeOptions": {
             "tfm": "TFM",
@@ -92,6 +98,48 @@ public static class InstallPlanner
         .Replace("TFM", targetFramework, StringComparison.Ordinal)
         .Replace("FRAMEWORK", DotnetDesktopRuntime.FrameworkName, StringComparison.Ordinal)
         .Replace("VERSION", frameworkVersion, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The runtimeconfig for a machine that already has the runtime: a framework reference at the exact
+    /// version that was found on the machine, so the file describes the runtime the app will actually use.
+    /// The host rolls forward within the same major if that patch is ever removed.
+    /// </summary>
+    public static string BorrowedRuntimeConfig(string frameworkVersion, string targetFramework = "net10.0")
+    {
+        RequireVersion(frameworkVersion, nameof(frameworkVersion));
+
+        return """
+        {
+          "runtimeOptions": {
+            "tfm": "TFM",
+            "framework": {
+              "name": "FRAMEWORK",
+              "version": "VERSION"
+            },
+            "configProperties": {
+              "System.GC.Server": false
+            }
+          }
+        }
+
+        """
+        .Replace("TFM", targetFramework, StringComparison.Ordinal)
+        .Replace("FRAMEWORK", DotnetDesktopRuntime.FrameworkName, StringComparison.Ordinal)
+        .Replace("VERSION", frameworkVersion, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A version has to be a real one: three parts, digits only. An empty or invented value would write a
+    /// runtimeconfig the host cannot match, which is the defect this guards.
+    /// </summary>
+    private static void RequireVersion(string version, string name)
+    {
+        if (!Version.TryParse(version, out var parsed) || parsed.Major <= 0)
+        {
+            throw new ArgumentException("a runtime version must be a real version, not '" + version + "'", name);
+        }
+    }
 }
 
 /// <summary>

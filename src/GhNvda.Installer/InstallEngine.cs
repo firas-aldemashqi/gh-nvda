@@ -23,7 +23,9 @@ public sealed class InstallEngine
 {
     private const string AppFolder = "app";
     private const string RuntimeFolder = "runtime";
-    private const string RuntimeConfigName = "GhNvda.App.runtimeconfig.json";
+    /// <summary>The app's runtimeconfig, named after the executable it belongs to.</summary>
+    private static readonly string RuntimeConfigName =
+        Path.GetFileNameWithoutExtension(InstallerPaths.ExecutableName) + ".runtimeconfig.json";
 
     private readonly string _payloadDirectory;
 
@@ -42,10 +44,10 @@ public sealed class InstallEngine
         : _payloadDirectory;
 
     /// <summary>The folder the carried runtime is laid down from, when the package carries one.</summary>
-    private string RuntimePayload => Path.Combine(_payloadDirectory, RuntimeFolder);
+    private string RuntimePayloadDirectory => Path.Combine(_payloadDirectory, RuntimeFolder);
 
     /// <summary>True when this package carries a runtime to fall back on.</summary>
-    public bool CarriesRuntime => Directory.Exists(RuntimePayload) && Directory.EnumerateFiles(RuntimePayload, "*", SearchOption.AllDirectories).Any();
+    public bool CarriesRuntime => Directory.Exists(RuntimePayloadDirectory) && Directory.EnumerateFiles(RuntimePayloadDirectory, "*", SearchOption.AllDirectories).Any();
 
     /// <summary>What this machine offers, and what the install would do about it.</summary>
     public InstallPlan Plan() => InstallPlanner.For(DotnetDesktopRuntime.Detect(), CarriesRuntime);
@@ -96,9 +98,9 @@ public sealed class InstallEngine
 
         if (plan.CopiesRuntime)
         {
-            foreach (var file in Directory.GetFiles(RuntimePayload, "*", SearchOption.AllDirectories))
+            foreach (var file in Directory.GetFiles(RuntimePayloadDirectory, "*", SearchOption.AllDirectories))
             {
-                sources.Add((file, Path.GetRelativePath(RuntimePayload, file)));
+                sources.Add((file, Path.GetRelativePath(RuntimePayloadDirectory, file)));
             }
         }
 
@@ -126,11 +128,51 @@ public sealed class InstallEngine
 
         if (plan.CopiesRuntime)
         {
-            // The app runs on the runtime in its own folder: the runtimeconfig names the frameworks that
-            // folder carries instead of asking the machine for them.
+            // The app runs on the runtime in its own folder, and the runtimeconfig has to name that exact
+            // version: the host matches the name and version against the files that are there, so a guessed
+            // version is an app that installs and then refuses to start. The version comes from the payload
+            // that was just copied, never from a constant.
+            var carried = RuntimePayload.ReadVersion(RuntimePayloadDirectory)
+                ?? throw new InvalidOperationException(RuntimePayload.UnreadableVersionKey);
+
             var runtimeConfig = Path.Combine(target, RuntimeConfigName);
-            File.WriteAllText(runtimeConfig, InstallPlanner.StandaloneRuntimeConfig(plan.RuntimeVersion ?? "10.0.0"));
-            added.Add(RuntimeConfigName);
+            var original = File.Exists(runtimeConfig) ? File.ReadAllText(runtimeConfig) : null;
+
+            // The app's own runtimeconfig is rewritten, not replaced by a template: the target framework
+            // and everything else the SDK wrote stay, and only the framework entry changes, at the exact
+            // version of the runtime that was just copied.
+            var rewritten = RuntimePayload.RewriteForRuntime(original ?? string.Empty, RuntimePayload.Format(carried), carry: true)
+                ?? InstallPlanner.StandaloneRuntimeConfig(RuntimePayload.Format(carried));
+
+            File.WriteAllText(runtimeConfig, rewritten);
+
+            if (!added.Contains(RuntimeConfigName, StringComparer.OrdinalIgnoreCase))
+            {
+                added.Add(RuntimeConfigName);
+            }
+        }
+
+        else
+        {
+            // Borrowing: the file names the runtime that was actually found on the machine, so the
+            // runtimeconfig describes the runtime the app will use rather than an assumed one.
+            var borrowed = RuntimePayload.Format(DotnetDesktopRuntime.Detect().Version);
+
+            if (borrowed.Length > 0)
+            {
+                var runtimeConfig = Path.Combine(target, RuntimeConfigName);
+                var original = File.Exists(runtimeConfig) ? File.ReadAllText(runtimeConfig) : null;
+
+                var rewritten = RuntimePayload.RewriteForRuntime(original ?? string.Empty, borrowed, carry: false)
+                    ?? InstallPlanner.BorrowedRuntimeConfig(borrowed);
+
+                File.WriteAllText(runtimeConfig, rewritten);
+
+                if (!added.Contains(RuntimeConfigName, StringComparer.OrdinalIgnoreCase))
+                {
+                    added.Add(RuntimeConfigName);
+                }
+            }
         }
 
         progress.Report(90);

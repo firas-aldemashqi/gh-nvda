@@ -5,7 +5,7 @@
 #   2. publishes the framework-dependent app into payload/app;
 #   3. copies the .NET 10 desktop runtime it carries into payload/runtime, from the SDK's packs or from a
 #      folder you pass in, so the installer can fall back to it on a machine that has none;
-#   4. zips both into payload.zip at the repo root and builds the installer, which embeds it;
+#   4. zips both into payload.zip and builds the installer, which embeds that zip as a resource;
 #   5. copies the single executable to dist\GhNvda-Setup-<version>-win-x64.exe.
 #
 # Nothing here downloads anything: the runtime has to be on the machine that builds the release, and the

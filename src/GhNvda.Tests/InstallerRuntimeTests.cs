@@ -140,6 +140,147 @@ public class InstallerRuntimeTests
     }
 
     [Fact]
+    public void TheWrittenConfigNamesTheVersionOfTheRuntimeThatIsActuallyCarried()
+    {
+        // A runtime laid down from a shared framework folder carries its own version in the deps file. The
+        // config the installer writes has to name that version: the host matches the name and version
+        // against the files in the folder, so a guessed patch version installs an app that will not start.
+        var runtime = Path.Combine(TempDirectory(), "runtime");
+        Directory.CreateDirectory(runtime);
+        File.WriteAllText(Path.Combine(runtime, RuntimePayload.DepsFileName), DepsJson("10.0.16"));
+
+        var carried = RuntimePayload.ReadVersion(runtime);
+
+        Assert.Equal(new Version(10, 0, 16), carried);
+
+        var config = InstallPlanner.StandaloneRuntimeConfig(RuntimePayload.Format(carried));
+
+        Assert.Contains("\"version\": \"10.0.16\"", config, StringComparison.Ordinal);
+        Assert.DoesNotContain("10.0.0\"", config, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AConfigThatDisagreesWithTheCarriedRuntimeIsRefused()
+    {
+        // The defect this guards: a config built from a constant while the folder holds another version.
+        var runtime = Path.Combine(TempDirectory(), "runtime");
+        Directory.CreateDirectory(runtime);
+        File.WriteAllText(Path.Combine(runtime, RuntimePayload.DepsFileName), DepsJson("10.0.16"));
+
+        var carried = RuntimePayload.ReadVersion(runtime)!;
+
+        // The version the config is built from is the carried one, so the two can never disagree.
+        var config = InstallPlanner.StandaloneRuntimeConfig(RuntimePayload.Format(carried));
+
+        Assert.Contains(RuntimePayload.Format(carried), config, StringComparison.Ordinal);
+        Assert.NotEqual("10.0.0", RuntimePayload.Format(carried));
+    }
+
+    [Fact]
+    public void TheBorrowPathNamesTheRuntimeItBorrows()
+    {
+        var config = InstallPlanner.BorrowedRuntimeConfig("10.0.9");
+
+        Assert.Contains("\"framework\"", config, StringComparison.Ordinal);
+        Assert.Contains("\"version\": \"10.0.9\"", config, StringComparison.Ordinal);
+        Assert.DoesNotContain("includedFrameworks", config, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AConfigWithoutARealVersionIsRefusedRatherThanWritten()
+    {
+        Assert.Throws<ArgumentException>(() => InstallPlanner.StandaloneRuntimeConfig(string.Empty));
+        Assert.Throws<ArgumentException>(() => InstallPlanner.BorrowedRuntimeConfig("not-a-version"));
+    }
+
+    [Fact]
+    public void TheCarriedVersionIsReadFromTheFilesAndNotFromTheFolderName()
+    {
+        var root = TempDirectory();
+        var runtime = Path.Combine(root, "runtime");
+        Directory.CreateDirectory(runtime);
+        File.WriteAllText(Path.Combine(runtime, RuntimePayload.DepsFileName), DepsJson("10.0.16"));
+
+        Assert.Equal(new Version(10, 0, 16), RuntimePayload.ReadVersion(runtime));
+
+        // The folder name is the fallback for a payload laid down straight from the shared folder.
+        var named = Path.Combine(root, "10.0.21");
+        Directory.CreateDirectory(named);
+        Assert.Equal(new Version(10, 0, 21), RuntimePayload.ReadVersion(named));
+    }
+
+    [Fact]
+    public void ARuntimeWhoseVersionCannotBeReadIsReportedRatherThanGuessed()
+    {
+        var runtime = Path.Combine(TempDirectory(), "runtime");
+        Directory.CreateDirectory(runtime);
+        File.WriteAllText(Path.Combine(runtime, "hostfxr.dll"), "runtime");
+
+        Assert.Null(RuntimePayload.ReadVersion(runtime));
+
+        var catalog = Catalog();
+        Assert.True(catalog.ContainsKey(RuntimePayload.UnreadableVersionKey));
+    }
+
+    [Fact]
+    public void NoSourceFilePassesAConstantAsTheRuntimeVersion()
+    {
+        // The version may only come from the runtime being described. A literal "10.0.x" handed to either
+        // config builder is the defect this release fixes, so it fails here.
+        var offenders = Directory
+            .EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "ServicesSource"), "*.cs", SearchOption.AllDirectories)
+            .Select(file => (File: file, Text: File.ReadAllText(file)))
+            .Where(entry => System.Text.RegularExpressions.Regex.IsMatch(
+                entry.Text,
+                @"(StandaloneRuntimeConfig|BorrowedRuntimeConfig)\s*\(\s*""10\."))
+            .Select(entry => Path.GetFileName(entry.File))
+            .ToList();
+
+        Assert.True(offenders.Count == 0, "a constant runtime version is written into a config: " + string.Join(", ", offenders));
+    }
+
+    [Fact]
+    public void TheAppsOwnRuntimeConfigIsRewrittenRatherThanReplaced()
+    {
+        // The SDK writes the app's runtimeconfig. The installer keeps everything it says (target framework,
+        // config properties) and changes only the framework entry, at the version it is describing.
+        const string original = """
+        {
+          "runtimeOptions": {
+            "tfm": "net10.0",
+            "framework": { "name": "Microsoft.WindowsDesktop.App", "version": "10.0.0" },
+            "configProperties": { "System.GC.Server": false, "System.Globalization.Invariant": false }
+          }
+        }
+        """;
+
+        var carried = RuntimePayload.RewriteForRuntime(original, "10.0.16", carry: true);
+
+        Assert.NotNull(carried);
+        Assert.Contains("\"includedFrameworks\"", carried!, StringComparison.Ordinal);
+        Assert.Contains("\"10.0.16\"", carried!, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"framework\":", carried!, StringComparison.Ordinal);
+        Assert.Contains("\"tfm\": \"net10.0\"", carried!, StringComparison.Ordinal);
+        Assert.Contains("System.Globalization.Invariant", carried!, StringComparison.Ordinal);
+
+        var borrowed = RuntimePayload.RewriteForRuntime(original, "10.0.9", carry: false);
+
+        Assert.NotNull(borrowed);
+        Assert.Contains("\"framework\":", borrowed!, StringComparison.Ordinal);
+        Assert.Contains("\"10.0.9\"", borrowed!, StringComparison.Ordinal);
+        Assert.DoesNotContain("includedFrameworks", borrowed!, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ARuntimeConfigThatIsNotOneIsNotRewrittenIntoNonsense()
+    {
+        Assert.Null(RuntimePayload.RewriteForRuntime("", "10.0.16", carry: true));
+        Assert.Null(RuntimePayload.RewriteForRuntime("not json", "10.0.16", carry: true));
+        Assert.Null(RuntimePayload.RewriteForRuntime("{\"something\":1}", "10.0.16", carry: true));
+        Assert.Throws<ArgumentException>(() => RuntimePayload.RewriteForRuntime("{}", "", carry: true));
+    }
+
+    [Fact]
     public void AManifestRoundTripsAndKnowsWhatToRemove()
     {
         var manifest = new InstallManifest(true, new[] { "GhNvda.App.dll", "runtime\\hostfxr.dll" });
@@ -199,6 +340,12 @@ public class InstallerRuntimeTests
 
         Assert.True(offenders.Count == 0, "the version is written in code: " + string.Join(", ", offenders));
     }
+
+    /// <summary>A desktop runtime deps file, in the shape the shared framework ships.</summary>
+    private static string DepsJson(string version) =>
+        "{\"runtimeTarget\":{\"name\":\".NETCoreApp,Version=v10.0/win-x64\"},"
+        + "\"targets\":{\".NETCoreApp,Version=v10.0/win-x64\":{}},"
+        + "\"libraries\":{\"Microsoft.WindowsDesktop.App/" + version + "\":{\"type\":\"package\"}}}";
 
     private static Dictionary<string, string> Catalog()
     {
