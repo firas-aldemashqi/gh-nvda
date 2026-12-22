@@ -79,13 +79,11 @@ jobs:
           Copy-Item out/installer/* package -Recurse -Force
           Get-ChildItem package | Select-Object Name, Length | Format-Table
 
-      - name: Pack
-        shell: pwsh
-        run: Compress-Archive -Path package/* -DestinationPath GhNvda-windows-x64.zip -Force
-
+      # The artifact itself is the download: GitHub serves it as a zip, so uploading the folder means
+      # one extraction, not two. GhNvda.Installer.exe sits at the top with the payload folder beside it.
       - name: Upload the package
         uses: actions/upload-artifact@v7
         with:
           name: GhNvda-windows-x64
-          path: GhNvda-windows-x64.zip
+          path: package/
           if-no-files-found: error
