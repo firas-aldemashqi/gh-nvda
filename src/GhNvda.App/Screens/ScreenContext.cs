@@ -191,7 +191,7 @@ public sealed class ScreenContext
     /// <summary>The projects linked to one repository, and the items of one project.</summary>
     public IProjectService Projects { get; }
 
-    /// <summary>One page of one repository's wiki, which this build reads and cannot edit.</summary>
+    /// <summary>The page list and pages of one repository's wiki, and the three writes that change it.</summary>
     public IWikiService Wiki { get; }
 
     /// <summary>The signed-in account's gists, one gist with its files, and the two writes.</summary>

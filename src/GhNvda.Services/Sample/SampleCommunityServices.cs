@@ -182,14 +182,22 @@ public static class SampleCommunityData
             }),
     };
 
-    /// <summary>The one wiki page the screen shows.</summary>
-    public static WikiPage Wiki { get; } = new(
+    /// <summary>The wiki pages the sample session lists, with the one the screen opens on.</summary>
+    public static WikiSnapshot Wiki { get; } = new(
         SampleData.RepositoryOwner + "/" + SampleData.RepositoryName,
-        "Home.md",
-        "# دليل المستودع\n\nهذه صفحة ويكي تجريبية.\n\n## البناء\n\nشغّل build.cmd ثم run.cmd.\n\n## الاختبارات\n\nشغّل dotnet test قبل كل دفع.",
-        "https://github.com/firas/qalam/wiki/Home",
-        168,
-        false);
+        new[]
+        {
+            new WikiPageEntry("Home", "Home.md", true),
+            new WikiPageEntry("Build", "Build.md", false),
+            new WikiPageEntry("Release notes", "Release-notes.md", false),
+        },
+        new WikiPage(
+            SampleData.RepositoryOwner + "/" + SampleData.RepositoryName,
+            "Home",
+            "# دليل المستودع\n\nهذه صفحة ويكي تجريبية.\n\n## البناء\n\nشغّل build.cmd ثم run.cmd.\n\n## الاختبارات\n\nشغّل dotnet test قبل كل دفع.",
+            "https://github.com/firas/qalam/wiki/Home",
+            168,
+            false));
 
     /// <summary>The gists the list shows.</summary>
     public static IReadOnlyList<GistSummary> Gists { get; } = new[]
@@ -324,11 +332,42 @@ public sealed class SampleProjects : IProjectService
         Task.FromResult(SampleRepositories.Page(request, SampleCommunityData.Items));
 }
 
-/// <summary>The wiki read of the sample session: one fixed page, for every name asked for.</summary>
+/// <summary>
+/// The wiki of the sample session: three fixed pages, for every name asked for. A write returns the same
+/// fixed wiki, because the sample session is for walking the screens without an account and never pushes
+/// anything anywhere.
+/// </summary>
 public sealed class SampleWiki : IWikiService
 {
     /// <inheritdoc />
-    public Task<WikiPage> GetPageAsync(string owner, string name, string pageName, CancellationToken ct) =>
+    public Task<WikiSnapshot> GetSnapshotAsync(string owner, string name, string? pageName, CancellationToken ct) =>
+        Task.FromResult(SampleCommunityData.Wiki);
+
+    /// <inheritdoc />
+    public Task<WikiSnapshot> CreatePageAsync(
+        string owner,
+        string name,
+        WikiPageDraft draft,
+        WikiAuthor author,
+        CancellationToken ct) =>
+        Task.FromResult(SampleCommunityData.Wiki);
+
+    /// <inheritdoc />
+    public Task<WikiSnapshot> UpdatePageAsync(
+        string owner,
+        string name,
+        WikiPageEdit edit,
+        WikiAuthor author,
+        CancellationToken ct) =>
+        Task.FromResult(SampleCommunityData.Wiki);
+
+    /// <inheritdoc />
+    public Task<WikiSnapshot> DeletePageAsync(
+        string owner,
+        string name,
+        string pageName,
+        WikiAuthor author,
+        CancellationToken ct) =>
         Task.FromResult(SampleCommunityData.Wiki);
 }
 

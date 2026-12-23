@@ -62,7 +62,43 @@ public class CommunityScreenTests
     }
 
     [Fact]
-    public void TheWikiScreenOffersNoWriteControlAndSaysWhyItCannot()
+    public void TheWikiScreenWritesForRealAndSaysWhatToDoWhenThereIsNoWiki()
+    {
+        // This test replaced one that held the opposite: the screen used to read one page and say it could
+        // not write, because the app had no git client. The user asked for a wiki that works the way it
+        // does on GitHub, so the invariant moved with the requirement: the three writes are on the screen,
+        // and the case with no wiki ends in one action rather than a failure.
+        var code = File.ReadAllText(Path.Combine(
+            AppContext.BaseDirectory,
+            "AppSourceFull",
+            "Screens",
+            "Wiki",
+            "WikiPageView.xaml.cs"));
+
+        var catalog = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Resources", "strings.ar.json"));
+
+        Assert.Contains("CreatePageAsync", code, StringComparison.Ordinal);
+        Assert.Contains("UpdatePageAsync", code, StringComparison.Ordinal);
+        Assert.Contains("DeletePageAsync", code, StringComparison.Ordinal);
+
+        // Every write ends by putting back what GitHub returned, never what the app sent.
+        Assert.Contains("ApplySnapshot(snapshot)", code, StringComparison.Ordinal);
+
+        // A delete asks first, and the question names the page and the wiki.
+        Assert.Contains("ConfirmDialog.Ask", code, StringComparison.Ordinal);
+        Assert.Contains("WikiText.DeleteQuestion", code, StringComparison.Ordinal);
+
+        // The wiki that GitHub never created is one sentence and one action, not a failure.
+        Assert.Contains("\"Wiki.Uninitialized.Body\"", catalog, StringComparison.Ordinal);
+        Assert.Contains("Ar.Wiki.Uninitialized.Action", code, StringComparison.Ordinal);
+
+        // The two sentences that said the app cannot write are gone, because they are no longer true.
+        Assert.DoesNotContain("\"Wiki.Page.ReadOnly\"", catalog, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"Wiki.Page.HowTo\"", catalog, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheWikiScreenSaysWhichOfTheThreeMissingWikiCasesItIs()
     {
         var code = File.ReadAllText(Path.Combine(
             AppContext.BaseDirectory,
@@ -71,16 +107,12 @@ public class CommunityScreenTests
             "Wiki",
             "WikiPageView.xaml.cs"));
 
-        // The screen reads, and it states the two limits instead of offering a control that would fail.
-        var catalog = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Resources", "strings.ar.json"));
-        Assert.Contains("\"Wiki.Page.ReadOnly\"", catalog, StringComparison.Ordinal);
-        Assert.Contains("\"Wiki.Page.HowTo\"", catalog, StringComparison.Ordinal);
-        Assert.Contains("WikiText.EditingNotAvailable", code, StringComparison.Ordinal);
-        Assert.Contains("WikiText.NoPageList", code, StringComparison.Ordinal);
-
-        // No save, no edit, no push: nothing on this screen sends anything.
-        Assert.DoesNotContain("SaveButton", code, StringComparison.Ordinal);
-        Assert.DoesNotContain("EditButton", code, StringComparison.Ordinal);
+        // Three reasons, three sentences, three actions: a wiki never created, a wiki switched off, and a
+        // repository this account cannot open.
+        Assert.Contains("WikiUnavailableReason.NotInitialized", code, StringComparison.Ordinal);
+        Assert.Contains("WikiUnavailableReason.Disabled", code, StringComparison.Ordinal);
+        Assert.Contains("Ar.Wiki.NotVisible.Action", code, StringComparison.Ordinal);
+        Assert.Contains("failure.ActionUrl", code, StringComparison.Ordinal);
     }
 
     [Fact]

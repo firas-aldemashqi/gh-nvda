@@ -96,6 +96,10 @@ public static class LogOperationNames
         LogOperations.ProjectList => Ar.Log.Operation.ProjectList,
         LogOperations.ProjectDetail => Ar.Log.Operation.ProjectDetail,
         LogOperations.WikiPage => Ar.Log.Operation.WikiPage,
+        LogOperations.WikiPages => Ar.Log.Operation.WikiPages,
+        LogOperations.WikiPageCreate => Ar.Log.Operation.WikiPageCreate,
+        LogOperations.WikiPageUpdate => Ar.Log.Operation.WikiPageUpdate,
+        LogOperations.WikiPageDelete => Ar.Log.Operation.WikiPageDelete,
         LogOperations.GistList => Ar.Log.Operation.GistList,
         LogOperations.GistDetail => Ar.Log.Operation.GistDetail,
         LogOperations.GistCreate => Ar.Log.Operation.GistCreate,
@@ -352,6 +356,18 @@ public static partial class LogOperations
 
     /// <summary>Reading one page of one repository's wiki. Added by the community pass.</summary>
     public const string WikiPage = "wiki.page.load";
+
+    /// <summary>Reading the page list of one repository's wiki. Added by the wiki git pass.</summary>
+    public const string WikiPages = "wiki.pages.load";
+
+    /// <summary>Creating one wiki page. Added by the wiki git pass.</summary>
+    public const string WikiPageCreate = "wiki.page.create";
+
+    /// <summary>Saving a new text into one wiki page. Added by the wiki git pass.</summary>
+    public const string WikiPageUpdate = "wiki.page.update";
+
+    /// <summary>Deleting one wiki page. Added by the wiki git pass.</summary>
+    public const string WikiPageDelete = "wiki.page.delete";
 
     /// <summary>Loading the signed-in account's gists. Added by the community pass.</summary>
     public const string GistList = "gist.list.load";

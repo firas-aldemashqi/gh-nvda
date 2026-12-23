@@ -231,12 +231,13 @@ public sealed class AppServices
         ISecurityService security = sampleData ? new SampleSecurity() : new GitHubSecurityService(client);
 
         // The community surface: discussions, projects, the wiki and gists. Three of the four go through the
-        // one API client like every other domain; the wiki does not, because GitHub serves wiki pages from its
-        // raw host and has no API for them at all.
+        // one API client like every other domain; the wiki does not, because a wiki is a git repository and
+        // GitHub has no API for it at all. It gets the token provider for its git credential, and the API
+        // client for the one question a refused clone cannot answer: is the repository's wiki switched on.
         IDiscussionService discussions = sampleData ? new SampleDiscussions() : new GitHubDiscussionService(client);
         IProjectService projects = sampleData ? new SampleProjects() : new GitHubProjectService(client);
         IGistService gists = sampleData ? new SampleGists() : new GitHubGistService(client);
-        IWikiService wiki = sampleData ? new SampleWiki() : new GitHubWikiService(session);
+        IWikiService wiki = sampleData ? new SampleWiki() : new GitWikiService(session, client);
 
         // The Windows notifications: the publisher reads the identity the installer registered and never
         // writes one, and the watcher announces each new notification once, remembering what it announced

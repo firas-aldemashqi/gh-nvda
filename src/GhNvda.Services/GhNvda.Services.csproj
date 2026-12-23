@@ -25,6 +25,17 @@
   </ItemGroup>
 
   <!--
+    The wiki is a git repository and GitHub exposes no API for it, so the app carries a real git client.
+    LibGit2Sharp is libgit2 with a .NET binding: the managed assembly is 503 KB and its native library is
+    2.0 MB for win-x64, carried inside the app like every other dependency, so the reader needs no git
+    installation, no setup and no administrator rights. The native library is the one file per platform
+    that NuGet copies into runtimes/<rid>/native; the publish for win-x64 carries only the Windows one.
+  -->
+  <ItemGroup>
+    <PackageReference Include="LibGit2Sharp" Version="0.32.0" />
+  </ItemGroup>
+
+  <!--
     The runtime bundle the app installs on demand must match the SDK that will load it, so the version
     comes from the package's own props and is stamped into this assembly. Nothing in the code writes
     "1.0.129" down: an upgrade of the package moves the installer with it.

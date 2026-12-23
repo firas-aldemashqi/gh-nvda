@@ -2291,6 +2291,10 @@ public static partial class Ar
             public const string SocialStarred = "تحميل النجوم";
             public const string SocialWatch = "تغيير سبب المراقبة";
             public const string WikiPage = "صفحة ويكي";
+            public const string WikiPageCreate = "إنشاء صفحة ويكي";
+            public const string WikiPageDelete = "حذف صفحة ويكي";
+            public const string WikiPageUpdate = "حفظ صفحة ويكي";
+            public const string WikiPages = "صفحات الويكي";
         }
     }
 
@@ -3882,20 +3886,68 @@ public static partial class Ar
 
     public static class Wiki
     {
+        public const string BrowserFailed = "لم يُفتح المتصفح. انسخ العنوان وافتحه بنفسك: {0}";
+        public const string CancelEdit = "ألغِ التحرير";
+        public const string Conflict = "عدّل أحدهم الويكي قبل حفظك، فلم يُحفظ تغييرك. عُرضت الصفحات كما هي الآن على GitHub، فأعد المحاولة.";
+        public const string Created = "تم إنشاء صفحة {0}";
+        public const string Delete = "احذف الصفحة";
+        public const string Deleted = "تم حذف صفحة {0}";
+        public const string Edit = "عدّل الصفحة";
+        public const string Editing = "جارٍ حفظ التغيير في الويكي";
+        public const string Exists = "توجد صفحة باسم {0}. افتحها لتعدّلها، أو اكتب اسمًا آخر.";
+        public const string NameInvalid = "اكتب اسمًا لا يحوي شرطة مائلة ولا أحد الرموز : أو * أو ? أو < أو > أو |.";
+        public const string New = "أنشئ صفحة جديدة";
+        public const string NoSelection = "اختر صفحة من القائمة أولًا.";
+        public const string Permission = "لا يملك رمز حسابك صلاحية الكتابة في ويكي هذا المستودع. اطلب من مالك المستودع صلاحية الكتابة.";
+        public const string Save = "احفظ الصفحة";
+        public const string Saved = "تم حفظ صفحة {0}";
+
+        public static class Confirm
+        {
+            public static class Delete
+            {
+                public const string Question = "هل تريد حذف صفحة {0} من ويكي {1}؟ لا يمكن التراجع عن هذا الحذف.";
+                public const string Title = "حذف صفحة";
+            }
+        }
+
+        public static class Disabled
+        {
+            public const string Action = "افتح إعدادات المستودع";
+            public const string Body = "الويكي مقفل في هذا المستودع. افتح إعدادات المستودع وفعّل الويكي، ثم اضغط زر التحديث.";
+        }
+
+        public static class Editor
+        {
+            public const string Hint = "اكتب نص الصفحة بصيغة Markdown، ثم اضغط زر الحفظ.";
+            public const string NameHint = "اكتب اسمًا لا يحوي شرطة مائلة، مثل Release notes.";
+            public const string NamePrompt = "اسم الصفحة الجديدة";
+            public const string Title = "نص الصفحة";
+        }
+
+        public static class List
+        {
+            public const string Empty = "لا توجد صفحات في هذا الويكي بعد. أنشئ صفحة جديدة لتظهر في هذه القائمة.";
+            public const string Loaded = "تم تحميل {0} صفحة من الويكي";
+            public const string Loading = "جارٍ تحميل صفحات الويكي";
+            public const string Title = "صفحات الويكي";
+        }
+
+        public static class NotVisible
+        {
+            public const string Action = "افتح المستودع على GitHub";
+            public const string Body = "لا يصل رمز حسابك إلى ويكي هذا المستودع. تحقق من صلاحياتك في المستودع.";
+        }
+
         public static class Page
         {
             public const string Address = "عنوان الصفحة على GitHub: {0}";
             public const string Demo = "الدخول التجريبي بلا حساب GitHub، فلا يمكن قراءة الويكي.";
-            public const string Field = "اسم الصفحة";
-            public const string FieldHint = "اكتب اسم الصفحة كما هو في الويكي، مثل Home.";
-            public const string Hint = "اضغط Enter داخل حقل الاسم لفتح الصفحة.";
-            public const string HowTo = "تسأل هذه الشاشة عن اسم الصفحة لأن GitHub لا يوفّر واجهة لسرد صفحات الويكي.";
-            public const string Limits = "حدود شاشة الويكي";
+            public const string Hint = "اختر صفحة من القائمة لتُقرأ، واضغط Ctrl+R لتحديث الصفحات.";
             public const string Loaded = "تم تحميل صفحة {0}";
             public const string Loading = "جارٍ تحميل الصفحة";
             public const string NoRepository = "لا مستودع محدد. افتح مستودعًا من قائمة المستودعات أولًا.";
             public const string Open = "افتح الصفحة";
-            public const string ReadOnly = "يقرأ التطبيق صفحات الويكي ولا يعدّلها، لأن GitHub لا يوفّر واجهة برمجية لكتابة الويكي، وتعديل الصفحة يحتاج دفعًا إلى مستودع git الخاص بالويكي.";
             public const string Repository = "مستودع {0}";
             public const string Title = "الويكي";
             public const string TooLarge = "هذه الصفحة أكبر من أن تُعرض كاملة، وحجمها {0} حرفًا. افتحها على GitHub لقراءتها كلها: {1}";
@@ -3908,9 +3960,14 @@ public static partial class Ar
 
             public static class Error
             {
-                public const string EmptyName = "اكتب اسم الصفحة أولًا.";
                 public const string NotFound = "لا توجد صفحة بهذا الاسم في هذا الويكي، أو أن المستودع لا يملك ويكي.";
             }
+        }
+
+        public static class Uninitialized
+        {
+            public const string Action = "أنشئ أول صفحة على GitHub";
+            public const string Body = "لم يُنشئ هذا المستودع ويكي بعد، لأن GitHub لا ينشئ مستودع الويكي قبل أن تُحفظ أول صفحة على الموقع. أنشئ الصفحة الأولى هناك، ثم اضغط زر التحديث.";
         }
     }
 }

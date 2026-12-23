@@ -339,3 +339,13 @@ the merge decisions and the rest of what is unverified.
 البناء بـ `-warnaserror` بيطلع صفر تحذيرات وصفر أخطاء، والاختبارات 691 كلها ناجحة. بس التطبيق ما اشتغل
 هون (ما في ويندوز)، وDPAPI ما اشتغل، وما انبعت ولا طلب حقيقي على GitHub. القسم 25 والقسم 27 من NOTES.md
 فيهن قرارات الدمج وكل اللي لسا بدو تحقق.
+
+## The wiki's git client
+
+`src/GhNvda.Services/Wiki/` talks to `https://github.com/{owner}/{repo}.wiki.git` through LibGit2Sharp, so
+the app carries libgit2 itself: no git installation, no setup and no administrator rights on the reader's
+machine. Two files arrive from the package, `LibGit2Sharp.dll` (503 KB) and the native library for the
+platform being published (`git2-*.dll`, 2.0 MB on win-x64), which is what the framework-dependent publish and
+the self-contained runtime each carry. A publish for another platform picks that platform's native library
+from the same package; a build with no runtime identifier copies none, which is why the wiki works in a
+`win-x64` publish and in a test run on the build machine, and is not exercised by a plain `dotnet build`.

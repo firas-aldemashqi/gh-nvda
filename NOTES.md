@@ -1557,3 +1557,71 @@ file and one commit at one branch and nothing else, and search covered four kind
   512 KB limit is what keeps that bounded, and a file past it is refused rather than half-blamed.
 - Whether `language:` narrows an organization search the same way it narrows a user search is read from
   GitHub's users page, which documents both account kinds on one page. It has not been tried live.
+
+---
+
+## The wiki is a git client now (0.4.0, the wiki pass)
+
+The wiki screen used to read one page by name and say, in Arabic, that it could not list or edit anything,
+because GitHub's REST and GraphQL APIs have no wiki endpoints. That was true and it was the whole feature.
+The user asked for the wiki GitHub actually gives him, so the app now carries a git client and works on the
+wiki's own repository: `https://github.com/{owner}/{repo}.wiki.git`.
+
+**What changed**
+
+- `GitWikiService` (LibGit2Sharp 0.32.0, libgit2 2.0.324) replaces `GitHubWikiService`. Every call clones
+  into `%TEMP%/GhNvda-wiki-<guid>`, does its work, and deletes the folder in a `finally`. All of it runs on a
+  thread-pool thread, so nothing blocks the window.
+- `IWikiService` is five operations: `GetSnapshotAsync` (the page list and one page from the same clone),
+  `CreatePageAsync`, `UpdatePageAsync`, `DeletePageAsync`. A write returns the wiki **read back from the
+  remote**: clone, change, commit, push, fetch, then build the snapshot from `refs/remotes/origin/<branch>`.
+  The screen never shows what the app hoped it wrote.
+- A push the remote refuses because someone else pushed first is `WikiConflictException`, never a force. It
+  carries the wiki as GitHub holds it now (fetched after the refusal), and the screen says so in Arabic and
+  keeps the reader's text so the edit can be retried against the current page.
+- A create that names a page that already exists is `WikiPageExistsException` and writes nothing.
+- No wiki at all is `WikiUnavailableException` with one of three reasons, each with one Arabic sentence and
+  one action: never initialised (open the wiki to create the first page), switched off (open the repository
+  settings), or not visible to this account (open the repository). The reason comes from the repository's
+  own `has_wiki`, read through the API client, because the clone's 404 cannot tell the three apart.
+- The screen: a real `ListBox` of the wiki's pages, the page's Markdown, and the three writes. The editor is
+  part of the screen rather than a dialog, because a dialog is a second window a reader has to find.
+- Credentials: the account's own token as the password of an HTTPS git credential, with the login as the
+  user name; commits are signed `{login} <{login}@users.noreply.github.com>`, which is the address GitHub
+  attributes to the account.
+
+**Strings**: 2098 keys. Removed `Wiki.Page.ReadOnly`, `Wiki.Page.HowTo` and `Wiki.Page.Limits`, because the
+app can now write and they said it could not. Added the list, the three writes, the editor, the three
+"no wiki" cases and their actions, and four log operations.
+
+**Tests**: 908 passed, 0 failed (888 before this pass). `WikiServiceTests` was rewritten around the new
+service: the pure naming rules, and the whole clone/commit/push/fetch path against a real bare repository on
+the test machine, reading the result back from the remote branch instead of the working copy. One existing
+test in `CommunityScreenTests` was replaced: `TheWikiScreenOffersNoWriteControlAndSaysWhyItCannot` held the
+old rule that the screen cannot write, which the user reversed. Its replacement holds the new rule.
+
+**Size**
+
+| publish (win-x64, Release) | bytes |
+| --- | --- |
+| framework-dependent app, before | 57,493,486 |
+| framework-dependent app, with LibGit2Sharp | 60,076,490 |
+| difference | 2,583,004 (2.46 MiB) |
+
+`LibGit2Sharp.dll` is 514,560 bytes and `git2-5853918.dll` is 2,012,160; both are in the publish output, and
+the deflated size of the two is 1,242,250 bytes. The release carries two payloads (the framework-dependent
+app and the self-contained runtime), so `payload.zip` grows by about 5.2 MB uncompressed and the installer's
+own compressed file by at most about 2.5 MB. The user was told to expect 5 to 10 MB.
+
+**What is not verified here**
+
+- Nothing reached GitHub over the network. The clone, commit, push, fetch, conflict classification and the
+  three "no wiki" cases are proved against a local bare repository, which is the same libgit2 code path; what
+  only GitHub can settle is its credential handling, its refusal text on a stale push, and the moment it
+  creates the `.wiki.git` repository.
+- No window was shown: the XAML compiles and the screen is held by reading its source, not by pressing a key
+  with NVDA or TalkBack. `docs/uia-tree-wiki.md` is the specification to check with Accessibility Insights.
+- The self-contained publish was run (`--self-contained true -r win-x64` with single-file and
+  `IncludeNativeLibrariesForSelfExtract=true`) and it produced a 189,738,866-byte exe, so the native library
+  packages; the installer itself was not built here, because `tools/make-release.ps1` needs Windows
+  PowerShell and a payload it writes itself.
