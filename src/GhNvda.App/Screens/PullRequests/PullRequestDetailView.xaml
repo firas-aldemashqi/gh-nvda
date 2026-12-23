@@ -1,0 +1,192 @@
+<UserControl x:Class="GhNvda.App.Screens.PullRequests.PullRequestDetailView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GhNvda.App.Controls"
+             PreviewKeyDown="OnPreviewKeyDown"
+             FlowDirection="RightToLeft"
+             Language="ar-SY">
+    <!--
+        One pull request: its heading, its metadata, its description, its conversation, its commits, its
+        changed files with the diff of the file the reader is on, the review it can submit, and the merge
+        it can ask for.
+        Tab order is reading order: metadata, description, the conversation list, the message pane, the
+        commit list, the file list, the diff, the review text, the three review buttons, the merge state
+        and then the merge button, which is last on purpose: it is the one action that cannot be undone.
+        The diff is the code screens' own DiffPane, never a second one.
+    -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock x:Name="TitleText"
+                       Grid.Row="0"
+                       AutomationProperties.HeadingLevel="Level1"
+                       FontSize="20"
+                       TextWrapping="Wrap" />
+
+            <controls:ReadOnlyTextPane x:Name="MetadataPane"
+                                       Grid.Row="1"
+                                       Margin="0,8,0,0"
+                                       MinHeight="120"
+                                       MaxHeight="220"
+                                       TabIndex="0" />
+
+            <TextBlock x:Name="DescriptionTitleText"
+                       Grid.Row="2"
+                       Margin="0,8,0,4"
+                       AutomationProperties.HeadingLevel="Level2"
+                       TextWrapping="Wrap" />
+
+            <controls:ReadOnlyTextPane x:Name="DescriptionPane"
+                                       Grid.Row="3"
+                                       MinHeight="80"
+                                       MaxHeight="200"
+                                       TabIndex="1" />
+
+            <TextBlock x:Name="ConversationTitleText"
+                       Grid.Row="4"
+                       Margin="0,8,0,4"
+                       AutomationProperties.HeadingLevel="Level2"
+                       TextWrapping="Wrap" />
+
+            <ListBox x:Name="ConversationList"
+                     Grid.Row="5"
+                     MinHeight="90"
+                     MaxHeight="200"
+                     SelectionMode="Single"
+                     TabIndex="2"
+                     ScrollViewer.CanContentScroll="True"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     VirtualizingPanel.IsVirtualizing="True"
+                     VirtualizingPanel.VirtualizationMode="Recycling"
+                     VirtualizingPanel.ScrollUnit="Item" />
+
+            <controls:ReadOnlyTextPane x:Name="MessagePane"
+                                       Grid.Row="6"
+                                       Margin="0,6,0,0"
+                                       MinHeight="80"
+                                       MaxHeight="200"
+                                       TabIndex="3" />
+
+            <TextBlock x:Name="CommitsTitleText"
+                       Grid.Row="7"
+                       Margin="0,8,0,4"
+                       AutomationProperties.HeadingLevel="Level2"
+                       TextWrapping="Wrap" />
+
+            <ListBox x:Name="CommitList"
+                     Grid.Row="8"
+                     MinHeight="80"
+                     MaxHeight="180"
+                     SelectionMode="Single"
+                     TabIndex="4"
+                     ScrollViewer.CanContentScroll="True"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     VirtualizingPanel.IsVirtualizing="True"
+                     VirtualizingPanel.VirtualizationMode="Recycling"
+                     VirtualizingPanel.ScrollUnit="Item" />
+
+            <TextBlock x:Name="FilesTitleText"
+                       Grid.Row="9"
+                       Margin="0,8,0,4"
+                       AutomationProperties.HeadingLevel="Level2"
+                       TextWrapping="Wrap" />
+
+            <ListBox x:Name="FileList"
+                     Grid.Row="10"
+                     MinHeight="90"
+                     MaxHeight="200"
+                     SelectionMode="Single"
+                     TabIndex="5"
+                     ScrollViewer.CanContentScroll="True"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     VirtualizingPanel.IsVirtualizing="True"
+                     VirtualizingPanel.VirtualizationMode="Recycling"
+                     VirtualizingPanel.ScrollUnit="Item" />
+
+            <TextBlock x:Name="DiffTitleText"
+                       Grid.Row="11"
+                       Margin="0,8,0,4"
+                       AutomationProperties.HeadingLevel="Level2"
+                       TextWrapping="Wrap" />
+
+            <controls:DiffPane x:Name="DiffView"
+                               Grid.Row="12"
+                               MinHeight="140"
+                               MaxHeight="320"
+                               TabIndex="6" />
+
+            <TextBlock x:Name="ReviewTitleText"
+                       Grid.Row="13"
+                       Margin="0,8,0,4"
+                       AutomationProperties.HeadingLevel="Level2"
+                       TextWrapping="Wrap" />
+
+            <TextBox x:Name="ReviewBodyBox"
+                     Grid.Row="14"
+                     MinHeight="70"
+                     MaxHeight="160"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto"
+                     TabIndex="7" />
+
+            <StackPanel Grid.Row="15" Margin="0,8,0,0" Orientation="Horizontal">
+                <Button x:Name="ApproveButton" Padding="12,6" TabIndex="8" />
+                <Button x:Name="RequestChangesButton" Margin="8,0,0,0" Padding="12,6" TabIndex="9" />
+                <Button x:Name="CommentButton" Margin="8,0,0,0" Padding="12,6" TabIndex="10" />
+            </StackPanel>
+
+            <TextBlock x:Name="MergeTitleText"
+                       Grid.Row="16"
+                       Margin="0,12,0,4"
+                       AutomationProperties.HeadingLevel="Level2"
+                       TextWrapping="Wrap" />
+
+            <controls:ReadOnlyTextPane x:Name="MergeStatePane"
+                                       Grid.Row="17"
+                                       MinHeight="60"
+                                       MaxHeight="140"
+                                       TabIndex="11" />
+
+            <Button x:Name="MergeButton"
+                    Grid.Row="18"
+                    Margin="0,8,0,0"
+                    Padding="12,6"
+                    HorizontalAlignment="Right"
+                    TabIndex="12"
+                    Visibility="Collapsed" />
+
+            <controls:ReadOnlyTextPane x:Name="StatusPane"
+                                       Grid.Row="19"
+                                       Margin="0,8,0,0"
+                                       MinHeight="44"
+                                       MaxHeight="90"
+                                       TabIndex="13"
+                                       AutomationProperties.LiveSetting="Polite" />
+        </Grid>
+    </ScrollViewer>
+</UserControl>

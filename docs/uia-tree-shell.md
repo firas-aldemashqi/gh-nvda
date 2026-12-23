@@ -42,21 +42,25 @@ the dialog; a success, politely, before the shell replaces the view.
 ```
 Window
   Group "الشريط العلوي"                          region 1
-    Edit "حقل البحث"
+    Button "مسجّل الدخول باسم demo"               the account button
     Button "الإشعارات"
     Button "المستودعات"                          the repository switcher
+    Edit "حقل البحث"                             runs the search on Enter
   Group "التنقل الرئيسي"                         region 2
-    Tree "التنقل الرئيسي"
-      TreeItem "مسجّل الدخول باسم demo"  expanded
-        TreeItem "المستودعات"
-        TreeItem "البلاغات"
-        TreeItem "طلبات الدمج"
-        TreeItem "الكود"
-        TreeItem "الإجراءات"
-        TreeItem "الإصدارات"
-        TreeItem "الإشعارات"
-        TreeItem "سجل الأخطاء"
-        TreeItem "الإعدادات"
+    List "التنقل الرئيسي"
+      ListItem "المستودعات، 1 من 13"
+      ListItem "النجوم، 2 من 13"
+      ListItem "المستودع، 3 من 13"
+      ListItem "البلاغات، 4 من 13"
+      ListItem "طلبات الدمج، 5 من 13"
+      ListItem "الشيفرة، 6 من 13"
+      ListItem "الإجراءات، 7 من 13"
+      ListItem "الإصدارات، 8 من 13"
+      ListItem "الإشعارات، 9 من 13"
+      ListItem "الملف الشخصي، 10 من 13"
+      ListItem "سجل الأخطاء، 11 من 13"
+      ListItem "الحسابات، 12 من 13"
+      ListItem "الإعدادات، 13 من 13"
   Group "المنطقة الرئيسية"                       region 3
     List "المستودعات"                            the hosted screen
       ListItem "مستودع owner/name، خاص، آخر تحديث 22 كانون الأول 2026، 19:40"
@@ -74,6 +78,10 @@ Window
 
 ## Behaviour the tree depends on
 
+- `Ctrl+F` puts focus in the one search field of the top bar, with what is there selected, and `Enter`
+  in that field runs the search. Typing in it spends nothing: the search runs when the reader runs it.
+- Every sidebar entry is found by its screen id, never by its position, so a section added later cannot
+  move a shortcut or the account button onto another screen.
 - `F6` moves focus to the first focusable element of the next region and announces
   `A11y.Announce.Region` politely, so the region name queues behind the element's own name.
 - Every region carries an `AutomationProperties.Name` from `A11y.Landmark.*`, and the region
@@ -99,8 +107,17 @@ Group "المنطقة الرئيسية"
 
 ## The screens WP3 added
 
-`repositories.list`, `issues.list` and `issues.detail` are specified in their own files:
-`uia-tree-repositories.md`, `uia-tree-issues-list.md` and `uia-tree-issue-detail.md`.
+`repositories.list`, `issues.list`, `issues.detail` and `issues.compose` are specified in their own
+files: `uia-tree-repositories.md`, `uia-tree-issues-list.md`, `uia-tree-issue-detail.md` and
+`uia-tree-issue-write.md`. The new-issue form is hosted in the detail region, so the list behind it keeps
+its pages, its filter and its selection while the form is open.
+
+`code.edit` is in `uia-tree-code.md` with the rest of the code screens: the editor, its review step and
+its commit live in the detail region, and the read-only file screen holds no write path.
+
+`starred.list` and `repository.detail` are in `uia-tree-social.md`; `pr.list` and `pr.detail` are in
+`uia-tree-pull-requests.md`; `search.results` is in `uia-tree-search.md`. All four are hosted in the
+list or the detail region, so the sidebar stays one flat level.
 
 The code and Actions sections are specified in their own files too: `uia-tree-code.md` for
 `code.tree`, `code.file` and `code.commit`, and `uia-tree-actions.md` for `actions.runs` and

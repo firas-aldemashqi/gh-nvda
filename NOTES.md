@@ -988,7 +988,7 @@ before the next: code and actions (r3), releases (r3), notifications (r3), setti
   the section by its screen id, so a later insert cannot move a shortcut onto another screen.
 - **The version is the base's.** `Directory.Build.props` still says 0.2.4; no tree changed it.
 
-**Numbers from this tree**
+**Numbers from this tree** (the state after that merge; section 27 has the current ones)
 
 - `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true`: 0 warnings, 0 errors.
 - `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 441 passed, 0 failed, 0 skipped.
@@ -1012,8 +1012,136 @@ the version from the assembly), and gained one parameter: the scope and the two 
   to close while the engine is writing, because half an install is worse than none.
 - **Every rule is in InstallWizard**, a pure class the tests run without a window: page order, button
   labels and availability, the point of no return, the step a percentage falls in.
-- **The screenshot step now uses --sample-data**, which is the demo session under the name the CI step
-  reads, so the captured shell has rows in it rather than an empty list.
+- **The screenshot step used to pass --sample-data.** That name promised a shell filled with sample rows
+  and delivered the demo session, which has no rows at all: the flag was a lie and the photograph proved
+  nothing. It is removed; see section 28. The step now passes --demo and the picture is named for what
+  it is.
 
 What is not proven here: this machine has no Windows desktop, so the wizard has been compiled and its
 rules tested, but no page has been seen or read by NVDA, and no install or uninstall has been run.
+
+
+## 27. The second merge: file editing, issue writing, search, social, pull requests
+
+Five more trees were merged into the tree of section 26 one at a time, each with a build and a full test
+run before the next: file editing (r4), issue writing (r4), search (r4), social (r3) and pull requests.
+The decisions that shaped the result:
+
+- **Every shared file was merged by hand, additions only.** The five trees were cut from the r3 base,
+  before the releases, notifications, settings, profile and installer-wizard passes, so each tree's copy
+  of a shared file also *lacked* those passes. Taking a tree's file wholesale would have deleted them.
+  That is why `ScreenIds`, `ScreenFactory`, `ScreenContext`, `AppServices`, `ShellView` and the catalog
+  were merged by hand rather than copied: a tree's version of `AppPaths`, `InstallEngine`, `App.xaml` or
+  `IAppSettings` is older than the base's, and the base's won.
+- **The sidebar is still addressed by screen id.** The social tree needed one more step: two sections can
+  share the stand-in id, so `NavigateTo(screenId)` became `NavigateSection(screenId, title)` and matches
+  the title only when one is given. Ctrl+L, the account button and the repository switcher still find
+  their section by id, never by position.
+- **One `SizeText`, again.** Each of the five trees brought the `GhNvda.Services.Formatting` copy a second
+  time. It was deleted again, the files that used it import `GhNvda.Contracts.Formatting` instead, and
+  the base's expectation stands: 1025 bytes reads «1 كيلوبايت».
+- **One `DiffPane`.** The pull-request tree's `DiffPane.cs` is byte-identical to the base's and its detail
+  screen uses `controls:DiffPane`. The editor's `LineDiff` builds the `DiffLine` list for a change that
+  does not exist on GitHub yet, and renders it through that same pane; it is a diff builder, not a
+  second pane.
+- **The catalog is a union.** 309 new keys went in (40 file editing, 59 issue writing, 37 search, 53
+  social, 120 pull requests), 1138 in total. Where a tree and the base disagreed on a value the base's
+  wording won, 76 values in all. Every new value was read for Levantine wording: none of them needed
+  rewriting.
+- **`tools/generate-ar.py` from the issue tree is in.** It escapes CR, LF and TAB, which the base's copy
+  did not. That is what lets a catalog value hold the four-line create-confirmation question, one fact
+  per line.
+- **`user:follow` is in `AuthScopes`**, as approved. An account signed in before this change has to sign
+  in once more before the follow row can work.
+- **One defect in the pull-request tree.** `PullRequestText` read `Ar.Pr.Detail.Files` as a string, but
+  the catalog's `Pr.Detail.Files.Empty` and `Pr.Detail.Files.Title` make `Files` a class, so that tree
+  could not compile as delivered. It reads `Ar.Pr.Detail.Files.Title` now, which is the same words
+  («الملفات المتغيرة»), and no key was added.
+- **The version is the base's.** `Directory.Build.props` still says 0.2.4; no tree changed it.
+
+**Numbers from this tree**
+
+- `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true`: 0 warnings, 0 errors.
+- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 594 passed, 0 failed, 0 skipped.
+- Catalog: 1138 keys, validator 0 errors; `StringCatalogTests` green.
+
+What is still not proven: the app has never run on this machine, no screen added here has been read by
+NVDA, and none of the new writes — the commit, the issue, the comment, the star, the follow, the review,
+the merge — has been sent to the live GitHub API.
+
+
+## 28. Three defects the first Windows screenshots showed
+
+The first screenshots of the running app on Windows found three things that compile, pass their tests and
+are still wrong. All three are fixed in this tree.
+
+- **The consent screen said nothing.** The sign-in screen printed «يطلب التطبيق الصلاحيات التالية على
+  حسابك:» and the panel under it was empty, so the one screen where the user agrees to the request did
+  not say what was being requested. `ScopeText` (in `GhNvda.Contracts.Localization`) turns each scope in
+  `AuthScopes.PersonalAccount` into an Arabic sentence, `Section` builds the heading plus one line per
+  scope, and the screen shows that. A scope nobody described is shown by its own name instead of being
+  dropped, and `ScopeTextTests` fails if a scope the app requests has no sentence, so the panel cannot go
+  blank again without a red test.
+- **--sample-data did not fill anything.** The flag mapped onto the demo session, which by design returns
+  no data, so the second screenshot showed the demo banner and an empty pane. It was removed rather than
+  kept as a name that promised rows, and then built properly: see section 29.
+- **The demo account was called "demo" in the top bar.** `AccountInfo.DisplayLabel` falls back to the
+  login, and the demo login is the Latin word the shell compares against, so a Latin tab sat among the
+  Arabic ones. The demo account now carries `Auth.Demo.AccountLabel` («حساب تجريبي») as its display name;
+  the login itself stays `demo`, so every identity check is unchanged.
+
+**Numbers from this tree**
+
+- `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true`: 0 warnings, 0 errors.
+- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 601 passed, 0 failed, 0 skipped.
+- Catalog: 1151 keys, validator 0 errors.
+
+What is still not proven: none of these three fixes has been seen on Windows. The scopes panel, the demo
+label and the removed flag are compiled, tested where they can be tested without a desktop, and the next
+screenshot run is what confirms them.
+
+
+## 29. The sample session: rows without a GitHub account
+
+The screenshot that caught the empty permission panel is the only check that has ever caught a defect of
+that kind, and it could not catch one on a list, because every list in the demo session was empty. This
+section is the fix: a session that renders rows.
+
+- **The session is the services, not a mode inside them.** `src/GhNvda.Services/Sample` holds
+  `SampleData` (the rows) and one class per interface the screens already consume:
+  repositories, issues, notifications, releases, code, the code write side, actions, profiles, pull
+  requests, search and social. `AppServices.Create(sampleData: true)` builds those instead of the GitHub
+  ones, so no screen knows the difference; the only places that do are the switch, the status bar and the
+  demo banner.
+- **The rows are plausible, not lorem.** Four repositories with Arabic descriptions on Latin names, four
+  issues with numbers, labels and a comment thread that includes the viewer's own comment (so the edit
+  action has a target), four notifications with reasons and subject types, two releases with files and
+  sizes, three tags, a tree and a README, a commit with a real patch, three workflow runs and one run with
+  jobs and steps, a profile with counts, three pull requests and one in full with comments, a review, two
+  commits and two changed files with diffs, four starred repositories, a star and watch state, composer
+  labels and assignees, and a search result of each kind. Every list returns at least three rows.
+- **The session says it is sample data.** `App.Sample.Banner` («بيانات تجريبية: … ليست من GitHub …») is the
+  first line of the status bar on every screen of the session, so no screenshot can be mistaken for a real
+  account. `--sample-data` is the switch that turns it on; `--demo` still exists and still shows nothing.
+- **The shell opens inside the sample repository** when the session is on, so the issues, pull requests,
+  code, actions and releases sections have a repository instead of asking for one.
+- **A section can be named from the command line.** `--section <screen id>` (or `--section=<id>`) opens
+  that sidebar section after the session starts, which is what lets the screenshot step photograph a
+  section without a mouse. It is a test hook, like `--demo`, and it does nothing on a real launch.
+- **One picture per section.** `tools/capture-screenshots.ps1` photographs the sign-in screen and then all
+  thirteen sidebar sections, each named for the section. A section that cannot be photographed is named
+  and skipped in the report instead of failing the other twelve. The step also stopped hard-coding the
+  app's output folder: the target framework carries the Windows version, so it finds the newest built exe.
+- **The blank-list defect now fails a test.** `SampleSessionTests` asks every list for its first page and
+  every detail for one record: a list that comes back empty, or a detail with no comments, no files, no
+  jobs or no assets, is red before anyone takes a screenshot.
+
+**Numbers from this tree**
+
+- `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true`: 0 warnings, 0 errors.
+- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 613 passed, 0 failed, 0 skipped.
+- Catalog: 1152 keys, validator 0 errors.
+
+What is still not proven: no screenshot has been taken with the sample session yet — this machine has no
+Windows desktop. The rows, the marker, the switch and the section hook are compiled and covered by tests;
+the first Windows run of the capture step is what shows the thirteen pictures.

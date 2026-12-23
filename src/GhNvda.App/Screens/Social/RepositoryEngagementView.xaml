@@ -1,0 +1,93 @@
+<UserControl x:Class="GhNvda.App.Screens.Social.RepositoryEngagementView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GhNvda.App.Controls"
+             PreviewKeyDown="OnPreviewKeyDown"
+             FlowDirection="RightToLeft"
+             Language="ar-SY">
+    <!--
+        One repository's relation to the signed-in account: the star, the watch reason, and the follow
+        of its owner when the owner is a user account.
+
+        Tab order is the reading order, top to bottom: the metadata block, the star toggle, the follow
+        toggle, the three watch reasons, then the status pane. Each toggle is one button whose accessible
+        name carries the state it holds and whose help text carries the one action it performs, so
+        tabbing announces the state and pressing never surprises the reader.
+    -->
+    <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Name="HeadingText"
+                   AutomationProperties.HeadingLevel="Level1"
+                   FontSize="20"
+                   TextWrapping="Wrap" />
+
+        <controls:ReadOnlyTextPane x:Name="MetadataPane"
+                                   Grid.Row="1"
+                                   Margin="0,8,0,0"
+                                   MinHeight="88"
+                                   MaxHeight="160"
+                                   TabIndex="0"
+                                   AutomationProperties.LiveSetting="Polite" />
+
+        <Button x:Name="StarButton"
+                Grid.Row="2"
+                Margin="0,12,0,0"
+                Padding="12,6"
+                HorizontalAlignment="Right"
+                TabIndex="1" />
+
+        <Button x:Name="FollowButton"
+                Grid.Row="3"
+                Margin="0,8,0,0"
+                Padding="12,6"
+                HorizontalAlignment="Right"
+                TabIndex="2" />
+
+        <TextBlock x:Name="WatchHeading"
+                   Grid.Row="4"
+                   Margin="0,16,0,4"
+                   FontSize="16"
+                   FontWeight="SemiBold"
+                   AutomationProperties.HeadingLevel="Level2" />
+
+        <StackPanel x:Name="WatchPanel"
+                    Grid.Row="5"
+                    KeyboardNavigation.TabNavigation="Local">
+            <RadioButton x:Name="WatchAllActivity"
+                         Margin="0,4,0,0"
+                         GroupName="WatchReason"
+                         TabIndex="3" />
+            <RadioButton x:Name="WatchParticipating"
+                         Margin="0,4,0,0"
+                         GroupName="WatchReason"
+                         TabIndex="4" />
+            <RadioButton x:Name="WatchIgnore"
+                         Margin="0,4,0,0"
+                         GroupName="WatchReason"
+                         TabIndex="5" />
+        </StackPanel>
+
+        <TextBlock x:Name="HintText"
+                   Grid.Row="6"
+                   Margin="0,12,0,0"
+                   TextWrapping="Wrap"
+                   Foreground="Gray" />
+
+        <controls:ReadOnlyTextPane x:Name="StatusPane"
+                                   Grid.Row="7"
+                                   Margin="0,8,0,0"
+                                   MinHeight="60"
+                                   TabIndex="6"
+                                   AutomationProperties.LiveSetting="Polite" />
+    </Grid>
+</UserControl>

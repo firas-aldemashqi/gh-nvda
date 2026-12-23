@@ -19,6 +19,12 @@ public static class AuthScopes
         "notifications",
         "gist",
         "user",
+
+        // user:follow is what GitHub requires to follow and unfollow a user account: without it the
+        // two follow endpoints answer 403. https://docs.github.com/en/rest/users/followers#follow-a-user
+        // Adding a scope widens the permission page a sign-in shows, so an account signed in before
+        // this change has to sign in once more before the follow row can work.
+        "user:follow",
         "write:discussion",
         "read:project",
         "read:packages",

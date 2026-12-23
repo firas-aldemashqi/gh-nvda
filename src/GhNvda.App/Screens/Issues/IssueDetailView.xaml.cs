@@ -7,7 +7,6 @@ using GhNvda.App.Shell;
 using GhNvda.Contracts.Abstractions;
 using GhNvda.Contracts.Formatting;
 using GhNvda.Contracts.Localization;
-using GhNvda.Contracts.Logging;
 using GhNvda.Contracts.Models;
 using GhNvda.Contracts.Navigation;
 using GhNvda.Services.Issues;
@@ -16,15 +15,30 @@ using GhNvda.Services.Profiles;
 namespace GhNvda.App.Screens.Issues;
 
 /// <summary>
-/// One issue: its state and metadata, its description, and its comments one at a time so a long thread
-/// is read a comment at a time instead of as one wall of text. Read-only on purpose: this wave opens no
-/// write on GitHub, so nothing here pretends to be a button that closes or comments.
+/// One issue: its state and metadata, its description, its comments one at a time, and the four writes
+/// GitHub allows on it — add a comment, edit one of your own comments, close it, reopen it.
+///
+/// The shape of every write here is the same, and it is the point of the screen:
+///   nothing is sent while a field is being typed, because Enter inside a field adds a line and only a
+///   button sends;
+///   closing or reopening asks its question first, with the issue number and the repository in it;
+///   a success is one Arabic sentence naming what changed and where, and the issue is then re-read so the
+///   reader hears what is actually on GitHub;
+///   a failure says in Arabic that nothing changed, keeps every character that was typed, and opens the
+///   dialog with the classified reason.
+///
+/// The edit action is offered only on a comment GitHub says the signed-in account wrote, and only when
+/// GitHub reported that comment's id. Closing and reopening need push or triage access, which GitHub
+/// answers with a permission failure; the screen asks the issue first, so a button that cannot work is
+/// disabled with the reason in the hint rather than failing after a question.
 /// </summary>
 public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
 {
     private readonly ScreenContext _context;
     private readonly IssueDetailParameter _issue;
     private IssueDetail? _detail;
+    private bool _busy;
+    private int? _editingIndex;
 
     /// <summary>Creates the screen for one issue.</summary>
     public IssueDetailView(ScreenContext context, IssueDetailParameter issue)
@@ -37,12 +51,19 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
         HeadingText.Text = Ar.Issue.View.Title;
         BodyHeading.Text = Ar.Issue.View.Body.Title;
         CommentsHeading.Text = Ar.Issue.View.Comments.Title;
-        HintText.Text = Ar.Issue.Detail.Hint.Read;
+        NewCommentHeading.Text = Ar.Issue.View.Comment.New;
+        EditTitle.Text = Ar.Issue.View.Comment.Title;
+        EditHint.Text = Ar.Issue.View.Comment.EditHint;
 
         AutomationProperties.SetName(MetadataPane, Ar.Issue.Detail.Metadata);
         AutomationProperties.SetName(BodyPane, Ar.Issue.View.Body.Title);
         AutomationProperties.SetName(CommentList, Ar.Issue.View.Comments.Title);
         AutomationProperties.SetName(CommentBodyPane, Ar.Issue.Detail.Comment.Body);
+        AutomationProperties.SetName(NewCommentBox, Ar.Issue.View.Comment.New);
+        AutomationProperties.SetHelpText(NewCommentBox, Ar.Issue.View.Comment.Hint);
+        AutomationProperties.SetName(EditCommentBox, Ar.Issue.View.Comment.EditField);
+        AutomationProperties.SetHelpText(EditCommentBox, Ar.Issue.View.Comment.EditHint);
+        AutomationProperties.SetName(StatusPane, Ar.A11y.Landmark.Status);
 
         // The author is the user this screen shows, so this is where it links to a profile. It stays
         // disabled until an issue has loaded, because it acts on the issue's author.
@@ -51,7 +72,30 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
         AuthorProfileButton.IsEnabled = false;
         AuthorProfileButton.Click += (_, _) => OpenAuthorProfile();
 
+        EditCommentButton.Content = Ar.Issue.View.Comment.Edit;
+        AutomationProperties.SetName(EditCommentButton, Ar.Issue.View.Comment.Edit);
+
+        SaveEditButton.Content = Ar.Issue.View.Comment.Save;
+        AutomationProperties.SetName(SaveEditButton, Ar.Issue.View.Comment.Save);
+
+        CancelEditButton.Content = Ar.Issue.View.Comment.Cancel;
+        AutomationProperties.SetName(CancelEditButton, Ar.Issue.View.Comment.Cancel);
+
+        SendCommentButton.Content = Ar.Issue.View.Comment.Send;
+        AutomationProperties.SetName(SendCommentButton, Ar.Issue.View.Comment.Send);
+
+        HintText.Text = Ar.Issue.View.Hint.Write + Environment.NewLine + Ar.Issue.View.Hint.EditOwn;
+
         CommentList.SelectionChanged += OnCommentSelected;
+        EditCommentButton.Click += (_, _) => BeginEdit();
+        SaveEditButton.Click += (_, _) => _ = SaveEditAsync();
+        CancelEditButton.Click += (_, _) => CancelEdit();
+        SendCommentButton.Click += (_, _) => _ = SendCommentAsync();
+        StateButton.Click += (_, _) => _ = ToggleStateAsync();
+
+        // Until the issue has been read there is nothing to write on, so every write control starts out
+        // disabled and the first successful read turns them on.
+        SetWritesEnabled();
     }
 
     /// <inheritdoc />
@@ -73,7 +117,18 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
     };
 
     /// <inheritdoc />
-    public Task LoadAsync(CancellationToken ct) => ReloadAsync(ct);
+    public Task LoadAsync(CancellationToken ct)
+    {
+        if (_context.IsDemoSession)
+        {
+            // A demo shell has no token, so every request would fail. The screen says there is no account
+            // instead of offering writes that cannot work.
+            ShowDemoState();
+            return Task.CompletedTask;
+        }
+
+        return ReloadAsync(ct, announce: true, selectComment: null, clear: true);
+    }
 
     /// <inheritdoc />
     public bool FocusElement(string elementId)
@@ -85,6 +140,9 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
 
             case "body":
                 return BodyPane.Focus();
+
+            case "newComment":
+                return NewCommentBox.Focus();
         }
 
         if (string.IsNullOrEmpty(elementId) || !elementId.StartsWith("comment:", StringComparison.Ordinal))
@@ -114,19 +172,27 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
         return CommentList.Focus();
     }
 
-    private async Task ReloadAsync(CancellationToken ct)
+    /// <summary>
+    /// Re-reads the issue. Returns null when the read worked, and the Arabic sentence of what went wrong
+    /// when it did not, so a caller that has just written something can keep the success sentence and the
+    /// read failure side by side instead of letting one hide the other.
+    /// </summary>
+    private async Task<string?> ReloadAsync(CancellationToken ct, bool announce, int? selectComment, bool clear)
     {
-        MetadataPane.SetReadableText(Ar.Issue.View.Loading);
-        AuthorProfileButton.IsEnabled = false;
-        BodyPane.SetReadableText(string.Empty);
-        CommentList.Items.Clear();
-        CommentBodyPane.SetReadableText(string.Empty);
+        if (clear)
+        {
+            MetadataPane.SetReadableText(Ar.Issue.View.Loading);
+            AuthorProfileButton.IsEnabled = false;
+            BodyPane.SetReadableText(string.Empty);
+            CommentList.Items.Clear();
+            CommentBodyPane.SetReadableText(string.Empty);
+        }
 
         try
         {
             var detail = await _context.Runner
                 .RunAsync(
-                    LogOperations.IssueDetail,
+                    IssueOperations.Detail,
                     token => _context.Issues.GetIssueAsync(_issue.Owner, _issue.Name, _issue.Number, token),
                     ct)
                 .ConfigureAwait(true);
@@ -134,37 +200,52 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
             if (detail is null)
             {
                 ShowNotFound();
-                return;
+                return Ar.Issue.View.Error.NotFound;
             }
 
-            Fill(detail);
+            Fill(detail, selectComment);
+
+            if (announce)
+            {
+                AnnounceLoaded(detail);
+            }
+
+            return null;
         }
         catch (GitHubException failure) when (failure.Error.Kind == GitHubErrorKind.NotFound)
         {
             ShowNotFound();
+            return Ar.Issue.View.Error.NotFound;
         }
         catch (GitHubException failure) when (failure.Error.Kind == GitHubErrorKind.NotImplemented)
         {
             MetadataPane.SetReadableText(Ar.Error.NotImplemented.Body);
+            ShowStatus(Ar.Error.NotImplemented.Body);
             AnnouncementRequested?.Invoke(
                 this,
                 new AnnouncementRequest(Ar.Error.NotImplemented.Body, AnnouncementPriority.Polite));
+            return Ar.Error.NotImplemented.Body;
         }
         catch (GitHubException failure)
         {
             var message = ErrorText.Body(failure.Error);
             MetadataPane.SetReadableText(message);
+            ShowStatus(message);
             AnnouncementRequested?.Invoke(this, new AnnouncementRequest(message, AnnouncementPriority.Assertive));
             ErrorDialog.Show(Window.GetWindow(this), failure.Error);
+            return message;
         }
         catch (OperationCanceledException)
         {
             MetadataPane.SetReadableText(Ar.Device.Cancelled);
+            ShowStatus(Ar.Device.Cancelled);
+            return Ar.Device.Cancelled;
         }
     }
 
-    private void Fill(IssueDetail detail)
+    private void Fill(IssueDetail detail, int? selectComment)
     {
+        var previous = CommentList.SelectedIndex;
         _detail = detail;
 
         HeadingText.Text = detail.Title;
@@ -186,12 +267,25 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
         else
         {
             CommentList.Visibility = Visibility.Visible;
-            CommentList.SelectedIndex = 0;
+
+            // Coming back from a write keeps the reader on the comment that changed, and a refresh keeps
+            // the comment the reader was on instead of jumping to the first one.
+            var wanted = selectComment ?? (previous >= 0 ? previous : 0);
+            CommentList.SelectedIndex = Math.Clamp(wanted, 0, detail.Comments.Count - 1);
         }
 
+        UpdateHints();
+        SetWritesEnabled();
+    }
+
+    private void AnnounceLoaded(IssueDetail detail)
+    {
         var announcement = detail.Comments.Count == 0
-            ? Strings.Format(Ar.Issue.Detail.Loaded, detail.Number)
-            : Strings.Format(Ar.Issue.Detail.LoadedComments, detail.Number, detail.Comments.Count);
+            ? Strings.Format(Ar.Issue.Detail.Loaded, Bidi.Isolate(NumberText.Format(detail.Number)))
+            : Strings.Format(
+                Ar.Issue.Detail.LoadedComments,
+                Bidi.Isolate(NumberText.Format(detail.Number)),
+                NumberText.Format(detail.Comments.Count));
 
         AnnouncementRequested?.Invoke(this, new AnnouncementRequest(announcement, AnnouncementPriority.Polite));
     }
@@ -205,6 +299,8 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
         CommentBodyPane.SetReadableText(string.Empty);
         BodyPane.SetReadableText(string.Empty);
         MetadataPane.SetReadableText(Ar.Issue.View.Error.NotFound);
+        ShowStatus(Ar.Issue.View.Error.NotFound);
+        SetWritesEnabled();
         AnnouncementRequested?.Invoke(
             this,
             new AnnouncementRequest(Ar.Issue.View.Error.NotFound, AnnouncementPriority.Assertive));
@@ -228,15 +324,293 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
         _ = _context.Navigate(entry);
     }
 
+    private void ShowDemoState()
+    {
+        MetadataPane.SetReadableText(Ar.Issue.Compose.Demo);
+        ShowStatus(Ar.Issue.Compose.Demo);
+        HintText.Text = Ar.Issue.Compose.Demo;
+        SetWritesEnabled();
+        AnnouncementRequested?.Invoke(
+            this,
+            new AnnouncementRequest(Ar.Issue.Compose.Demo, AnnouncementPriority.Polite));
+    }
+
     private void OnCommentSelected(object sender, SelectionChangedEventArgs e)
     {
         if (CommentList.SelectedItem is not CommentRow row)
         {
+            EditCommentButton.Visibility = Visibility.Collapsed;
             return;
         }
 
         CommentBodyPane.SetReadableText(row.Comment.Body);
+        UpdateEditButton();
+
         _context.RecordFocus(IssueText.CommentFocusId(CommentList.SelectedIndex));
+    }
+
+    /// <summary>
+    /// Editing is offered only where GitHub says the account wrote the comment and reported its id, so the
+    /// action never appears on somebody else's words. It is also hidden while a write is in flight.
+    /// </summary>
+    private void UpdateEditButton()
+    {
+        var editable = !_busy
+            && CommentList.SelectedItem is CommentRow row
+            && row.Comment.ViewerDidAuthor
+            && row.Comment.Id > 0;
+
+        EditCommentButton.Visibility = editable ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>
+    /// Opens the edit fields with the comment's current text in them. Nothing is sent: the reader edits
+    /// the text and then chooses save, or cancels and the comment is left as it was.
+    /// </summary>
+    private void BeginEdit()
+    {
+        if (_busy || _detail is null || CommentList.SelectedIndex < 0 || CommentList.SelectedIndex >= _detail.Comments.Count)
+        {
+            return;
+        }
+
+        var index = CommentList.SelectedIndex;
+        var comment = _detail.Comments[index];
+
+        if (!comment.ViewerDidAuthor || comment.Id <= 0)
+        {
+            return;
+        }
+
+        _editingIndex = index;
+        EditCommentBox.Text = comment.Body;
+        EditPanel.Visibility = Visibility.Visible;
+        EditCommentBox.Focus();
+        EditCommentBox.CaretIndex = 0;
+        ShowStatus(Ar.Issue.View.Comment.EditHint);
+    }
+
+    private void CancelEdit()
+    {
+        _editingIndex = null;
+        EditCommentBox.Text = string.Empty;
+        EditPanel.Visibility = Visibility.Collapsed;
+        EditCommentButton.Focus();
+        ShowStatus(Ar.Issue.View.Comment.Hint);
+    }
+
+    private async Task SaveEditAsync()
+    {
+        if (_busy || _detail is null || _editingIndex is not { } index)
+        {
+            return;
+        }
+
+        if (index < 0 || index >= _detail.Comments.Count)
+        {
+            CancelEdit();
+            return;
+        }
+
+        var comment = _detail.Comments[index];
+        var body = EditCommentBox.Text;
+
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            // Nothing is sent: a comment cannot become empty.
+            ShowStatus(Ar.Issue.Write.NoEdit);
+            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Issue.Write.NoEdit, AnnouncementPriority.Assertive));
+            EditCommentBox.Focus();
+            return;
+        }
+
+        var sentence = IssueText.CommentUpdated(_detail.Number, _issue.FullName);
+
+        var saved = await WriteAsync(
+            IssueOperations.CommentEdit,
+            token => _context.Issues.UpdateCommentAsync(_issue.Owner, _issue.Name, comment.Id, body, token),
+            () => sentence,
+            IssueText.CommentUpdateFailed,
+            index).ConfigureAwait(true);
+
+        if (saved)
+        {
+            _editingIndex = null;
+            EditCommentBox.Text = string.Empty;
+            EditPanel.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private async Task SendCommentAsync()
+    {
+        if (_busy || _detail is null)
+        {
+            return;
+        }
+
+        var body = NewCommentBox.Text;
+
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            // Nothing is sent: an empty comment is not a comment.
+            ShowStatus(Ar.Issue.Write.NoComment);
+            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Issue.Write.NoComment, AnnouncementPriority.Assertive));
+            NewCommentBox.Focus();
+            return;
+        }
+
+        var number = _detail.Number;
+        var appended = _detail.Comments.Count;
+        var sentence = IssueText.CommentAdded(number, _issue.FullName);
+
+        var sent = await WriteAsync(
+            IssueOperations.Comment,
+            token => _context.Issues.AddCommentAsync(_issue.Owner, _issue.Name, number, body, token),
+            () => sentence,
+            IssueText.CommentFailed,
+            appended).ConfigureAwait(true);
+
+        if (sent)
+        {
+            // Only a comment that GitHub accepted clears the field. A failure keeps every character.
+            NewCommentBox.Text = string.Empty;
+        }
+    }
+
+    private async Task ToggleStateAsync()
+    {
+        if (_busy || _detail is null || !_detail.ViewerCanUpdate)
+        {
+            return;
+        }
+
+        var closing = _detail.State == IssueState.Open;
+        var number = _detail.Number;
+
+        var question = closing
+            ? IssueText.ConfirmClose(number, _issue.FullName)
+            : IssueText.ConfirmReopen(number, _issue.FullName);
+
+        var confirmed = ConfirmDialog.Ask(
+            Window.GetWindow(this),
+            closing ? Ar.Issue.Write.ConfirmClose : Ar.Issue.Write.ConfirmReopen,
+            question,
+            closing ? Ar.Issue.View.Action.Close : Ar.Issue.View.Action.Reopen);
+
+        if (!confirmed)
+        {
+            StateButton.Focus();
+            return;
+        }
+
+        var target = closing ? IssueState.Closed : IssueState.Open;
+        var sentence = closing
+            ? IssueText.Closed(number, _issue.FullName)
+            : IssueText.Reopened(number, _issue.FullName);
+
+        await WriteAsync(
+            IssueOperations.State,
+            token => _context.Issues.SetIssueStateAsync(_issue.Owner, _issue.Name, number, target, token),
+            () => sentence,
+            closing ? IssueText.CloseFailed : IssueText.ReopenFailed,
+            CommentList.SelectedIndex >= 0 ? CommentList.SelectedIndex : null).ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// Runs one write and reports it the same way every time: the success sentence and a re-read of the
+    /// issue on success, and a sentence that says nothing changed plus the dialog on failure. The typed
+    /// text is never touched here, so a failure leaves the reader where they were with their words intact.
+    /// </summary>
+    private async Task<bool> WriteAsync(
+        string operation,
+        Func<CancellationToken, Task> write,
+        Func<string> success,
+        Func<GitHubError, string> failure,
+        int? selectComment)
+    {
+        if (_busy)
+        {
+            return false;
+        }
+
+        _busy = true;
+        SetWritesEnabled();
+        ShowStatus(Ar.Issue.Write.Sending);
+
+        try
+        {
+            await _context.Runner.RunAsync(operation, write, CancellationToken.None).ConfigureAwait(true);
+
+            var sentence = success();
+            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(sentence, AnnouncementPriority.Assertive));
+
+            var reloadProblem = await ReloadAsync(CancellationToken.None, announce: false, selectComment, clear: false).ConfigureAwait(true);
+
+            // The write is done either way. When the re-read failed as well, both facts stay on the status
+            // line: the change happened, and the screen could not show it.
+            ShowStatus(reloadProblem is null ? sentence : sentence + Environment.NewLine + reloadProblem);
+            return true;
+        }
+        catch (GitHubException failureError)
+        {
+            var message = failure(failureError.Error);
+            ShowStatus(message);
+            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(message, AnnouncementPriority.Assertive));
+            ErrorDialog.Show(Window.GetWindow(this), failureError.Error);
+            return false;
+        }
+        catch (OperationCanceledException)
+        {
+            ShowStatus(Ar.Device.Cancelled);
+            return false;
+        }
+        finally
+        {
+            _busy = false;
+            SetWritesEnabled();
+        }
+    }
+
+    /// <summary>The close or reopen button follows the issue's state and what GitHub allows this account.</summary>
+    private void ApplyStateButton()
+    {
+        if (_detail is null)
+        {
+            StateButton.Content = Ar.Issue.View.Action.Close;
+            AutomationProperties.SetName(StateButton, Ar.Issue.View.Action.Close);
+            StateButton.IsEnabled = false;
+            return;
+        }
+
+        var label = _detail.State == IssueState.Open ? Ar.Issue.View.Action.Close : Ar.Issue.View.Action.Reopen;
+        StateButton.Content = label;
+        AutomationProperties.SetName(StateButton, label);
+        StateButton.IsEnabled = _detail.ViewerCanUpdate && !_busy;
+    }
+
+    private void UpdateHints()
+    {
+        HintText.Text = _detail is { ViewerCanUpdate: false }
+            ? Ar.Issue.View.CannotUpdate + Environment.NewLine + Ar.Issue.View.Hint.EditOwn
+            : Ar.Issue.View.Hint.Write + Environment.NewLine + Ar.Issue.View.Hint.EditOwn;
+    }
+
+    /// <summary>
+    /// The write controls are usable exactly when an issue is loaded and no write is running. A screen
+    /// that could not read its issue, or that is in the demo session, offers no field that would fail.
+    /// </summary>
+    private void SetWritesEnabled()
+    {
+        var enabled = !_busy && _detail is not null;
+
+        NewCommentBox.IsEnabled = enabled;
+        SendCommentButton.IsEnabled = enabled;
+        EditCommentBox.IsEnabled = enabled;
+        SaveEditButton.IsEnabled = enabled;
+        CancelEditButton.IsEnabled = enabled;
+        EditCommentButton.IsEnabled = enabled;
+        ApplyStateButton();
+        UpdateEditButton();
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
@@ -244,15 +618,17 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
         if (e.Key == Key.R && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
         {
             e.Handled = true;
-            _ = ReloadAsync(CancellationToken.None);
+            _ = ReloadAsync(
+                CancellationToken.None,
+                announce: true,
+                selectComment: CommentList.SelectedIndex >= 0 ? CommentList.SelectedIndex : null,
+                clear: true);
         }
     }
 
+    private void ShowStatus(string text) => StatusPane.SetReadableText(text);
+
     /// <summary>One comment row: its header as the accessible name, its body shown in the pane below.</summary>
-    /// <summary>
-    /// One comment as a row: the author as the title, when it was written as the metadata, and the whole
-    /// sentence the reader hears. The body itself is in the pane under the list, so the row stays short.
-    /// </summary>
     private sealed class CommentRow
     {
         private readonly string _header;

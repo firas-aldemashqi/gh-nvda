@@ -34,6 +34,7 @@
             <ComboBox x:Name="FilterCombo" MinWidth="160" Padding="6,4" TabIndex="0" />
             <ComboBox x:Name="SortCombo" Margin="8,0,0,0" MinWidth="180" Padding="6,4" TabIndex="1" />
             <Button x:Name="RefreshButton" Margin="8,0,0,0" Padding="12,6" TabIndex="2" />
+            <Button x:Name="NewIssueButton" Margin="8,0,0,0" Padding="12,6" TabIndex="3" />
         </StackPanel>
 
         <controls:ReadOnlyTextPane x:Name="StatusPane"
@@ -41,7 +42,7 @@
                                    Margin="0,8,0,8"
                                    MinHeight="44"
                                    MaxHeight="90"
-                                   TabIndex="5"
+                                   TabIndex="6"
                                    AutomationProperties.LiveSetting="Polite" />
 
         <ListBox x:Name="IssueList"
@@ -49,7 +50,7 @@
                  SelectionMode="Single"
                  ItemContainerStyle="{StaticResource Style.Row}"
                  ItemTemplate="{StaticResource Template.InfoRow}"
-                 TabIndex="3"
+                 TabIndex="4"
                  ScrollViewer.CanContentScroll="True"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                  VirtualizingPanel.IsVirtualizing="True"
@@ -62,7 +63,7 @@
                 Margin="0,8,0,0"
                 Padding="12,6"
                 HorizontalAlignment="Right"
-                TabIndex="4"
+                TabIndex="5"
                 Visibility="Collapsed" />
     </Grid>
 </UserControl>

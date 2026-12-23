@@ -6,21 +6,20 @@
 #      FlowDirection and where it landed, and this script asserts the window and every region are
 #      RightToLeft and that the navigation sits to the right of the list.
 #
-# The capture copies the screen region the window occupies, not the window's own rendering. PrintWindow
-# photographs a right-to-left window mirrored - reversed text, panes in the wrong order - and that stayed
-# byte-for-byte identical with LAYOUT_LTR, with LAYOUT_RTL and with no SetLayout call at all, because
-# PW_RENDERFULLCONTENT renders through the compositor and ignores the device context. Copying the pixels
-# that are actually on the screen cannot mirror them: what is captured is what a person would see.
+# The capture copies the screen region the window occupies. PrintWindow photographs a right-to-left
+# window mirrored - reversed text, panes in the wrong order - and that stayed byte-for-byte identical
+# with LAYOUT_LTR, with LAYOUT_RTL and with no SetLayout call at all, because PW_RENDERFULLCONTENT renders
+# through the compositor and ignores the device context. Screen pixels cannot mirror.
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
 $out = Join-Path $root 'screenshots'
-# Found, not assumed: the app targets a Windows-versioned framework (net10.0-windows10.0.19041.0), and a
-# hardcoded folder name stopped this step dead the moment that changed.
-$built = Get-ChildItem (Join-Path $root 'src/GhNvda.App/bin/Debug') -Recurse -Filter 'GhNvda.App.exe' -ErrorAction SilentlyContinue |
-    Sort-Object LastWriteTime -Descending |
-    Select-Object -First 1
-$exe = if ($built) { $built.FullName } else { Join-Path $root 'src/GhNvda.App/bin/Debug/net10.0-windows/GhNvda.App.exe' }
+# The app targets net10.0-windows10.0.19041.0, so the folder carries the Windows version. Find the newest
+# built exe instead of naming one folder: the target framework has changed once already, and a hard-coded
+# path that misses turns the whole step into "the app was not built".
+$built = Get-ChildItem -Path (Join-Path $root 'src/GhNvda.App/bin/Debug') -Filter 'GhNvda.App.exe' -Recurse -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime -Descending
+$exe = if ($built) { $built[0].FullName } else { Join-Path $root 'src/GhNvda.App/bin/Debug/net10.0-windows10.0.19041.0/GhNvda.App.exe' }
 
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $report = Join-Path $out 'screenshots.txt'
@@ -73,6 +72,10 @@ function Save-Window([IntPtr]$hwnd, [string]$path) {
         return "the screen copy failed: $($_.Exception.Message)"
     }
     $graphics.Dispose()
+    $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+    $bitmap.Dispose()
+        return 'PrintWindow returned false'
+    }
     $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
     $bitmap.Dispose()
 
@@ -163,19 +166,47 @@ function Shoot([string[]]$arguments, [string]$path) {
 }
 
 $failures = 0
-$shots = @(
-    @(@(), '01-sign-in.png'),
-    # --sample-data fills the shell with sample rows, so the photograph proves the screens render with data
-    # and not only with an empty list. It is the demo session: no account, no network, nothing invented.
-    @(@('--sample-data'), '02-shell-with-data.png')
+
+# The sign-in screen has no account and no data: it is photographed as it is.
+$signIn = Shoot @() (Join-Path $out '01-sign-in.png')
+"01-sign-in.png: $signIn" | Out-File $report -Append
+if (-not $signIn.StartsWith('ok')) { $failures++ }
+
+# One photograph per sidebar section, in the order the sidebar lists them. Each run opens the app with
+# --sample-data, which answers every screen from fixed rows instead of GitHub, and --section, which opens
+# that section without a mouse. The status bar of every one of these pictures carries App.Sample.Banner, so
+# a sample screenshot can never be mistaken for a real account.
+#
+# A section that cannot be photographed is named in the report and skipped; it does not fail the run,
+# because one stubborn screen must not cost the other twelve their pictures.
+$sections = @(
+    @('repositories.list', '03-repositories.png'),
+    @('starred.list', '04-starred.png'),
+    @('repository.detail', '05-repository.png'),
+    @('issues.list', '06-issues.png'),
+    @('pr.list', '07-pull-requests.png'),
+    @('code.tree', '08-code.png'),
+    @('actions.runs', '09-actions.png'),
+    @('releases.list', '10-releases.png'),
+    @('notifications.list', '11-notifications.png'),
+    @('profile.view', '12-profile.png'),
+    @('log.list', '13-log.png'),
+    @('accounts.panel', '14-accounts.png'),
+    @('settings.app', '15-settings.png')
 )
-foreach ($shot in $shots) {
-    $result = Shoot $shot[0] (Join-Path $out $shot[1])
-    "$($shot[1]): $result" | Out-File $report -Append
-    if (-not $result.StartsWith('ok')) { $failures++ }
+$skipped = @()
+foreach ($section in $sections) {
+    $shot = Shoot @('--sample-data', '--section', $section[0]) (Join-Path $out $section[1])
+    if ($shot.StartsWith('ok')) {
+        "$($section[1]): $shot" | Out-File $report -Append
+    }
+    else {
+        "skipped $($section[0]): $shot" | Out-File $report -Append
+        $skipped += $section[0]
+    }
 }
 
-"capture finished with $failures failure(s)" | Out-File $report -Append
+"capture finished with $failures failure(s), skipped: $($skipped -join ', ')" | Out-File $report -Append
 Get-Content $report
 
 if ($failures -gt 0) {

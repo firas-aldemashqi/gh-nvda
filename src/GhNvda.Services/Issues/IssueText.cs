@@ -97,6 +97,111 @@ public static class IssueText
     /// <summary>The element id a screen restores focus to for this issue.</summary>
     public static string FocusId(int number) => "issue:" + NumberText.Format(number);
 
+    /// <summary>
+    /// The one sentence spoken after an issue was created: what exists and where, with its number.
+    /// Every value in it is isolated, so the number and the repository keep their own order inside the
+    /// Arabic sentence.
+    /// </summary>
+    public static string Created(int number, string repositoryFullName) =>
+        Strings.Format(Ar.Issue.Write.Created, Bidi.Isolate(NumberText.Format(number)), Bidi.Isolate(repositoryFullName));
+
+    /// <summary>The sentence spoken after a comment was added to an issue.</summary>
+    public static string CommentAdded(int number, string repositoryFullName) =>
+        Strings.Format(Ar.Issue.Write.CommentAdded, Bidi.Isolate(NumberText.Format(number)), Bidi.Isolate(repositoryFullName));
+
+    /// <summary>The sentence spoken after the account's own comment was edited.</summary>
+    public static string CommentUpdated(int number, string repositoryFullName) =>
+        Strings.Format(Ar.Issue.Write.CommentUpdated, Bidi.Isolate(NumberText.Format(number)), Bidi.Isolate(repositoryFullName));
+
+    /// <summary>The sentence spoken after an issue was closed.</summary>
+    public static string Closed(int number, string repositoryFullName) =>
+        Strings.Format(Ar.Issue.Write.Closed, Bidi.Isolate(NumberText.Format(number)), Bidi.Isolate(repositoryFullName));
+
+    /// <summary>The sentence spoken after an issue was reopened.</summary>
+    public static string Reopened(int number, string repositoryFullName) =>
+        Strings.Format(Ar.Issue.Write.Reopened, Bidi.Isolate(NumberText.Format(number)), Bidi.Isolate(repositoryFullName));
+
+    /// <summary>
+    /// What a failed creation says: first that nothing was created, then the classified reason in Arabic.
+    /// The failure sentence is built here, not at the screen, so no path can show a success word after a
+    /// request that did not succeed.
+    /// </summary>
+    public static string CreateFailed(GitHubError error) =>
+        Failure(Ar.Issue.Write.ErrorCreate, error);
+
+    /// <summary>What a failed comment says: the comment was not added, and why.</summary>
+    public static string CommentFailed(GitHubError error) =>
+        Failure(Ar.Issue.Write.ErrorComment, error);
+
+    /// <summary>What a failed comment edit says: the edit was not saved, and why.</summary>
+    public static string CommentUpdateFailed(GitHubError error) =>
+        Failure(Ar.Issue.Write.ErrorCommentUpdate, error);
+
+    /// <summary>What a failed close says: the issue is still open, and why.</summary>
+    public static string CloseFailed(GitHubError error) =>
+        Failure(Ar.Issue.Write.ErrorClose, error);
+
+    /// <summary>What a failed reopen says: the issue is still closed, and why.</summary>
+    public static string ReopenFailed(GitHubError error) =>
+        Failure(Ar.Issue.Write.ErrorReopen, error);
+
+    /// <summary>
+    /// One failure sentence for a write. A failure GitHub answered says what did not happen. A failure
+    /// that never produced an answer cannot say that: the request may have reached GitHub and been
+    /// applied, so the sentence says the outcome is unconfirmed and points at the screen to check before
+    /// trying again. Saying "nothing was created" there is how a reader ends up with two issues.
+    /// </summary>
+    private static string Failure(string notDoneTemplate, GitHubError error)
+    {
+        ArgumentNullException.ThrowIfNull(error);
+
+        var template = Unconfirmed(error) ? Ar.Issue.Write.Unconfirmed : notDoneTemplate;
+
+        return Strings.Format(template, ErrorText.Body(error));
+    }
+
+    /// <summary>
+    /// True for the failures where GitHub never said what happened: a transport failure, or a reply the app
+    /// could not read. Every other kind is an answer, and an answer that did not apply the write.
+    /// </summary>
+    private static bool Unconfirmed(GitHubError error) =>
+        error.Kind is GitHubErrorKind.Network or GitHubErrorKind.Unknown or GitHubErrorKind.Canceled;
+
+    /// <summary>
+    /// The question the confirmation step reads out before an issue is created: the repository, the
+    /// title, the labels and the assignee, one per line, so the reader hears exactly what will be sent.
+    /// </summary>
+    public static string ConfirmCreate(NewIssueDraft draft, string repositoryFullName)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+
+        return Strings.Format(
+            Ar.Issue.Write.ConfirmCreateBody,
+            Bidi.Isolate(repositoryFullName),
+            Bidi.Isolate(draft.Title.Trim()),
+            draft.Labels.Count == 0 ? Ar.Issue.View.NoLabels : Bidi.Isolate(Join(draft.Labels)),
+            string.IsNullOrWhiteSpace(draft.Assignee) ? Ar.Issue.Compose.NoAssignee : Bidi.Isolate(draft.Assignee!));
+    }
+
+    /// <summary>The question the confirmation step reads out before an issue is closed.</summary>
+    public static string ConfirmClose(int number, string repositoryFullName) =>
+        Strings.Format(Ar.Issue.Write.ConfirmCloseBody, Bidi.Isolate(NumberText.Format(number)), Bidi.Isolate(repositoryFullName));
+
+    /// <summary>The question the confirmation step reads out before an issue is reopened.</summary>
+    public static string ConfirmReopen(int number, string repositoryFullName) =>
+        Strings.Format(Ar.Issue.Write.ConfirmReopenBody, Bidi.Isolate(NumberText.Format(number)), Bidi.Isolate(repositoryFullName));
+
+    /// <summary>
+    /// What GitHub did not apply, when it accepted an issue but dropped the labels: it does that silently
+    /// without push access, and a reader who asked for labels has to hear that they are not there.
+    /// </summary>
+    public static string DroppedLabels(IReadOnlyList<string> labels) =>
+        Strings.Format(Ar.Issue.Write.DroppedLabels, Bidi.Isolate(Join(labels)));
+
+    /// <summary>What GitHub did not apply, when it accepted an issue but dropped the assignee.</summary>
+    public static string DroppedAssignee(string login) =>
+        Strings.Format(Ar.Issue.Write.DroppedAssignee, Bidi.Isolate(login));
+
     /// <summary>The element id a screen restores focus to for one comment.</summary>
     public static string CommentFocusId(int zeroBasedIndex) => "comment:" + NumberText.Format(zeroBasedIndex);
 

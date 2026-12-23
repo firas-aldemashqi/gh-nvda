@@ -38,6 +38,24 @@ public static class LogOperationNames
         LogOperations.SettingsSave => Ar.Log.Operation.Settings,
         LogOperations.Profile => Ar.Log.Operation.Profile,
         LogOperations.ProfileRepos => Ar.Log.Operation.ProfileRepos,
+        LogOperations.IssueCompose => Ar.Log.Operation.IssueCompose,
+        LogOperations.IssueCreate => Ar.Log.Operation.IssueCreate,
+        LogOperations.IssueComment => Ar.Log.Operation.IssueComment,
+        LogOperations.IssueCommentEdit => Ar.Log.Operation.IssueCommentEdit,
+        LogOperations.IssueState => Ar.Log.Operation.IssueState,
+        LogOperations.PullRequestList => Ar.Log.Operation.PullRequestList,
+        LogOperations.PullRequestDetail => Ar.Log.Operation.PullRequestDetail,
+        LogOperations.PullRequestFiles => Ar.Log.Operation.PullRequestFiles,
+        LogOperations.PullRequestReview => Ar.Log.Operation.PullRequestReview,
+        LogOperations.PullRequestMerge => Ar.Log.Operation.PullRequestMerge,
+        LogOperations.SocialEngagement => Ar.Log.Operation.SocialEngagement,
+        LogOperations.SocialStar => Ar.Log.Operation.SocialStar,
+        LogOperations.SocialWatch => Ar.Log.Operation.SocialWatch,
+        LogOperations.SocialFollow => Ar.Log.Operation.SocialFollow,
+        LogOperations.SocialStarred => Ar.Log.Operation.SocialStarred,
+        LogOperations.Search => Ar.Log.Operation.Search,
+        LogOperations.CodeEditOpen => Ar.Log.Operation.CodeEditOpen,
+        LogOperations.CodeCommit => Ar.Log.Operation.CodeCommit,
         _ => null,
     };
 }
@@ -134,4 +152,58 @@ public static class LogOperations
 
     /// <summary>Loading the repositories or the starred repositories of one profile.</summary>
     public const string ProfileRepos = "profile.repos.load";
+
+    /// <summary>Loading the new-issue form's labels and assignable accounts.</summary>
+    public const string IssueCompose = "issue.compose.options";
+
+    /// <summary>Creating one issue.</summary>
+    public const string IssueCreate = "issue.create";
+
+    /// <summary>Adding one comment to an issue.</summary>
+    public const string IssueComment = "issue.comment.add";
+
+    /// <summary>Editing one of the account's own comments.</summary>
+    public const string IssueCommentEdit = "issue.comment.edit";
+
+    /// <summary>Closing or reopening one issue.</summary>
+    public const string IssueState = "issue.state.set";
+
+    /// <summary>Loading the pull requests of a repository. Added by the pull-request pass.</summary>
+    public const string PullRequestList = "pr.list.load";
+
+    /// <summary>Loading one pull request with its conversation and commits. Added by the pull-request pass.</summary>
+    public const string PullRequestDetail = "pr.detail.load";
+
+    /// <summary>Loading the changed files of one pull request and their diffs. Added by the pull-request pass.</summary>
+    public const string PullRequestFiles = "pr.files.load";
+
+    /// <summary>Submitting a review on a pull request. Added by the pull-request pass.</summary>
+    public const string PullRequestReview = "pr.review.submit";
+
+    /// <summary>Merging a pull request. Added by the pull-request pass.</summary>
+    public const string PullRequestMerge = "pr.merge";
+
+    /// <summary>Reading the signed-in account's star, watch reason and owner relation to a repository.</summary>
+    public const string SocialEngagement = "social.engagement.load";
+
+    /// <summary>Starring or unstarring a repository.</summary>
+    public const string SocialStar = "social.star.write";
+
+    /// <summary>Changing the watch reason of a repository.</summary>
+    public const string SocialWatch = "social.watch.write";
+
+    /// <summary>Following or unfollowing a user account.</summary>
+    public const string SocialFollow = "social.follow.write";
+
+    /// <summary>Loading the list of starred repositories.</summary>
+    public const string SocialStarred = "social.starred.load";
+
+    /// <summary>Running one search over repositories, issues, pull requests or code.</summary>
+    public const string Search = "search.run";
+
+    /// <summary>Opening one file for editing: the read that carries its text and its blob hash.</summary>
+    public const string CodeEditOpen = "code.edit.open";
+
+    /// <summary>Committing one file's new text to a branch, which is also the push.</summary>
+    public const string CodeCommit = "code.commit.save";
 }

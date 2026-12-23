@@ -15,7 +15,18 @@ ROOT_CLASS = "Ar"
 
 
 def literal(value):
-    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+    # A catalog value may hold a line break: the confirmation questions are one line per fact, so a
+    # reader can step through them. A C# string literal cannot hold a raw newline, so it is escaped here
+    # rather than forbidden in the catalog.
+    escaped = (
+        value.replace("\\", "\\\\")
+        .replace('"', '\\"')
+        .replace("\r\n", "\\n")
+        .replace("\n", "\\n")
+        .replace("\r", "\\n")
+        .replace("\t", "\\t")
+    )
+    return '"' + escaped + '"'
 
 
 def build_tree(catalog):

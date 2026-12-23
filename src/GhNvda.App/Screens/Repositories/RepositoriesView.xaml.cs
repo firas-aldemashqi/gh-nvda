@@ -11,6 +11,7 @@ using GhNvda.Contracts.Logging;
 using GhNvda.Contracts.Models;
 using GhNvda.Contracts.Navigation;
 using GhNvda.Services.Paging;
+using GhNvda.App.Screens.Social;
 using GhNvda.Services.Profiles;
 using GhNvda.Services.Repositories;
 
@@ -70,6 +71,7 @@ public partial class RepositoriesView : UserControl, IScreen, IFocusTarget
     {
         [new KeyGesture(Key.R, ModifierKeys.Control)] = Ar.Common.Refresh,
         [new KeyGesture(Key.Enter)] = Ar.Repo.List.Hint.Open,
+        [new KeyGesture(Key.Enter, ModifierKeys.Control)] = Ar.Repo.List.Open,
     };
 
     /// <inheritdoc />
@@ -271,7 +273,24 @@ public partial class RepositoriesView : UserControl, IScreen, IFocusTarget
         }
 
         e.Handled = true;
+
+        // Enter opens the issues, which is what a repository row has always done. Ctrl+Enter opens the
+        // repository's own screen, where its star and watch reason are changed.
+        if ((Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+        {
+            OpenRepository(row.Summary);
+            return;
+        }
+
         OpenIssues(row.Summary);
+    }
+
+    /// <summary>Opens one repository's own screen: its star, its watch reason and its owner.</summary>
+    private void OpenRepository(RepositorySummary repository)
+    {
+        var parameter = new RepositoryParameter(repository.OwnerLogin, repository.Name);
+        var entry = new NavigationEntry(ScreenIds.RepositoryDetail, ShellRegionId.List, Ar.Social.Repository.Title, parameter);
+        _ = _context.Navigate(entry);
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)

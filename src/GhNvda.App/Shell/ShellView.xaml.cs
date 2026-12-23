@@ -8,6 +8,9 @@ using GhNvda.App.Controls;
 using GhNvda.App.Screens;
 using GhNvda.App.Screens.Actions;
 using GhNvda.App.Screens.Code;
+using GhNvda.App.Screens.PullRequests;
+using GhNvda.App.Screens.Search;
+using GhNvda.App.Screens.Social;
 using GhNvda.Contracts.Abstractions;
 using GhNvda.Contracts.Formatting;
 using GhNvda.Contracts.Localization;
@@ -16,6 +19,8 @@ using GhNvda.Contracts.Models;
 using GhNvda.Contracts.Navigation;
 using GhNvda.Services.Auth;
 using GhNvda.Services.Navigation;
+using GhNvda.Services.Sample;
+using GhNvda.Services.Search;
 using GhNvda.Services.Notifications;
 
 namespace GhNvda.App.Shell;
@@ -40,6 +45,8 @@ public partial class ShellView : UserControl, ILayoutRegions
     private IssueListParameter? _currentRepository;
     private IssueDetailParameter? _currentIssue;
     private string? _currentBranch;
+    private SearchKind _searchKind = SearchKind.Repositories;
+    private PullRequestDetailParameter? _currentPullRequest;
     private string? _currentReleaseTag;
 
     /// <summary>Creates the shell for one signed-in account.</summary>
@@ -72,10 +79,20 @@ public partial class ShellView : UserControl, ILayoutRegions
         // A demo shell has no token, so the screens must not ask GitHub for anything: they say in Arabic
         // that there is no account. This is what keeps the demo path coherent instead of a failed request
         // with an error dialog over the shell.
-        _services.ScreenContext.IsDemoSession = IsDemoSession;
+        // The sample session is not the demo session: it has rows, so its screens load instead of saying
+        // there is no account. Only the demo session, which has nothing to show, short-circuits them.
+        _services.ScreenContext.IsDemoSession = IsDemoSession && !_services.ScreenContext.IsSampleSession;
 
         // The account panel reads the account the shell was opened for, so the panel never guesses.
         _services.ScreenContext.Account = _account;
+
+        // The sample session opens inside a repository, so the sections that need one show rows instead of
+        // asking which repository to use. This runs before the first navigation, including the section a
+        // screenshot run names.
+        if (_services.ScreenContext.IsSampleSession && _currentRepository is null)
+        {
+            Remember(SampleData.RepositoryOwner, SampleData.RepositoryName, null);
+        }
     }
 
     /// <summary>
@@ -89,8 +106,10 @@ public partial class ShellView : UserControl, ILayoutRegions
     private static IReadOnlyList<SectionNode> Sections { get; } = new[]
     {
         new SectionNode(Ar.Nav.Repositories, ScreenIds.RepositoriesList),
+        new SectionNode(Ar.Nav.Starred, ScreenIds.StarredList),
+        new SectionNode(Ar.Nav.Repository, ScreenIds.RepositoryDetail),
         new SectionNode(Ar.Nav.Issues, ScreenIds.IssuesList),
-        new SectionNode(Ar.Nav.PullRequests, ScreenIds.NotBuilt),
+        new SectionNode(Ar.Nav.PullRequests, ScreenIds.PullRequestsList),
         new SectionNode(Ar.Nav.Code, ScreenIds.CodeTree),
         new SectionNode(Ar.Nav.Actions, ScreenIds.ActionRuns),
         new SectionNode(Ar.Nav.Releases, ScreenIds.ReleasesList),
@@ -109,6 +128,12 @@ public partial class ShellView : UserControl, ILayoutRegions
 
     /// <summary>The five regions, in reading order, as the layout report and the capture step read them.</summary>
     public IReadOnlyList<LayoutRegion> LayoutRegions { get; }
+
+    /// <summary>
+    /// Opens one sidebar section by its screen id. The screenshot step uses it to photograph a section
+    /// without a mouse; every other caller goes through the sidebar itself.
+    /// </summary>
+    public void OpenSection(string screenId) => NavigateSection(screenId);
 
     /// <summary>Puts focus in the sidebar, so the first thing the reader lands on is the app's navigation.</summary>
     public void FocusFirstRegion()
@@ -129,7 +154,7 @@ public partial class ShellView : UserControl, ILayoutRegions
         UpdateStatusBar();
         ShowDetailPlaceholder();
 
-        if (IsDemoSession)
+        if (IsDemoSession && !_services.ScreenContext.IsSampleSession)
         {
             Announce(Ar.App.Demo.Banner, assertive: false);
         }
@@ -167,22 +192,23 @@ public partial class ShellView : UserControl, ILayoutRegions
         AutomationProperties.SetName(StatusBarRegion, Ar.A11y.Landmark.Status);
 
         AutomationProperties.SetName(SearchBox, Ar.A11y.Field.Search);
+        AutomationProperties.SetHelpText(SearchBox, Ar.Search.Field.Hint);
 
         AccountButton.Content = _account.DisplayLabel;
         AutomationProperties.SetName(AccountButton, Strings.Format(Ar.Auth.SignIn.SignedAs, _account.DisplayLabel));
         AutomationProperties.SetHelpText(AccountButton, Ar.Nav.Accounts);
-        AccountButton.Click += (_, _) => NavigateTo(ScreenIds.Accounts);
+        AccountButton.Click += (_, _) => NavigateSection(ScreenIds.Accounts);
 
         StatusHeading.Text = Ar.A11y.Landmark.Status;
         AutomationProperties.SetHeadingLevel(StatusHeading, AutomationHeadingLevel.Level2);
 
         NotificationsButton.Content = Ar.Nav.Notifications;
         AutomationProperties.SetName(NotificationsButton, Ar.Nav.Notifications);
-        NotificationsButton.Click += (_, _) => NavigateTo(ScreenIds.NotificationsList);
+        NotificationsButton.Click += (_, _) => NavigateSection(ScreenIds.NotificationsList);
 
         RepositorySwitcherButton.Content = Ar.Repo.List.Title;
         AutomationProperties.SetName(RepositorySwitcherButton, Ar.Repo.List.Title);
-        RepositorySwitcherButton.Click += (_, _) => NavigateTo(ScreenIds.RepositoriesList);
+        RepositorySwitcherButton.Click += (_, _) => NavigateSection(ScreenIds.RepositoriesList);
 
         AutomationProperties.SetName(SectionsList, Ar.A11y.Landmark.Navigation);
         AutomationProperties.SetName(ListHost, Ar.A11y.Landmark.Main);
@@ -247,18 +273,26 @@ public partial class ShellView : UserControl, ILayoutRegions
 
     /// <summary>
     /// Opens one sidebar section by its screen id rather than by its position, so a section inserted
-    /// before it, as the profile section was, cannot silently move a shortcut onto another screen.
+    /// before it, as the profile section was, cannot silently move a shortcut onto another screen. The
+    /// title is used only when more than one section shares an id, which happens with the stand-ins.
     /// </summary>
-    private void NavigateTo(string screenId)
+    private void NavigateSection(string screenId, string? title = null)
     {
         foreach (var section in Sections)
         {
-            if (string.Equals(section.ScreenId, screenId, StringComparison.Ordinal))
+            if (!string.Equals(section.ScreenId, screenId, StringComparison.Ordinal))
             {
-                SelectSection(section);
-                Navigate(section);
-                return;
+                continue;
             }
+
+            if (title is not null && !string.Equals(section.Title, title, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            SelectSection(section);
+            Navigate(section);
+            return;
         }
     }
 
@@ -324,6 +358,12 @@ public partial class ShellView : UserControl, ILayoutRegions
                 ? new ReleaseListParameter(repository.Owner, repository.Name)
                 : null,
             ScreenIds.Profile => ProfileParameter.Viewer,
+            ScreenIds.PullRequestsList => _currentRepository is null
+                ? null
+                : new PullRequestListParameter(_currentRepository.Owner, _currentRepository.Name),
+            ScreenIds.RepositoryDetail => _currentRepository is null
+                ? null
+                : new RepositoryParameter(_currentRepository.Owner, _currentRepository.Name),
             _ => null,
         };
         var entry = new NavigationEntry(node.ScreenId, ShellRegionId.List, node.Title, parameter);
@@ -331,6 +371,35 @@ public partial class ShellView : UserControl, ILayoutRegions
     }
 
     private Task NavigateFromScreenAsync(NavigationEntry entry) => NavigateAsync(entry);
+
+    /// <summary>
+    /// Runs what is in the one search field. Typing never reaches this: it runs on Enter, on the run
+    /// button of the results screen, or when the same words are asked for again. The kind is the one
+    /// last used, and the results screen is where it changes.
+    /// </summary>
+    private void StartSearch()
+    {
+        var text = SearchBox.Text.Trim();
+
+        if (text.Length == 0)
+        {
+            Announce(Ar.Search.Status.EmptyQuery, assertive: false);
+            SearchBox.Focus();
+            return;
+        }
+
+        // The kind the reader can see on the results screen wins over the one last run, so the list in
+        // front of them and the search the field starts never disagree.
+        var kind = _listScreen is SearchResultsView open ? open.Kind : _searchKind;
+
+        var entry = new NavigationEntry(
+            ScreenIds.SearchResults,
+            ShellRegionId.List,
+            Ar.Search.Title,
+            new SearchParameter(text, kind));
+
+        _ = NavigateAsync(entry);
+    }
 
     private void RecordFocus(string? elementId)
     {
@@ -372,6 +441,14 @@ public partial class ShellView : UserControl, ILayoutRegions
             && string.Equals(_listEntry.ScreenId, entry.ScreenId, StringComparison.Ordinal)
             && Equals(_listEntry.Parameter, entry.Parameter))
         {
+            // Enter on the same words in the search field is a new request, not a reused screen: the
+            // reader asked for the search again, so it runs again over the rows that are already there.
+            if (_listScreen is SearchResultsView search)
+            {
+                _ = search.RunAgainAsync();
+                return;
+            }
+
             RestoreFocus(entry, _listScreen);
             return;
         }
@@ -428,6 +505,7 @@ public partial class ShellView : UserControl, ILayoutRegions
             case IssueListParameter repository:
                 _currentRepository = repository;
                 _currentIssue = null;
+                _currentPullRequest = null;
                 UpdateStatusBar();
                 break;
 
@@ -448,12 +526,33 @@ public partial class ShellView : UserControl, ILayoutRegions
                 Remember(commit.Owner, commit.Name, _currentBranch);
                 break;
 
+            case CodeEditParameter edit:
+                Remember(edit.Owner, edit.Name, edit.Branch);
+                break;
+
             case ActionRunListParameter runs:
                 Remember(runs.Owner, runs.Name, null);
                 break;
 
             case ActionRunParameter run:
                 Remember(run.Owner, run.Name, _currentBranch);
+                break;
+
+            case SearchParameter search:
+                _searchKind = search.Kind;
+                break;
+
+            case PullRequestListParameter pullRequests:
+                Remember(pullRequests.Owner, pullRequests.Name, null);
+                break;
+
+            case PullRequestDetailParameter pullRequest:
+                Remember(pullRequest.Owner, pullRequest.Name, null);
+                _currentPullRequest = pullRequest;
+                break;
+
+            case RepositoryParameter repository:
+                Remember(repository.Owner, repository.Name, null);
                 break;
 
             // One repository field serves every section: whichever screen last named a repository is the
@@ -482,6 +581,7 @@ public partial class ShellView : UserControl, ILayoutRegions
     {
         _currentRepository = new IssueListParameter(owner, name);
         _currentIssue = null;
+        _currentPullRequest = null;
         _currentBranch = string.IsNullOrEmpty(branch) ? null : branch;
         UpdateStatusBar();
     }
@@ -550,6 +650,11 @@ public partial class ShellView : UserControl, ILayoutRegions
             parts.Add(Ar.App.Demo.Banner);
         }
 
+        if (_services.ScreenContext.IsSampleSession)
+        {
+            parts.Add(Ar.App.Sample.Banner);
+        }
+
         parts.Add(Strings.Format(
             Ar.Status.Repository,
             _currentRepository is { } repository ? Bidi.Isolate(repository.FullName) : Ar.Status.NoRepository));
@@ -561,6 +666,11 @@ public partial class ShellView : UserControl, ILayoutRegions
         // What the last exchange actually did, not a constant: the field used to say "no connection" beside
         // a rate-limit figure that could only have come from a successful call.
         parts.Add(ConnectionText.Field(_services.Client.Connection.State, IsDemoSession));
+
+        if (_currentPullRequest is { } pullRequest)
+        {
+            parts.Add(Strings.Format(Ar.Status.PullRequest, Bidi.Isolate(NumberText.Format(pullRequest.Number))));
+        }
 
         if (_currentBranch is { Length: > 0 } branch)
         {
@@ -596,9 +706,24 @@ public partial class ShellView : UserControl, ILayoutRegions
             return;
         }
 
+        if (key == Key.F && (modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+        {
+            SearchBox.Focus();
+            SearchBox.SelectAll();
+            e.Handled = true;
+            return;
+        }
+
+        if (key == Key.Enter && SearchBox.IsKeyboardFocusWithin)
+        {
+            StartSearch();
+            e.Handled = true;
+            return;
+        }
+
         if (key == Key.L && (modifiers & ModifierKeys.Control) == ModifierKeys.Control)
         {
-            NavigateTo(ScreenIds.ErrorLog);
+            NavigateSection(ScreenIds.ErrorLog);
             e.Handled = true;
             return;
         }

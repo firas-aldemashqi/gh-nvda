@@ -6,9 +6,12 @@ using GhNvda.App.Screens.Issues;
 using GhNvda.App.Screens.Log;
 using GhNvda.App.Screens.Notifications;
 using GhNvda.App.Screens.Placeholder;
+using GhNvda.App.Screens.PullRequests;
 using GhNvda.App.Screens.Profiles;
 using GhNvda.App.Screens.Releases;
 using GhNvda.App.Screens.Repositories;
+using GhNvda.App.Screens.Search;
+using GhNvda.App.Screens.Social;
 using GhNvda.App.Screens.Settings;
 using GhNvda.Contracts.Navigation;
 
@@ -67,6 +70,22 @@ public sealed class ScreenFactory : IScreenFactory
 
                 return new NotBuiltView(entry.Title);
 
+            case ScreenIds.IssueCompose:
+                if (entry.Parameter is IssueComposeParameter compose)
+                {
+                    return new IssueComposeView(_context, compose);
+                }
+
+                return new NotBuiltView(entry.Title);
+
+            case ScreenIds.CodeEdit:
+                if (entry.Parameter is CodeEditParameter edit)
+                {
+                    return new CodeEditView(_context, edit);
+                }
+
+                return new NotBuiltView(entry.Title);
+
             case ScreenIds.ActionRuns:
                 return new ActionRunsView(_context, entry.Parameter as ActionRunListParameter);
 
@@ -94,6 +113,26 @@ public sealed class ScreenFactory : IScreenFactory
 
             case ScreenIds.Profile:
                 return new ProfileView(_context, entry.Parameter as ProfileParameter);
+
+            case ScreenIds.PullRequestsList:
+                return new PullRequestListView(_context, entry.Parameter as PullRequestListParameter);
+
+            case ScreenIds.PullRequestDetail:
+                if (entry.Parameter is PullRequestDetailParameter pullRequest)
+                {
+                    return new PullRequestDetailView(_context, pullRequest);
+                }
+
+                return new NotBuiltView(entry.Title);
+
+            case ScreenIds.RepositoryDetail:
+                return new RepositoryEngagementView(_context, entry.Parameter as RepositoryParameter);
+
+            case ScreenIds.StarredList:
+                return new StarredRepositoriesView(_context);
+
+            case ScreenIds.SearchResults:
+                return new SearchResultsView(_context, entry.Parameter as SearchParameter);
 
             case ScreenIds.ErrorLog:
                 return new ErrorLogView(_context.Runner, _context.LogReader, _context.Logger);

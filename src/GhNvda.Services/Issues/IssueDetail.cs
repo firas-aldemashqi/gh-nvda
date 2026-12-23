@@ -22,10 +22,22 @@ public sealed record IssueDetail(
     IReadOnlyList<string> Assignees,
     string? MilestoneTitle,
     string? Body,
-    IReadOnlyList<IssueComment> Comments);
+    IReadOnlyList<IssueComment> Comments,
+    bool ViewerCanUpdate = false);
 
-/// <summary>One comment on an issue. GitHub gives a body, an author and a time, and nothing else the screen shows.</summary>
-public sealed record IssueComment(string AuthorLogin, DateTimeOffset CreatedAt, string Body);
+/// <summary>
+/// One comment on an issue: its author, its time and its body, plus the two facts the write path needs.
+/// <see cref="Id"/> is GitHub's database id for the comment, which is the value the update endpoint takes;
+/// zero means GitHub did not report one, and the screen then offers no edit. <see cref="ViewerDidAuthor"/>
+/// is GitHub's own answer to whether the signed-in account wrote this comment, so the edit action is
+/// offered on the user's own comments only, without the app comparing a login string.
+/// </summary>
+public sealed record IssueComment(
+    string AuthorLogin,
+    DateTimeOffset CreatedAt,
+    string Body,
+    long Id = 0,
+    bool ViewerDidAuthor = false);
 
 /// <summary>
 /// Why a closed issue was closed. GitHub reports three values, and the catalog has a key for each

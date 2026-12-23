@@ -45,6 +45,10 @@ public partial class CodeFileView : UserControl, IScreen, IFocusTarget
         OpenCommitButton.Content = Ar.Code.File.OpenCommit;
         AutomationProperties.SetName(OpenCommitButton, Ar.Code.File.OpenCommit);
         OpenCommitButton.Click += (_, _) => OpenCommit();
+
+        EditButton.Content = Ar.Code.File.Edit;
+        AutomationProperties.SetName(EditButton, Ar.Code.File.Edit);
+        EditButton.Click += (_, _) => OpenEditor();
     }
 
     /// <summary>The services this screen reads.</summary>
@@ -66,6 +70,7 @@ public partial class CodeFileView : UserControl, IScreen, IFocusTarget
     public IReadOnlyDictionary<KeyGesture, string> Shortcuts { get; } = new Dictionary<KeyGesture, string>
     {
         [new KeyGesture(Key.R, ModifierKeys.Control)] = Ar.Common.Refresh,
+        [new KeyGesture(Key.E, ModifierKeys.Control)] = Ar.Code.File.Edit,
     };
 
     /// <inheritdoc />
@@ -97,6 +102,7 @@ public partial class CodeFileView : UserControl, IScreen, IFocusTarget
         MetadataPane.SetReadableText(Ar.Code.File.Loading);
         ContentPane.SetReadableText(string.Empty);
         OpenCommitButton.Visibility = Visibility.Collapsed;
+        EditButton.Visibility = Visibility.Collapsed;
         ShowStatus(Ar.Code.File.Loading);
 
         try
@@ -152,6 +158,10 @@ public partial class CodeFileView : UserControl, IScreen, IFocusTarget
 
         OpenCommitButton.Visibility = file.LastCommit is null ? Visibility.Collapsed : Visibility.Visible;
 
+        // Editing is offered only for a file the app read as text: a binary or oversized file has no
+        // editable content, and offering the step would only end in a refusal.
+        EditButton.Visibility = file.State == CodeFileState.Text ? Visibility.Visible : Visibility.Collapsed;
+
         // Recorded on the entry, so a back step from the commit screen lands on this file again.
         Context.RecordFocus(CodeText.FileFocusId(file.Path));
 
@@ -165,6 +175,7 @@ public partial class CodeFileView : UserControl, IScreen, IFocusTarget
         MetadataPane.SetReadableText(Ar.Code.File.Error.NotFound);
         ContentPane.SetReadableText(string.Empty);
         OpenCommitButton.Visibility = Visibility.Collapsed;
+        EditButton.Visibility = Visibility.Collapsed;
         ShowStatus(Ar.Code.File.Error.NotFound);
         AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Code.File.Error.NotFound, AnnouncementPriority.Assertive));
     }
@@ -194,7 +205,32 @@ public partial class CodeFileView : UserControl, IScreen, IFocusTarget
         {
             e.Handled = true;
             _ = LoadFileAsync(CancellationToken.None);
+            return;
         }
+
+        if (e.Key == Key.E
+            && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control
+            && EditButton.Visibility == Visibility.Visible)
+        {
+            e.Handled = true;
+            OpenEditor();
+        }
+    }
+
+    /// <summary>
+    /// Opens the editing step for this file. It is a separate screen on purpose: the read-only screen
+    /// holds no write path, and reaching the editor is a deliberate step of its own.
+    /// </summary>
+    private void OpenEditor()
+    {
+        if (_file is null || _file.State != CodeFileState.Text)
+        {
+            return;
+        }
+
+        var parameter = new CodeEditParameter(_parameter.Owner, _parameter.Name, _file.Path, _file.Branch);
+        var entry = new NavigationEntry(ScreenIds.CodeEdit, ShellRegionId.Detail, Ar.Code.Edit.Title, parameter);
+        _ = Context.Navigate(entry);
     }
 
     private void ShowStatus(string text) => StatusPane.SetReadableText(text);

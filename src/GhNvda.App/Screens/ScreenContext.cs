@@ -9,6 +9,9 @@ using GhNvda.Services.Issues;
 using GhNvda.Services.Notifications;
 using GhNvda.Services.Profiles;
 using GhNvda.Services.Releases;
+using GhNvda.Services.PullRequests;
+using GhNvda.Services.Search;
+using GhNvda.Services.Social;
 
 namespace GhNvda.App.Screens;
 
@@ -35,7 +38,11 @@ public sealed class ScreenContext
         INotificationService notifications,
         IAppSettings settings,
         IToastPublisher toasts,
-        IProfileService profiles)
+        IProfileService profiles,
+        ICodeEditService edits,
+        ISearchService search,
+        ISocialService social,
+        IPullRequestService pullRequests)
     {
         Auth = auth;
         Tokens = tokens;
@@ -52,6 +59,10 @@ public sealed class ScreenContext
         Settings = settings;
         Toasts = toasts;
         Profiles = profiles;
+        Edits = edits;
+        Search = search;
+        Social = social;
+        PullRequests = pullRequests;
     }
 
     /// <summary>Runs an operation between two log entries and records its failure.</summary>
@@ -98,6 +109,27 @@ public sealed class ScreenContext
 
     /// <summary>One profile, and the two repository lists a profile shows.</summary>
     public IProfileService Profiles { get; }
+
+    /// <summary>
+    /// The write side of the code surface: opening one file for editing and committing its new text.
+    /// Only the editing screen is handed this, so a screen that only reads cannot write.
+    /// </summary>
+    public ICodeEditService Edits { get; }
+
+    /// <summary>The pull requests of one repository, one of them with its conversation and files, a review and a merge.</summary>
+    public IPullRequestService PullRequests { get; }
+
+    /// <summary>The star, the watch reason and the owner follow of one repository, and the starred list.</summary>
+    public ISocialService Social { get; }
+
+    /// <summary>One search field over repositories, issues, pull requests and code.</summary>
+    public ISearchService Search { get; }
+
+    /// <summary>
+    /// True when every service behind this context answers from the sample session's fixed rows instead of
+    /// GitHub. The shell reads it to say so in the status bar; a screen never has to branch on it.
+    /// </summary>
+    public bool IsSampleSession { get; init; }
 
     /// <summary>The account this shell was opened for. The shell fills it in; the panel reads it.</summary>
     public AccountInfo? Account { get; set; }

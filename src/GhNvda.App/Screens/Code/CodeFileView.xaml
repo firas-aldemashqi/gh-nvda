@@ -6,9 +6,12 @@
              FlowDirection="RightToLeft"
              Language="ar-SY">
     <!--
-        One file, read-only. Tab order: the metadata block, the content, then the button that opens the
-        last commit that touched it. Both blocks of text are real read-only fields, so one read command
-        reads the whole file and the arrow keys move by line inside it.
+        One file, read-only. Tab order: the metadata block, the content, then the two buttons, then the
+        status line. Both blocks of text are real read-only fields, so one read command reads the whole
+        file and the arrow keys move by line inside it.
+
+        The editing step is not a property of this screen: it is one button, and it opens a different
+        screen. Nothing here can change the file.
     -->
     <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
         <Grid.RowDefinitions>
@@ -43,20 +46,24 @@
                                    MinHeight="120"
                                    TabIndex="1" />
 
-        <Button x:Name="OpenCommitButton"
-                Grid.Row="4"
-                Margin="0,8,0,0"
-                Padding="12,6"
-                HorizontalAlignment="Right"
-                TabIndex="2"
-                Visibility="Collapsed" />
+        <StackPanel Grid.Row="4" Margin="0,8,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="EditButton"
+                    Padding="12,6"
+                    TabIndex="2"
+                    Visibility="Collapsed" />
+            <Button x:Name="OpenCommitButton"
+                    Margin="8,0,0,0"
+                    Padding="12,6"
+                    TabIndex="3"
+                    Visibility="Collapsed" />
+        </StackPanel>
 
         <controls:ReadOnlyTextPane x:Name="StatusPane"
                                    Grid.Row="5"
                                    Margin="0,8,0,0"
                                    MinHeight="44"
                                    MaxHeight="90"
-                                   TabIndex="3"
+                                   TabIndex="4"
                                    AutomationProperties.LiveSetting="Polite" />
     </Grid>
 </UserControl>

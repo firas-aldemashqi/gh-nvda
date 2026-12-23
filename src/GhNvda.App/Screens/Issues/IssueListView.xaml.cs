@@ -46,6 +46,10 @@ public partial class IssueListView : UserControl, IScreen, IFocusTarget
         RefreshButton.Content = Ar.Common.Refresh;
         AutomationProperties.SetName(RefreshButton, Ar.Common.Refresh);
 
+        NewIssueButton.Content = Ar.Issue.List.New;
+        AutomationProperties.SetName(NewIssueButton, Ar.Issue.List.New);
+        AutomationProperties.SetHelpText(NewIssueButton, Ar.Issue.List.NewHint);
+
         MoreButton.Content = Ar.Issue.List.More;
         AutomationProperties.SetName(MoreButton, Ar.Issue.List.More);
 
@@ -57,6 +61,7 @@ public partial class IssueListView : UserControl, IScreen, IFocusTarget
         FilterCombo.SelectionChanged += (_, _) => OnQueryChanged();
         SortCombo.SelectionChanged += (_, _) => OnQueryChanged();
         RefreshButton.Click += (_, _) => _ = LoadPageAsync(reset: true, CancellationToken.None);
+        NewIssueButton.Click += (_, _) => OpenComposer();
         MoreButton.Click += (_, _) => _ = LoadPageAsync(reset: false, CancellationToken.None);
         IssueList.SelectionChanged += OnSelectionChanged;
         IssueList.KeyDown += OnListKeyDown;
@@ -78,6 +83,7 @@ public partial class IssueListView : UserControl, IScreen, IFocusTarget
     public IReadOnlyDictionary<KeyGesture, string> Shortcuts { get; } = new Dictionary<KeyGesture, string>
     {
         [new KeyGesture(Key.R, ModifierKeys.Control)] = Ar.Common.Refresh,
+        [new KeyGesture(Key.N, ModifierKeys.Control)] = Ar.Issue.List.New,
         [new KeyGesture(Key.Enter)] = Ar.Issue.List.Hint.Open,
     };
 
@@ -277,6 +283,7 @@ public partial class IssueListView : UserControl, IScreen, IFocusTarget
         FilterCombo.IsEnabled = false;
         SortCombo.IsEnabled = false;
         RefreshButton.IsEnabled = false;
+        NewIssueButton.IsEnabled = false;
         MoreButton.Visibility = Visibility.Collapsed;
         ShowStatus(Ar.Issue.List.NoRepository);
         AnnouncementRequested?.Invoke(
@@ -315,7 +322,34 @@ public partial class IssueListView : UserControl, IScreen, IFocusTarget
         {
             e.Handled = true;
             _ = LoadPageAsync(reset: true, CancellationToken.None);
+            return;
         }
+
+        if (e.Key == Key.N && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+        {
+            e.Handled = true;
+            OpenComposer();
+        }
+    }
+
+    /// <summary>
+    /// Opens the new-issue form in the detail region. Opening it is a deliberate step of its own: nothing
+    /// is created here, and the list keeps its pages and its selection while the form is open.
+    /// </summary>
+    private void OpenComposer()
+    {
+        if (_repository is null)
+        {
+            return;
+        }
+
+        var entry = new NavigationEntry(
+            ScreenIds.IssueCompose,
+            ShellRegionId.Detail,
+            Ar.Issue.Compose.Title,
+            new IssueComposeParameter(_repository.Owner, _repository.Name));
+
+        _ = _context.Navigate(entry);
     }
 
     private void ShowStatus(string text) => StatusPane.SetReadableText(text);

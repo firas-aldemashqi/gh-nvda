@@ -147,7 +147,11 @@ The script checks the SDK version, then runs `dotnet build GhNvda.sln -c Debug -
 run.cmd
 ```
 
-or start `src\GhNvda.App\bin\Debug\net10.0-windows\GhNvda.App.exe`. The app is a WinExe, so it never opens a console window.
+or start `src\GhNvda.App\bin\Debug\net10.0-windows10.0.19041.0\GhNvda.App.exe`. The app is a WinExe, so it never opens a console window.
+
+To look at the screens without a GitHub account, start it with `--sample-data`: the same screens, over
+fixed sample rows, with a line in the status bar saying the data is sample data. `--sample-data --section
+issues.list` opens one section directly, which is what the screenshot step uses.
 
 ### Test
 
@@ -307,23 +311,31 @@ and on Linux alike.
 Everything is in one tree now: sign-in and the API client; the repository, issue-list and issue-detail
 screens; the accounts panel; the code, commit and Actions screens; the release list and detail with the
 release-file download; the notification inbox with its Windows notifications; the settings screen; and
-the profile screen with its three entry points. The Arabic catalog holds 829 keys, generated into
-`Ar.g.cs` and `ArKeys.g.cs` by `tools/generate-ar.py`; its validator is green, and `StringCatalogTests`
-proves the catalog and the generated constants agree key for key.
+the profile screen with its three entry points. The second merge added the file editor with its review
+step and its commit to the branch; writing issues, commenting, editing your own comment, closing and
+reopening; the top-bar search over repositories, issues, pull requests and code; starring, watching,
+following and the starred list; and pull requests with their diffs, review and merge. The Arabic catalog
+holds 1152 keys, generated into `Ar.g.cs` and `ArKeys.g.cs` by `tools/generate-ar.py`; its validator is
+green, and `StringCatalogTests` proves the catalog and the generated constants agree key for key.
 
 `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true` reports 0 warnings and
-0 errors, and `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj` runs 441 tests, all passing.
+0 errors, and `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj` runs 613 tests, all passing.
 
 What that does not prove: the app has never run on this machine (no Windows desktop), DPAPI has never
-executed, and nothing has been tried against the live GitHub API. NOTES.md section 13 lists the merge
-decisions and the rest of what is unverified.
+executed, and nothing has been tried against the live GitHub API. NOTES.md section 25 and section 27 list
+the merge decisions and the rest of what is unverified.
 
 ### بالعربي
 
-الشطرين صاروا شجرة وحدة: تسجيل الدخول وطبقة الـ API، وشاشات المستودعات وقائمة البلاغات وتفاصيل البلاغ.
-كتالوج النصوص فيه 829 مفتاح، ومولّد من `Resources/strings.ar.json` عبر `tools/generate-ar.py`، وفاحصه
+الشجرة كلها صارت شجرة وحدة: تسجيل الدخول وطبقة الـ API، وشاشات المستودعات وقائمة البلاغات وتفاصيل البلاغ،
+ولوحة الحسابات، وشاشات الشيفرة والإيداع والتشغيلات، وقائمة الإصدارات وتفاصيلها مع تنزيل ملف الإصدار،
+وصندوق الإشعارات مع إشعارات ويندوز، وشاشة الإعدادات، وشاشة الملف الشخصي بمداخلها الثلاثة. وبالدمج التاني
+انضافت شاشة تحرير الملف مع خطوة المراجعة والإيداع على الفرع، وكتابة البلاغات والتعليق وتعديل تعليقك وإغلاق
+البلاغ وإعادة فتحه، وحقل البحث بأعلى الشاشة على المستودعات والبلاغات وطلبات الدمج والشيفرة، والنجمة
+والمراقبة والمتابعة وقائمة النجوم، وطلبات الدمج مع فروقاتها ومراجعتها ودمجها.
+كتالوج النصوص فيه 1152 مفتاح، ومولّد من `Resources/strings.ar.json` عبر `tools/generate-ar.py`، وفاحصه
 أخضر، واختبارات الكتالوج بتتأكد إنه كل مفتاح بالملف إله ثابت مولّد وبالعكس.
 
-البناء بـ `-warnaserror` بيطلع صفر تحذيرات وصفر أخطاء، والاختبارات 441 كلها ناجحة. بس التطبيق ما اشتغل
-هون (ما في ويندوز)، وDPAPI ما اشتغل، وما انبعت ولا طلب حقيقي على GitHub. القسم 13 من NOTES.md فيه قرارات
-الدمج وكل اللي لسا بدو تحقق.
+البناء بـ `-warnaserror` بيطلع صفر تحذيرات وصفر أخطاء، والاختبارات 613 كلها ناجحة. بس التطبيق ما اشتغل
+هون (ما في ويندوز)، وDPAPI ما اشتغل، وما انبعت ولا طلب حقيقي على GitHub. القسم 25 والقسم 27 من NOTES.md
+فيهن قرارات الدمج وكل اللي لسا بدو تحقق.

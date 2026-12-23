@@ -1,5 +1,6 @@
 using GhNvda.Contracts.Abstractions;
 using GhNvda.Contracts.Auth;
+using GhNvda.Contracts.Localization;
 using GhNvda.Contracts.Models;
 
 namespace GhNvda.Services.Auth;
@@ -47,7 +48,9 @@ public sealed class PlaceholderAuthService : IAuthService
     /// <summary>Opens a local session with no GitHub connection. Only the placeholder build offers this.</summary>
     public Task<AuthResult> SignInDemoAsync(CancellationToken ct)
     {
-        _current = new AccountInfo(DemoLogin, null, null, 0);
+        // The login stays "demo" because the shell and the log compare it, but the label a reader hears is
+        // Arabic: the top bar and the sidebar show DisplayLabel, and a Latin word there reads as a leftover.
+        _current = new AccountInfo(DemoLogin, Ar.Auth.Demo.AccountLabel, null, 0);
         return Task.FromResult(AuthResult.Success(_current));
     }
 

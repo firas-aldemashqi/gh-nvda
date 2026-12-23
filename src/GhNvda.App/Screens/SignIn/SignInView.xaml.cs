@@ -76,7 +76,9 @@ public partial class SignInView : UserControl, IScreen, ILayoutRegions
     {
         TitleText.Text = Ar.Auth.SignIn.Title;
         IntroPane.SetReadableText(Ar.Auth.SignIn.Body);
-        ScopesPane.SetReadableText(Ar.Device.Scope.Body);
+        // The heading, then one line per scope the app asks for. The list comes from AuthScopes, so the
+        // screen and the request cannot disagree, and every line is a sentence in Arabic.
+        ScopesPane.SetReadableText(ScopeText.Section(AuthScopes.PersonalAccount));
 
         ConnectButton.Content = Ar.Auth.SignIn.Button;
         AutomationProperties.SetName(ConnectButton, Ar.Auth.SignIn.Button);

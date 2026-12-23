@@ -1,10 +1,15 @@
+using System.Net.Http;
+using System.Text.Json.Serialization;
 using GhNvda.Contracts.Abstractions;
+using GhNvda.Contracts.Formatting;
 using GhNvda.Contracts.Models;
 
 namespace GhNvda.Services.Issues;
 
 /// <summary>
-/// Issues read through GraphQL, one page at a time, plus one issue with its comments.
+/// Issues through GitHub: the reads over GraphQL, one page at a time, plus one issue with its comments;
+/// the five writes over REST, because GitHub documents a REST endpoint for each of them and a write is
+/// never retried.
 ///
 /// Field names from GitHub's schema:
 ///   Repository.issues(first, after, states, orderBy) -> IssueConnection
@@ -76,12 +81,27 @@ query RepositoryIssue($owner: String!, $name: String!, $number: Int!, $first: In
       labels(first: 10) { nodes { name } }
       assignees(first: 10) { nodes { login } }
       milestone { title }
+      viewerCanUpdate
       comments(first: $first) {
         totalCount
         pageInfo { hasNextPage endCursor }
-        nodes { author { login } createdAt body }
+        nodes { databaseId viewerDidAuthor author { login } createdAt body }
       }
     }
+  }
+}";
+
+    /// <summary>
+    /// The two lists the new-issue form needs, in one request. Repository.labels and
+    /// Repository.assignableUsers are both documented connections; assignableUsers is the one GitHub
+    /// exposes for "accounts that may be assigned an issue here", which is what the form offers.
+    /// https://docs.github.com/en/graphql/reference/objects#repository
+    /// </summary>
+    private const string ComposerOptionsQuery = @"
+query RepositoryIssueComposer($owner: String!, $name: String!, $first: Int!) {
+  repository(owner: $owner, name: $name) {
+    labels(first: $first) { nodes { name } }
+    assignableUsers(first: $first) { nodes { login } }
   }
 }";
 
@@ -91,7 +111,7 @@ query RepositoryIssueComments($owner: String!, $name: String!, $number: Int!, $f
     issue(number: $number) {
       comments(first: $first, after: $after) {
         pageInfo { hasNextPage endCursor }
-        nodes { author { login } createdAt body }
+        nodes { databaseId viewerDidAuthor author { login } createdAt body }
       }
     }
   }
@@ -224,14 +244,195 @@ query RepositoryIssueComments($owner: String!, $name: String!, $number: Int!, $f
             Logins(issue.Assignees?.Nodes),
             issue.Milestone?.Title,
             issue.Body,
-            comments);
+            comments,
+            issue.ViewerCanUpdate);
     }
+
+    /// <inheritdoc />
+    public async Task<IssueComposerOptions> GetComposerOptionsAsync(string owner, string name, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        var variables = new Dictionary<string, object?>
+        {
+            ["owner"] = owner,
+            ["name"] = name,
+            ["first"] = MaxPageSize,
+        };
+
+        var data = await _client.QueryAsync<ComposerOptionsData>(ComposerOptionsQuery, variables, ct).ConfigureAwait(false);
+        var repository = data.Repository;
+
+        if (repository is null)
+        {
+            // No repository this account can see: the form still opens, with nothing to choose.
+            return IssueComposerOptions.Empty;
+        }
+
+        return new IssueComposerOptions(
+            Names(repository.Labels?.Nodes),
+            Logins(repository.AssignableUsers?.Nodes));
+    }
+
+    /// <inheritdoc />
+    public async Task<CreatedIssue> CreateIssueAsync(string owner, string name, NewIssueDraft draft, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(draft);
+
+        if (draft.IsMissingTitle)
+        {
+            throw new GitHubException(GitHubError.Create(
+                GitHubErrorKind.Validation,
+                IssueOperations.Create,
+                "The draft has no title, and GitHub requires one."));
+        }
+
+        var payload = new CreateIssuePayload
+        {
+            Title = draft.Title.Trim(),
+            Body = string.IsNullOrWhiteSpace(draft.Body) ? null : draft.Body,
+            Labels = draft.Labels.Count == 0 ? null : draft.Labels.ToArray(),
+            Assignees = string.IsNullOrWhiteSpace(draft.Assignee) ? null : new[] { draft.Assignee! },
+        };
+
+        var created = await _client
+            .SendAsync<RestIssuePayload>(HttpMethod.Post, IssuesPath(owner, name), payload, ct)
+            .ConfigureAwait(false);
+
+        if (created is null)
+        {
+            throw new GitHubException(GitHubError.Create(
+                GitHubErrorKind.Unknown,
+                IssueOperations.Create,
+                "GitHub accepted the request without returning the issue it created."));
+        }
+
+        return new CreatedIssue(
+            created.Number,
+            created.HtmlUrl ?? string.Empty,
+            RestNames(created.Labels),
+            RestLogins(created.Assignees));
+    }
+
+    /// <inheritdoc />
+    public async Task<CreatedComment> AddCommentAsync(
+        string owner,
+        string name,
+        int number,
+        string body,
+        CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(number);
+
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            throw new GitHubException(GitHubError.Create(
+                GitHubErrorKind.Validation,
+                IssueOperations.Comment,
+                "The comment body is empty, and GitHub requires one."));
+        }
+
+        var payload = new CommentPayload { Body = body };
+
+        var created = await _client
+            .SendAsync<RestCommentPayload>(HttpMethod.Post, IssueCommentsPath(owner, name, number), payload, ct)
+            .ConfigureAwait(false);
+
+        if (created is null)
+        {
+            throw new GitHubException(GitHubError.Create(
+                GitHubErrorKind.Unknown,
+                IssueOperations.Comment,
+                "GitHub accepted the request without returning the comment it created."));
+        }
+
+        return new CreatedComment(created.Id, created.HtmlUrl ?? string.Empty);
+    }
+
+    /// <inheritdoc />
+    public async Task UpdateCommentAsync(
+        string owner,
+        string name,
+        long commentId,
+        string body,
+        CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(commentId);
+
+        if (string.IsNullOrWhiteSpace(body))
+        {
+            throw new GitHubException(GitHubError.Create(
+                GitHubErrorKind.Validation,
+                IssueOperations.CommentEdit,
+                "The edited comment body is empty, and GitHub requires one."));
+        }
+
+        var payload = new CommentPayload { Body = body };
+
+        await _client
+            .SendAsync<RestCommentPayload>(HttpMethod.Patch, IssueCommentPath(owner, name, commentId), payload, ct)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task SetIssueStateAsync(
+        string owner,
+        string name,
+        int number,
+        IssueState state,
+        CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(number);
+
+        var payload = new IssueStatePayload
+        {
+            State = state == IssueState.Closed ? "closed" : "open",
+        };
+
+        await _client
+            .SendAsync<RestIssuePayload>(HttpMethod.Patch, IssuePath(owner, name, number), payload, ct)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The three REST addresses these writes use, with each path segment escaped: a repository name may
+    /// contain characters that would otherwise change the path. Nothing here carries the token; the one
+    /// API client attaches it, which is the app's single auth path.
+    /// https://docs.github.com/en/rest/issues/issues#create-an-issue
+    /// https://docs.github.com/en/rest/issues/comments#create-an-issue-comment
+    /// https://docs.github.com/en/rest/issues/comments#update-an-issue-comment
+    /// </summary>
+    private static string IssuesPath(string owner, string name) =>
+        "repos/" + Uri.EscapeDataString(owner) + "/" + Uri.EscapeDataString(name) + "/issues";
+
+    private static string IssuePath(string owner, string name, int number) =>
+        IssuesPath(owner, name) + "/" + NumberText.Format(number);
+
+    private static string IssueCommentsPath(string owner, string name, int number) =>
+        IssuePath(owner, name, number) + "/comments";
+
+    private static string IssueCommentPath(string owner, string name, long commentId) =>
+        IssuesPath(owner, name) + "/comments/" + NumberText.Format(commentId);
 
     private static void AppendComments(List<IssueComment> comments, List<CommentNode>? nodes)
     {
         foreach (var node in nodes ?? new List<CommentNode>())
         {
-            comments.Add(new IssueComment(node.Author?.Login ?? string.Empty, node.CreatedAt, node.Body ?? string.Empty));
+            comments.Add(new IssueComment(
+                node.Author?.Login ?? string.Empty,
+                node.CreatedAt,
+                node.Body ?? string.Empty,
+                node.DatabaseId ?? 0,
+                node.ViewerDidAuthor));
         }
     }
 
@@ -281,6 +482,36 @@ query RepositoryIssueComments($owner: String!, $name: String!, $number: Int!, $f
             if (!string.IsNullOrEmpty(node.Login))
             {
                 logins.Add(node.Login!);
+            }
+        }
+
+        return logins;
+    }
+
+    private static List<string> RestNames(List<RestLabelPayload>? labels)
+    {
+        var names = new List<string>();
+
+        foreach (var label in labels ?? new List<RestLabelPayload>())
+        {
+            if (!string.IsNullOrEmpty(label.Name))
+            {
+                names.Add(label.Name!);
+            }
+        }
+
+        return names;
+    }
+
+    private static List<string> RestLogins(List<RestUserPayload>? users)
+    {
+        var logins = new List<string>();
+
+        foreach (var user in users ?? new List<RestUserPayload>())
+        {
+            if (!string.IsNullOrEmpty(user.Login))
+            {
+                logins.Add(user.Login!);
             }
         }
 
@@ -408,6 +639,9 @@ query RepositoryIssueComments($owner: String!, $name: String!, $number: Int!, $f
 
         public MilestoneNode? Milestone { get; set; }
 
+        /// <summary>Whether the signed-in account may change this issue, which is what enables close and reopen.</summary>
+        public bool ViewerCanUpdate { get; set; }
+
         public IssueCommentConnection? Comments { get; set; }
     }
 
@@ -437,9 +671,13 @@ query RepositoryIssueComments($owner: String!, $name: String!, $number: Int!, $f
         public List<CommentNode>? Nodes { get; set; }
     }
 
-    /// <summary>One comment: its author, its time and its body.</summary>
+    /// <summary>One comment: its author, its time, its body, and the two facts the edit action needs.</summary>
     internal sealed class CommentNode
     {
+        public long? DatabaseId { get; set; }
+
+        public bool ViewerDidAuthor { get; set; }
+
         public ActorNode? Author { get; set; }
 
         public DateTimeOffset CreatedAt { get; set; }
@@ -463,5 +701,102 @@ query RepositoryIssueComments($owner: String!, $name: String!, $number: Int!, $f
     internal sealed class CommentsOnlyIssue
     {
         public IssueCommentConnection? Comments { get; set; }
+    }
+
+    /// <summary>data.repository, for the composer's two lists.</summary>
+    internal sealed class ComposerOptionsData
+    {
+        public ComposerRepositoryNode? Repository { get; set; }
+    }
+
+    /// <summary>data.repository, with the labels and the assignable accounts the form offers.</summary>
+    internal sealed class ComposerRepositoryNode
+    {
+        public LabelConnection? Labels { get; set; }
+
+        public LoginConnection? AssignableUsers { get; set; }
+    }
+
+    /// <summary>A connection whose nodes carry only a login: assignable users, and the assignees of a REST reply.</summary>
+    internal sealed class LoginConnection
+    {
+        public List<AssigneeNode>? Nodes { get; set; }
+    }
+
+    /// <summary>
+    /// The body of POST /repos/{owner}/{repo}/issues. The names are lower case because they are the wire
+    /// format GitHub documents, not this app's naming; a null member is left out entirely.
+    /// https://docs.github.com/en/rest/issues/issues#create-an-issue
+    /// </summary>
+    internal sealed class CreateIssuePayload
+    {
+        [JsonPropertyName("title")]
+        public string Title { get; set; } = string.Empty;
+
+        [JsonPropertyName("body")]
+        public string? Body { get; set; }
+
+        [JsonPropertyName("labels")]
+        public string[]? Labels { get; set; }
+
+        [JsonPropertyName("assignees")]
+        public string[]? Assignees { get; set; }
+    }
+
+    /// <summary>
+    /// The body of the comment endpoints: POST .../issues/{number}/comments and
+    /// PATCH .../issues/comments/{comment_id} both take one field named body.
+    /// https://docs.github.com/en/rest/issues/comments
+    /// </summary>
+    internal sealed class CommentPayload
+    {
+        [JsonPropertyName("body")]
+        public string Body { get; set; } = string.Empty;
+    }
+
+    /// <summary>
+    /// The body of PATCH /repos/{owner}/{repo}/issues/{issue_number}: the state is the documented value
+    /// open or closed, and nothing else is sent, so a title or a body cannot be changed by accident.
+    /// https://docs.github.com/en/rest/issues/issues#update-an-issue
+    /// </summary>
+    internal sealed class IssueStatePayload
+    {
+        [JsonPropertyName("state")]
+        public string State { get; set; } = string.Empty;
+    }
+
+    /// <summary>
+    /// One issue as the REST endpoints return it. Only the members the app reads: the number the success
+    /// sentence needs, the address, and the labels and assignees GitHub actually applied.
+    /// </summary>
+    internal sealed class RestIssuePayload
+    {
+        public int Number { get; set; }
+
+        public string? HtmlUrl { get; set; }
+
+        public List<RestLabelPayload>? Labels { get; set; }
+
+        public List<RestUserPayload>? Assignees { get; set; }
+    }
+
+    /// <summary>One comment as the REST endpoints return it: its id and its address.</summary>
+    internal sealed class RestCommentPayload
+    {
+        public long Id { get; set; }
+
+        public string? HtmlUrl { get; set; }
+    }
+
+    /// <summary>One label in a REST reply, read only for its name.</summary>
+    internal sealed class RestLabelPayload
+    {
+        public string? Name { get; set; }
+    }
+
+    /// <summary>One account in a REST reply, read only for its login.</summary>
+    internal sealed class RestUserPayload
+    {
+        public string? Login { get; set; }
     }
 }

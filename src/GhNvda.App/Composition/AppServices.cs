@@ -20,6 +20,10 @@ using GhNvda.Services.Notifications;
 using GhNvda.Services.Profiles;
 using GhNvda.Services.Releases;
 using GhNvda.Services.Repositories;
+using GhNvda.Services.Sample;
+using GhNvda.Services.PullRequests;
+using GhNvda.Services.Search;
+using GhNvda.Services.Social;
 using GhNvda.Services.Settings;
 
 namespace GhNvda.App.Composition;
@@ -155,8 +159,13 @@ public sealed class AppServices
     /// <summary>Stops the background poll. Called when the app closes.</summary>
     public void StopWatching() => Watcher.Stop();
 
-    /// <summary>Builds everything once. Call it on the UI thread, before the first window.</summary>
-    public static AppServices Create()
+    /// <summary>
+    /// Builds everything once. Call it on the UI thread, before the first window.
+    /// <paramref name="sampleData"/> replaces every service that reads GitHub with the sample session's
+    /// own, so a screenshot or an NVDA walk-through shows rows without a token. It is never set for a
+    /// signed-in account: only the --sample-data switch asks for it, and the shell says so on screen.
+    /// </summary>
+    public static AppServices Create(bool sampleData = false)
     {
         // The settings file is read first, because three things depend on it before the first window
         // exists: the log store keeps the number of days the user chose, the token session needs the last
@@ -182,18 +191,24 @@ public sealed class AppServices
 
         // WP2: one HTTP layer, one classifier, one retry policy, one rate-limit snapshot.
         var client = new GitHubApiClient(session, runner, logger);
-        var repositories = new GitHubRepositoryService(client);
-        var issues = new GitHubIssueService(client);
-        var code = new GitHubCodeService(client);
-        var actions = new GitHubActionService(client);
-        var releases = new GitHubReleaseService(client);
+
+        // The sample session: the same interfaces, fixed rows, no network. See src/GhNvda.Services/Sample.
+        IRepositoryService repositories = sampleData ? new SampleRepositories() : new GitHubRepositoryService(client);
+        IIssueService issues = sampleData ? new SampleIssues() : new GitHubIssueService(client);
+        ICodeService code = sampleData ? new SampleCode() : new GitHubCodeService(client);
+        ICodeEditService edits = sampleData ? new SampleCodeEdits() : new GitHubCodeEditService(client);
+        ISearchService search = sampleData ? new SampleSearch() : new GitHubSearchService(client);
+        ISocialService social = sampleData ? new SampleSocial() : new GitHubSocialService(client);
+        IPullRequestService pullRequests = sampleData ? new SamplePullRequests() : new GitHubPullRequestService(client);
+        IActionService actions = sampleData ? new SampleActions() : new GitHubActionService(client);
+        IReleaseService releases = sampleData ? new SampleReleases() : new GitHubReleaseService(client);
 
         // Downloads go to the user's own Downloads folder, under a GhNvda folder, one subfolder per
         // repository, so a release file is where a person looks for one afterwards.
         var downloads = new GitHubAssetDownloader(session, AppPaths.DownloadDirectory);
 
-        var notifications = new GitHubNotificationService(client);
-        var profiles = new GitHubProfileService(client);
+        INotificationService notifications = sampleData ? new SampleNotifications() : new GitHubNotificationService(client);
+        IProfileService profiles = sampleData ? new SampleProfiles() : new GitHubProfileService(client);
 
         // The Windows notifications: the publisher reads the identity the installer registered and never
         // writes one, and the watcher announces each new notification once, remembering what it announced
@@ -211,7 +226,10 @@ public sealed class AppServices
 
         // The screens read the real services, so a signed-in account opens its repositories and their
         // issues. The shell fills in Navigate and RecordFocus the moment it exists.
-        var screenContext = new ScreenContext(runner, logger, logger, repositories, issues, auth, tokens, code, actions, releases, downloads, notifications, settings, toasts, profiles);
+        var screenContext = new ScreenContext(runner, logger, logger, repositories, issues, auth, tokens, code, actions, releases, downloads, notifications, settings, toasts, profiles, edits, search, social, pullRequests)
+        {
+            IsSampleSession = sampleData,
+        };
         var screens = new ScreenFactory(screenContext);
 
         // The demo session is an inspection hook for the shell, not a sign-in: it stays available so the

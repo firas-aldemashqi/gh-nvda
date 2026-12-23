@@ -31,6 +31,17 @@ public sealed record CommitParameter(string Owner, string Name, string Sha)
     public string FullName => Owner + "/" + Name;
 }
 
+/// <summary>
+/// The parameter of an editing session: which file, in which repository, at which branch. The screen
+/// reads the file again when it opens, so the text and the blob hash it commits against are the ones
+/// GitHub has now rather than the ones a list loaded earlier.
+/// </summary>
+public sealed record CodeEditParameter(string Owner, string Name, string Path, string Branch)
+{
+    /// <summary>"owner/name", exactly as GitHub writes it.</summary>
+    public string FullName => Owner + "/" + Name;
+}
+
 /// <summary>The screen ids the code screens are built under.</summary>
 public static class CodeScreenIds
 {
@@ -42,4 +53,7 @@ public static class CodeScreenIds
 
     /// <summary>One commit with its changed files and diff, hosted in the detail region.</summary>
     public const string Commit = ScreenIds.Commit;
+
+    /// <summary>One file being edited, hosted in the detail region.</summary>
+    public const string Edit = ScreenIds.CodeEdit;
 }

@@ -67,7 +67,11 @@ public partial class App : Application
             AppPaths.EnsureCreated();
             StartupDiagnostics.WriteMarker("app data folders ready");
 
-            var services = AppServices.Create();
+            // --sample-data is the sample session: the same screens over fixed rows instead of GitHub, so a
+            // screenshot shows what a list looks like with rows in it. The status bar says so on every
+            // screen, and nothing in that session reaches the network or is saved.
+            var sampleData = e.Args.Contains("--sample-data");
+            var services = AppServices.Create(sampleData);
             _services = services;
             StartupDiagnostics.WriteMarker("services built");
 
@@ -100,12 +104,12 @@ public partial class App : Application
 
             // Test hook, placeholder builds only: opens the demo session so the CI job can photograph the
             // shell without a mouse. It is not a feature and it disappears with the placeholder services.
-            // --sample-data is the same hook under the name the screenshot step uses: a shell filled with
-            // sample rows, so a photograph proves the screens render with data and not just with an empty
-            // list. Neither switch reaches a signed-in account or the network.
-            if ((e.Args.Contains("--demo") || e.Args.Contains("--sample-data")) && services.SignIn.SupportsDemoSession)
+            // It shows the screens with no data, which is what the demo session is; there is no switch that
+            // fills them, and --sample-data was removed rather than kept as a name that promised rows the
+            // demo session never had. The switch never reaches a signed-in account or the network.
+            if ((e.Args.Contains("--demo") || sampleData) && services.SignIn.SupportsDemoSession)
             {
-                _ = EnterDemoAsync(window, services);
+                _ = EnterDemoAsync(window, services, ReadSection(e.Args));
             }
         }
         catch (Exception exception)
@@ -115,14 +119,38 @@ public partial class App : Application
         }
     }
 
-    private static async Task EnterDemoAsync(MainWindow window, AppServices services)
+    private static async Task EnterDemoAsync(MainWindow window, AppServices services, string? section)
     {
         var result = await services.SignIn.EnterDemoAsync(CancellationToken.None).ConfigureAwait(true);
 
         if (result.Account is { } account)
         {
-            ShowShell(window, services, account);
+            ShowShell(window, services, account, section);
         }
+    }
+
+    /// <summary>
+    /// The section a screenshot run asks for: <c>--section search.results</c> or
+    /// <c>--section=search.results</c>. Null when the switch is absent, which is every real launch.
+    /// </summary>
+    private static string? ReadSection(string[] args)
+    {
+        for (var index = 0; index < args.Length; index++)
+        {
+            var argument = args[index];
+
+            if (argument.StartsWith("--section=", StringComparison.Ordinal))
+            {
+                return argument["--section=".Length..].Trim();
+            }
+
+            if (string.Equals(argument, "--section", StringComparison.Ordinal) && index + 1 < args.Length)
+            {
+                return args[index + 1].Trim();
+            }
+        }
+
+        return null;
     }
 
     /// <inheritdoc />
@@ -155,7 +183,7 @@ public partial class App : Application
         WriteLayoutReport(window);
     }
 
-    private static void ShowShell(MainWindow window, AppServices services, AccountInfo account)
+    private static void ShowShell(MainWindow window, AppServices services, AccountInfo account, string? section = null)
     {
         var shell = new ShellView(services, account);
 
@@ -165,6 +193,13 @@ public partial class App : Application
 
         window.RootHost.Content = shell;
         shell.FocusFirstRegion();
+
+        // A screenshot run names the section it wants; every other launch opens on the shell's own start
+        // section, exactly as before.
+        if (section is { Length: > 0 })
+        {
+            shell.OpenSection(section);
+        }
 
         // The background poll that turns a new GitHub notification into a Windows notification. It does
         // nothing for a demo session and nothing on a machine without the registered app identity.

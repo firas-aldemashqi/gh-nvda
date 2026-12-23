@@ -1,0 +1,156 @@
+<UserControl x:Class="GhNvda.App.Screens.Code.CodeEditView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GhNvda.App.Controls"
+             PreviewKeyDown="OnPreviewKeyDown"
+             FlowDirection="RightToLeft"
+             Language="ar-SY">
+    <!--
+        One file being edited, in two steps inside one screen: the editor, and the review that must come
+        before anything is written.
+
+        Editing step, tab order = reading order: the metadata field (0), the editor (1), the position
+        field (2), the two buttons (3, 4), the status line (5).
+
+        Review step, same rule: the summary field (0), the diff (1), the message field (2), the commit
+        button (3), the way back (4), the status line (5). The commit button sits after the diff and the
+        message, so a reader meets what will be committed before the control that commits it.
+
+        Both steps are real fields, not labels: the metadata and the summary are read-only text fields
+        that take focus and read whole, the editor and the message are editable fields with their own
+        accessible names, and the diff is the tree's own DiffPane.
+    -->
+    <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
+
+        <Grid x:Name="EditPanel">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock x:Name="TitleText"
+                       AutomationProperties.HeadingLevel="Level1"
+                       FontSize="20"
+                       TextWrapping="Wrap" />
+
+            <controls:ReadOnlyTextPane x:Name="MetadataPane"
+                                       Grid.Row="1"
+                                       Margin="0,8,0,0"
+                                       MinHeight="90"
+                                       MaxHeight="180"
+                                       TabIndex="0" />
+
+            <TextBlock x:Name="ContentTitleText"
+                       Grid.Row="2"
+                       Margin="0,8,0,4"
+                       AutomationProperties.HeadingLevel="Level2"
+                       TextWrapping="Wrap" />
+
+            <TextBox x:Name="Editor"
+                     Grid.Row="3"
+                     MinHeight="140"
+                     AcceptsReturn="True"
+                     AcceptsTab="False"
+                     IsReadOnlyCaretVisible="True"
+                     TextWrapping="NoWrap"
+                     VerticalScrollBarVisibility="Auto"
+                     HorizontalScrollBarVisibility="Auto"
+                     VerticalContentAlignment="Top"
+                     FontFamily="Consolas"
+                     Padding="6"
+                     TabIndex="1" />
+
+            <controls:ReadOnlyTextPane x:Name="PositionPane"
+                                       Grid.Row="4"
+                                       Margin="0,8,0,0"
+                                       MinHeight="44"
+                                       MaxHeight="72"
+                                       TabIndex="2" />
+
+            <StackPanel Grid.Row="5" Margin="0,8,0,0" Orientation="Horizontal">
+                <Button x:Name="ReviewButton" Padding="12,6" TabIndex="3" />
+                <Button x:Name="RestoreButton" Margin="8,0,0,0" Padding="12,6" TabIndex="4" />
+            </StackPanel>
+
+            <controls:ReadOnlyTextPane x:Name="StatusPane"
+                                       Grid.Row="6"
+                                       Margin="0,8,0,0"
+                                       MinHeight="44"
+                                       MaxHeight="90"
+                                       TabIndex="5"
+                                       AutomationProperties.LiveSetting="Polite" />
+        </Grid>
+
+        <Grid x:Name="ReviewPanel" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock x:Name="ReviewTitleText"
+                       AutomationProperties.HeadingLevel="Level1"
+                       FontSize="20"
+                       TextWrapping="Wrap" />
+
+            <controls:ReadOnlyTextPane x:Name="SummaryPane"
+                                       Grid.Row="1"
+                                       Margin="0,8,0,0"
+                                       MinHeight="90"
+                                       MaxHeight="170"
+                                       TabIndex="0" />
+
+            <TextBlock x:Name="DiffTitleText"
+                       Grid.Row="2"
+                       Margin="0,8,0,4"
+                       AutomationProperties.HeadingLevel="Level2"
+                       TextWrapping="Wrap" />
+
+            <controls:DiffPane x:Name="DiffView"
+                               Grid.Row="3"
+                               MinHeight="120"
+                               TabIndex="1" />
+
+            <TextBlock x:Name="MessageTitleText"
+                       Grid.Row="4"
+                       Margin="0,8,0,4"
+                       AutomationProperties.HeadingLevel="Level2"
+                       TextWrapping="Wrap" />
+
+            <TextBox x:Name="MessageBox"
+                     Grid.Row="5"
+                     MinHeight="70"
+                     MaxHeight="140"
+                     AcceptsReturn="True"
+                     AcceptsTab="False"
+                     TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto"
+                     VerticalContentAlignment="Top"
+                     Padding="6"
+                     TabIndex="2" />
+
+            <StackPanel Grid.Row="6" Margin="0,8,0,0" Orientation="Horizontal">
+                <Button x:Name="CommitButton" Padding="12,6" TabIndex="3" />
+                <Button x:Name="BackButton" Margin="8,0,0,0" Padding="12,6" TabIndex="4" />
+            </StackPanel>
+
+            <controls:ReadOnlyTextPane x:Name="ReviewStatusPane"
+                                       Grid.Row="7"
+                                       Margin="0,8,0,0"
+                                       MinHeight="44"
+                                       MaxHeight="90"
+                                       TabIndex="5"
+                                       AutomationProperties.LiveSetting="Polite" />
+        </Grid>
+    </Grid>
+</UserControl>
