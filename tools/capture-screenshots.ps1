@@ -15,7 +15,12 @@ $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
 $out = Join-Path $root 'screenshots'
-$exe = Join-Path $root 'src/GhNvda.App/bin/Debug/net10.0-windows/GhNvda.App.exe'
+# Found, not assumed: the app targets a Windows-versioned framework (net10.0-windows10.0.19041.0), and a
+# hardcoded folder name stopped this step dead the moment that changed.
+$built = Get-ChildItem (Join-Path $root 'src/GhNvda.App/bin/Debug') -Recurse -Filter 'GhNvda.App.exe' -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime -Descending |
+    Select-Object -First 1
+$exe = if ($built) { $built.FullName } else { Join-Path $root 'src/GhNvda.App/bin/Debug/net10.0-windows/GhNvda.App.exe' }
 
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $report = Join-Path $out 'screenshots.txt'
