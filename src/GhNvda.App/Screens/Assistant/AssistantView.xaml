@@ -1,0 +1,113 @@
+<UserControl x:Class="GhNvda.App.Screens.Assistant.AssistantView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GhNvda.App.Controls"
+             PreviewKeyDown="OnPreviewKeyDown"
+             FlowDirection="RightToLeft"
+             Language="ar-SY">
+    <!--
+        The assistant. Tab order equals reading order, top to bottom: the status line, the transcript,
+        the text of the selected turn, the message field, the three buttons, the three ready actions,
+        then the settings section. The transcript is a plain list and is NOT a live region: a reply is
+        announced once when it starts and once when it ends, and its text is read from the pane below,
+        as one block, when the reader chooses to.
+    -->
+    <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Name="TitleText"
+                   AutomationProperties.HeadingLevel="Level1"
+                   FontSize="20"
+                   TextWrapping="Wrap" />
+
+        <controls:ReadOnlyTextPane x:Name="StatusPane"
+                                   Grid.Row="1"
+                                   Margin="0,8,0,0"
+                                   MinHeight="44"
+                                   MaxHeight="76"
+                                   TabIndex="0" />
+
+        <ListBox x:Name="TranscriptList"
+                 Grid.Row="2"
+                 Margin="0,8,0,0"
+                 MinHeight="120"
+                 TabIndex="1"
+                 SelectionMode="Single" />
+
+        <controls:ReadOnlyTextPane x:Name="TurnPane"
+                                   Grid.Row="3"
+                                   Margin="0,8,0,0"
+                                   MinHeight="72"
+                                   MaxHeight="160"
+                                   TabIndex="2" />
+
+        <TextBox x:Name="MessageField"
+                 Grid.Row="4"
+                 Margin="0,8,0,0"
+                 MinHeight="64"
+                 MaxHeight="120"
+                 AcceptsReturn="True"
+                 TextWrapping="Wrap"
+                 VerticalScrollBarVisibility="Auto"
+                 TabIndex="3" />
+
+        <StackPanel Grid.Row="5" Margin="0,8,0,0" Orientation="Horizontal">
+            <Button x:Name="SendButton" Padding="12,6" MinWidth="96" TabIndex="4" />
+            <Button x:Name="StopButton" Margin="8,0,0,0" Padding="12,6" MinWidth="96" TabIndex="5" />
+            <Button x:Name="ClearButton" Margin="8,0,0,0" Padding="12,6" MinWidth="120" TabIndex="6" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="6" Margin="0,8,0,0" Orientation="Horizontal">
+            <Button x:Name="ExplainFileButton" Padding="12,6" TabIndex="7" />
+            <Button x:Name="SummarizeDiffButton" Margin="8,0,0,0" Padding="12,6" TabIndex="8" />
+            <Button x:Name="CommitMessageButton" Margin="8,0,0,0" Padding="12,6" TabIndex="9" />
+        </StackPanel>
+
+        <Expander x:Name="SettingsExpander"
+                  Grid.Row="7"
+                  Margin="0,10,0,0"
+                  IsExpanded="False"
+                  TabIndex="10">
+            <ScrollViewer MaxHeight="300" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="4">
+                    <CheckBox x:Name="EnabledCheck" Margin="0,4" TabIndex="11" />
+
+                    <Button x:Name="PermissionsButton" Margin="0,6,0,6" Padding="12,6" TabIndex="21" />
+
+                    <TextBlock x:Name="ProviderLabel" Margin="0,8,0,4" AutomationProperties.HeadingLevel="Level2" TextWrapping="Wrap" />
+                    <ComboBox x:Name="ProviderCombo" MinWidth="220" HorizontalAlignment="Right" TabIndex="12" />
+
+                    <TextBlock x:Name="MergeMarkerText" Margin="0,8,0,4" FontStyle="Italic" TextWrapping="Wrap" />
+
+                    <TextBlock x:Name="ModelsLabel" Margin="0,8,0,4" TextWrapping="Wrap" />
+                    <ListBox x:Name="ModelsList" MaxHeight="120" TabIndex="13" />
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                        <Button x:Name="LoadModelsButton" Padding="12,6" TabIndex="14" />
+                        <Button x:Name="MoveUpButton" Margin="8,0,0,0" Padding="12,6" TabIndex="15" />
+                        <Button x:Name="MoveDownButton" Margin="8,0,0,0" Padding="12,6" TabIndex="16" />
+                    </StackPanel>
+
+                    <controls:ReadOnlyTextPane x:Name="KeyStatusPane"
+                                               Margin="0,10,0,0"
+                                               MinHeight="44"
+                                               MaxHeight="76"
+                                               TabIndex="17" />
+                    <PasswordBox x:Name="KeyField" Margin="0,6,0,0" Padding="4" TabIndex="18" />
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                        <Button x:Name="SaveKeyButton" Padding="12,6" TabIndex="19" />
+                        <Button x:Name="RemoveKeyButton" Margin="8,0,0,0" Padding="12,6" TabIndex="20" />
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Expander>
+    </Grid>
+</UserControl>

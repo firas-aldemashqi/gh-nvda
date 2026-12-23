@@ -56,4 +56,7 @@ public static class LogMessages
 
     /// <summary>A setting could not be written, so the value it had before is still the one in force.</summary>
     public const string SettingsNotSaved = "Log.Message.SettingsNotSaved";
+
+    /// <summary>An assistant request failed. One argument: the classified failure kind.</summary>
+    public const string AssistantFailed = "Log.Message.AssistantFailed";
 }

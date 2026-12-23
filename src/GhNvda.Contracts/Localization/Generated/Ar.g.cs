@@ -270,6 +270,99 @@ public static partial class Ar
         }
     }
 
+    public static class Agent
+    {
+        public const string Title = "صلاحيات الوكيل";
+
+        public static class Button
+        {
+            public const string Ok = "موافق";
+            public const string Open = "صلاحيات الوكيل";
+        }
+
+        public static class Change
+        {
+            public const string Comment = "تعليق على {0} في المستودع {1}";
+            public const string Commit = "إيداع على الفرع {0} في المستودع {1}";
+            public const string CreateBranch = "إنشاء الفرع {0} في المستودع {1}";
+            public const string Merge = "دمج الفرع {0} في الفرع {1} بطريقة {2} في المستودع {3}";
+            public const string OpenPullRequest = "فتح طلب دمج من الفرع {0} إلى الفرع {1} في المستودع {2}";
+            public const string Read = "قراءة {0} من المستودع {1}";
+            public const string TriggerWorkflow = "تشغيل سير العمل {0} على الفرع {1} في المستودع {2}";
+            public const string WriteFile = "كتابة الملف {0} على الفرع {1} في المستودع {2}";
+        }
+
+        public static class Decision
+        {
+            public const string Allowed = "سأنفذ: {0}.";
+            public const string Refused = "لا يملك المساعد صلاحية {0}، فلم ينفّذ ما طلبته: {1}. امنحها له من صلاحيات الوكيل.";
+        }
+
+        public static class Permission
+        {
+            public static class Branch
+            {
+                public const string Name = "إنشاء الفروع والإيداع عليها";
+                public const string Sentence = "يسمح للمساعد بإنشاء فرع والإيداع فيه وفتح طلب دمج منه.";
+            }
+
+            public static class Comment
+            {
+                public const string Name = "التعليق على البلاغات وطلبات الدمج";
+                public const string Sentence = "يسمح للمساعد بكتابة تعليق على بلاغ أو طلب دمج.";
+            }
+
+            public static class Merge
+            {
+                public const string Name = "الدمج في الفرع الرئيسي";
+                public const string Sentence = "يسمح للمساعد بدمج طلبات الدمج في الفرع الرئيسي، بعد تأكيد منك في كل مرة.";
+            }
+
+            public static class Read
+            {
+                public const string Name = "قراءة الملفات والسجلات";
+                public const string Sentence = "يسمح للمساعد بقراءة ملفات المستودع وسجلات سير العمل.";
+            }
+
+            public static class Workflow
+            {
+                public const string Name = "تشغيل سير العمل على جيت هاب";
+                public const string Sentence = "يسمح للمساعد بتشغيل سير عمل في المستودع.";
+            }
+
+            public static class WriteMain
+            {
+                public const string Name = "الكتابة على الفرع الرئيسي";
+                public const string Sentence = "يسمح للمساعد بتعديل الملفات على الفرع الرئيسي مباشرة، بعد تأكيد منك في كل مرة.";
+            }
+        }
+
+        public static class Review
+        {
+            public const string Change = "فتح صلاحيات الوكيل";
+            public const string Keep = "موافق، لا تغيير";
+            public const string Line = "{0}: {1}";
+            public const string Question = "هل تريد تغيير هذه الصلاحيات أم أنك موافق عليها؟";
+            public const string Title = "مراجعة صلاحيات الوكيل";
+        }
+
+        public static class Status
+        {
+            public const string Changed = "تم تحديث صلاحيات الوكيل. عدد الصلاحيات الممنوحة الآن {0}.";
+            public const string None = "لا يملك المساعد أي صلاحية الآن، فيستطيع أن يشرح ويجيب فقط. امنحه صلاحية من صلاحيات الوكيل ليتصرف.";
+            public const string Unchanged = "لم تتغير أي صلاحية.";
+        }
+
+        public static class Tool
+        {
+            public const string CanRead = "قراءة ملف من المستودع";
+            public const string Empty = "لم يرجع الإجراء أي نص.";
+            public const string Failed = "تعذر تنفيذ الإجراء: {0}.";
+            public const string NotAvailable = "لا يستطيع المساعد تنفيذ هذا الإجراء في هذه النسخة: {0}. ما يستطيعه الآن: {1}.";
+            public const string Ran = "تم تنفيذ الإجراء: {0}.";
+        }
+    }
+
     public static class App
     {
         public const string Title = "عميل GitHub";
@@ -333,6 +426,166 @@ public static partial class Ar
             public const string Offline = "غير متصل";
             public const string Ready = "جاهز";
             public const string SignedOut = "لم يتم تسجيل الدخول";
+        }
+    }
+
+    public static class Assistant
+    {
+        public static class Action
+        {
+            public const string About = "سأرسل {0} إلى {1}.";
+            public const string CommitMessage = "اقترح رسالة إيداع";
+            public const string ExplainFile = "اشرح الملف المفتوح";
+            public const string NoContext = "لا يوجد ملف أو تغييرات مفتوحة لأعمل عليها. افتح ملفًا أو إيداعًا أولًا.";
+            public const string SummarizeDiff = "لخّص التغييرات الحالية";
+
+            public static class What
+            {
+                public const string Diff = "نص التغييرات";
+                public const string File = "نص الملف {0}";
+            }
+        }
+
+        public static class Button
+        {
+            public const string Clear = "مسح المحادثة";
+            public const string Send = "إرسال";
+            public const string Stop = "إيقاف";
+        }
+
+        public static class Copilot
+        {
+            public const string AutoModel = "تلقائي";
+            public const string Downloading = "جارٍ تنزيل مكوّن كوبايلوت: {0} بالمئة.";
+            public const string InstallFailed = "تعذر تنزيل مكوّن كوبايلوت أو تثبيته. تحقق من الاتصال ثم أعد المحاولة.";
+            public const string Installed = "اكتمل تنزيل مكوّن كوبايلوت وتثبيته.";
+            public const string NeedsRuntime = "يحتاج كوبايلوت إلى مكوّن إضافي يُنزَّل مرة واحدة. حجم التنزيل {0}، والحجم بعد التثبيت {1}. هل تريد تنزيله الآن؟";
+            public const string ReplyWhole = "يصل رد كوبايلوت كاملًا في نهاية الطلب، فلا يُعرض أثناء تكوينه.";
+            public const string SizeUnknown = "غير معروف";
+        }
+
+        public static class Error
+        {
+            public const string Disabled = "المساعد متوقف. فعّله من إعدادات المساعد.";
+            public const string EmptyMessage = "اكتب رسالة أولًا.";
+            public const string Entitlement = "لا يمنح حسابك صلاحية استخدام {0}، فيمكنك إضافة مفتاح أو اختيار مزوّد آخر.";
+            public const string InvalidKey = "المفتاح المحفوظ لـ{0} غير صالح، فاستبدله من إعدادات المساعد.";
+            public const string InvalidRequest = "رفض {0} الطلب. جرّب رسالة أقصر أو نموذجًا آخر.";
+            public const string MissingKey = "يحتاج المساعد إلى مفتاح أولًا. أضف مفتاح {0} في إعدادات المساعد.";
+            public const string ModelUnavailable = "النموذج {0} غير متاح لحسابك الآن، فاختر نموذجًا آخر من القائمة.";
+            public const string Network = "تعذر الوصول إلى {0}. تحقق من اتصال الإنترنت ثم أعد الإرسال.";
+            public const string NoModel = "لم يُختر نموذج لهذا المزوّد، فحمّل النماذج واختر واحدًا.";
+            public const string NoProvider = "لم يُختر مزوّد للمساعد. اختر مزوّدًا من إعدادات المساعد لتبدأ.";
+            public const string Quota = "نفدت حصة {0} لهذا الحساب، فيمكنك انتظار تجددها أو إضافة مفتاح آخر.";
+            public const string RateLimited = "أرسلت طلبات إلى {0} أسرع من الحد المسموح، فانتظر قليلًا ثم أعد الإرسال.";
+            public const string Server = "أعاد {0} خطأ في الخادم، فانتظر قليلًا ثم أعد الإرسال.";
+            public const string Unavailable = "لا يتوفر مزوّد {0} في هذه النسخة، فاختر مزوّدًا آخر من إعدادات المساعد.";
+            public const string Unknown = "تعذر إكمال الطلب. التفاصيل في السجل.";
+        }
+
+        public static class Key
+        {
+            public const string Configured = "المفتاح محفوظ لهذا المزوّد.";
+            public const string Empty = "لم تُدخل مفتاحًا.";
+            public const string Hint = "الصق المفتاح ثم اضغط حفظ. لا يظهر المفتاح بعد الحفظ، ولا يُكتب في أي ملف غير مشفّر.";
+            public const string Label = "حقل مفتاح المزوّد";
+            public const string Missing = "لا يوجد مفتاح محفوظ لهذا المزوّد.";
+            public const string NotNeeded = "هذا المزوّد لا يحتاج مفتاحًا.";
+            public const string Remove = "حذف المفتاح";
+            public const string Removed = "تم حذف المفتاح.";
+            public const string Replace = "استبدال المفتاح";
+            public const string Save = "حفظ المفتاح";
+            public const string Saved = "تم حفظ المفتاح مشفّرًا لحساب ويندوز هذا.";
+        }
+
+        public static class Message
+        {
+            public const string Hint = "اكتب رسالتك ثم اضغط إرسال.";
+            public const string Label = "حقل الرسالة";
+        }
+
+        public static class Prompt
+        {
+            public const string AssistantLabel = "المساعد";
+            public const string CommitMessage = "اقترح رسالة إيداع واحدة قصيرة بالعربية تصف هذه التغييرات وحدها، دون أي نص آخر.";
+            public const string Context = "سياق من الشاشة: {0}";
+            public const string ExplainFile = "اشرح هذا الملف بالعربية الفصحى: وظيفته، وأهم أجزائه، وما ينبغي أن يعرفه من يقرأه أول مرة.";
+            public const string SummarizeDiff = "لخّص هذه التغييرات بالعربية الفصحى في فقرة واحدة، وبيّن ما تغيّر وأثره المحتمل.";
+            public const string System = "أنت مساعد داخل تطبيق GitHub لسطح المكتب. أجب بالعربية الفصحى فقط، بجمل قصيرة واضحة، ولا تذكر أنك نموذج لغوي. اعتمد على النص المعطى، ولا تخترع تفاصيل غير موجودة فيه.";
+            public const string UserLabel = "المستخدم";
+        }
+
+        public static class Provider
+        {
+            public const string Copilot = "Copilot";
+            public const string Google = "Google";
+            public const string None = "بلا وكيل";
+            public const string OpenRouter = "OpenRouter";
+        }
+
+        public static class Screen
+        {
+            public const string Title = "المساعد";
+        }
+
+        public static class Settings
+        {
+            public const string Enabled = "المساعد مفعّل";
+            public const string LoadModels = "تحميل النماذج";
+            public const string MergeMarker = "ملاحظة للدمج: هذه الصفوف تنتقل إلى شاشة الإعدادات عند وصولها، وتبقى هنا حتى ذلك الحين.";
+            public const string ModelOrder = "ترتيب النماذج، ويُجرَّب الأول أولًا";
+            public const string ModelsEmpty = "لم يعرض المزوّد أي نموذج. تحقق من المفتاح ثم أعد المحاولة.";
+            public const string ModelsFailed = "تعذر تحميل النماذج. التفاصيل في السجل.";
+            public const string ModelsLoaded = "تم تحميل {0} نموذجًا.";
+            public const string MoveDown = "تأخير النموذج";
+            public const string MoveUp = "تقديم النموذج";
+            public const string Provider = "المزوّد";
+            public const string Title = "إعدادات المساعد";
+        }
+
+        public static class Status
+        {
+            public const string Cleared = "تم مسح المحادثة.";
+            public const string Finished = "انتهى الرد.";
+            public const string Ready = "المساعد جاهز. اكتب رسالتك ثم اضغط إرسال.";
+            public const string Sending = "جارٍ إرسال الرسالة.";
+            public const string Started = "بدأ الرد.";
+            public const string Stopped = "تم إيقاف الرد.";
+        }
+
+        public static class Stream
+        {
+            public const string Started = "بدأ الرد من {0}.";
+        }
+
+        public static class Switch
+        {
+            public const string Confirm = "انتقال";
+            public const string Declined = "بقيت على {0}. يمكنك انتظار تجدد الحصة أو إضافة مفتاح.";
+            public const string Done = "تم الانتقال إلى {0}.";
+            public const string MissingQuestion = "لا يمكن استخدام {0} الآن. هل تريد الانتقال إلى {1}؟";
+            public const string NoAlternative = "نفدت نماذج {0}، ولا يوجد مزوّد آخر مهيأ. أضف مفتاحًا من إعدادات المساعد.";
+            public const string NoAlternativeMissing = "لا يمكن استخدام {0} الآن، ولا يوجد مزوّد آخر مهيأ. أضف مفتاحًا من إعدادات المساعد.";
+            public const string Question = "نفدت نماذج {0} المتاحة لحسابك. هل تريد الانتقال إلى {1}؟";
+            public const string Title = "الانتقال إلى مزوّد آخر";
+        }
+
+        public static class Transcript
+        {
+            public const string Empty = "لا توجد رسائل بعد.";
+            public const string Hint = "اختر رسالة من السجل لعرض نصها كاملًا.";
+            public const string Name = "سجل المحادثة";
+        }
+
+        public static class Turn
+        {
+            public const string Assistant = "المساعد: {0}";
+            public const string User = "أنت: {0}";
+
+            public static class Text
+            {
+                public const string Name = "نص الرسالة المحددة";
+            }
         }
     }
 
@@ -1313,6 +1566,7 @@ public static partial class Ar
         {
             public const string AppStarted = "بدأ التطبيق";
             public const string AppStopped = "أُغلق التطبيق";
+            public const string AssistantFailed = "فشل طلب المساعد: {0}";
             public const string Cancelled = "أُلغي الطلب";
             public const string DemoSession = "جلسة تجريبية بلا اتصال بـ GitHub باسم {0}";
             public const string Loaded = "تم تحميل {0} عنصرًا";
@@ -1337,6 +1591,9 @@ public static partial class Ar
             public const string ApiRestGet = "قراءة من REST";
             public const string ApiRestSend = "كتابة إلى REST";
             public const string AppStartup = "بدء التطبيق";
+            public const string AssistantChat = "المحادثة مع المساعد";
+            public const string AssistantKey = "مفتاح المساعد";
+            public const string AssistantModels = "تحميل نماذج المساعد";
             public const string AuthDemo = "دخول تجريبي";
             public const string AuthDeviceFlow = "تسجيل الدخول برمز";
             public const string AuthSignOut = "تسجيل الخروج";
@@ -1385,6 +1642,7 @@ public static partial class Ar
         public const string Account = "الحساب";
         public const string Accounts = "الحسابات";
         public const string Actions = "الإجراءات";
+        public const string Assistant = "المساعد";
         public const string Back = "رجوع";
         public const string Code = "الشيفرة";
         public const string Home = "الرئيسية";

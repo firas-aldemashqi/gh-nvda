@@ -14,4 +14,23 @@
     <ProjectReference Include="..\GhNvda.Contracts\GhNvda.Contracts.csproj" />
   </ItemGroup>
 
+  <!--
+    The Copilot SDK, without its runtime. CopilotSkipCliDownload (set for every project in
+    Directory.Build.props) stops the package's own targets from fetching the Copilot CLI bundle at build
+    time; the app downloads it on demand the first time the user chooses Copilot, and points the SDK at
+    it. Without that property this reference would put ~440 MB of native files in every build output.
+  -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Copilot.SDK" Version="2.0.16" />
+  </ItemGroup>
+
+  <!--
+    The runtime bundle the app installs on demand must match the SDK that will load it, so the version
+    comes from the package's own props and is stamped into this assembly. Nothing in the code writes
+    "1.0.129" down: an upgrade of the package moves the installer with it.
+  -->
+  <ItemGroup>
+    <AssemblyMetadata Include="CopilotCliVersion" Value="$(CopilotCliVersion)" />
+  </ItemGroup>
+
 </Project>

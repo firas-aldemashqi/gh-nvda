@@ -1180,3 +1180,47 @@ was silently replaced by a preference.
 
 What is still not proven: the fix has not been seen on Windows. The rule, the table, the refusals and the
 report field are compiled and covered here; the next capture run is what shows thirteen different pictures.
+
+
+## 31. The assistant merge: the last tree of this round
+
+The assistant arrived last, cut from an older base, so the same rules applied as in sections 25 and 27:
+every shared file was merged by hand, additions only, and the base's newer work won wherever the two
+disagreed. What is specific to this tree:
+
+- **The target framework is ours.** The tree still said `net10.0-windows`; the app keeps
+  `net10.0-windows10.0.19041.0` with `SupportedOSPlatformVersion` 10.0.17763.0, because the toast API is a
+  Windows Runtime type that a plain target carries no projection for. Nothing was lowered.
+- **Both sets of constructor parameters.** `ScreenContext` now takes the assistant session and the tool
+  runner beside the services the other merges added, and exposes `CurrentAssistantContext`, which the shell
+  fills from the last screen that published one.
+- **The sidebar's assistant section is a table entry, not a hard-coded node.** `assistant.chat` went into
+  `ShellSections` with its catalog key, so the shell's own load rule, the section refusal and the capture
+  step all see it: fourteen sections now, and the capture step photographs fourteen pictures.
+- **The Copilot SDK is referenced without its runtime.** `Microsoft.Copilot.SDK` 2.0.16 plus
+  `CopilotSkipCliDownload` keeps a ~440 MB bundle out of every build output; the app installs the runtime
+  on demand under `%LOCALAPPDATA%\GhNvda\copilot`, and the version the installer looks for is stamped into
+  the assembly from the package's own props, not written down. The restore works on Linux: this build
+  succeeded on the box that has no Windows.
+- **One `SizeText`, for the third time.** The tree brought the `GhNvda.Services.Formatting` copy again; it
+  was deleted and `AssistantView` imports `GhNvda.Contracts.Formatting`, where the one implementation
+  lives.
+- **The editor and the assistant share `CodeFileView`.** The tree made it an `IAssistantContextSource` to
+  publish the open file's text; the editor tree had already added the edit button and the review step.
+  Both are in: the file screen opens the editor and hands the assistant its text.
+- **The catalog is a union again.** 132 new keys (assistant and agent), 1284 in total; the new values were
+  read for Levantine wording and none needed rewriting.
+- **Two small contract additions**, both in `contracts/CHANGES.md`: the three assistant log ids and
+  `LogMessages.AssistantFailed`.
+
+**Numbers from this tree**
+
+- `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true`: 0 warnings, 0 errors.
+- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 675 passed, 0 failed, 0 skipped.
+- Catalog: 1284 keys, validator 0 errors.
+
+What is still not proven: none of the assistant has run. The providers have never been called, the Copilot
+runtime has never been downloaded, DPAPI has never encrypted a key on Windows, and no permission dialog
+has been read by NVDA. The tests cover the prompt building, the failure classification, the SSE reader, the
+gate's decisions and the review reminder; everything that needs a network, a key or a desktop is compiled
+and unexercised.

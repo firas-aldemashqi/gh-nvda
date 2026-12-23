@@ -21,7 +21,7 @@ public sealed record ShellSection(string ScreenId, string TitleKey, bool NeedsRe
 /// </summary>
 public static class ShellSections
 {
-    /// <summary>The thirteen sections, in the order the sidebar lists them.</summary>
+    /// <summary>The fourteen sections, in the order the sidebar lists them.</summary>
     public static IReadOnlyList<ShellSection> All { get; } = new[]
     {
         new ShellSection("repositories.list", "Nav.Repositories", false),
@@ -32,6 +32,7 @@ public static class ShellSections
         new ShellSection("code.tree", "Nav.Code", true),
         new ShellSection("actions.runs", "Nav.Actions", true),
         new ShellSection("releases.list", "Nav.Releases", true),
+        new ShellSection("assistant.chat", "Nav.Assistant", false),
         new ShellSection("notifications.list", "Nav.Notifications", false),
         new ShellSection("profile.view", "Nav.Profile", false),
         new ShellSection("log.list", "Log.Title", false),

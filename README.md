@@ -11,8 +11,8 @@ closing them, the file tree and the file view with an editor that reviews its ow
 to the branch, the code and Actions screens, the release list, the release detail with the download of a
 release file and the progress a reader can follow, pull requests with their files, review and merge, the
 top-bar search over repositories, issues, pull requests and code, starring, watching, following and the
-starred list, the notification inbox, the settings screen, the profile screen, an in-app error log, our
-own installer, and the tests that hold the Arabic catalog, the Latin digits, the diff formatter, the
+starred list, the notification inbox, the settings screen, the profile screen, the AI assistant with its
+three providers and its permission gate, an in-app error log, our own installer, and the tests that hold the Arabic catalog, the Latin digits, the diff formatter, the
 paging, the download path rules and the install path rules in place.
 
 - **Build and run:** `BUILD.md` (Arabic and English). Short version: `build.cmd`, then `run.cmd`.
@@ -25,7 +25,7 @@ paging, the download path rules and the install path rules in place.
   fixed sample rows, and `--sample-data --section issues.list` opens one section directly. The status bar
   says the data is sample data on every screen of that session.
 
-Current state: it compiles with zero warnings and 620 tests pass, and the catalog holds 1152 keys. A
+Current state: it compiles with zero warnings and 675 tests pass, and the catalog holds 1284 keys. A
 signed-in account opens its repositories, their issues, their pull requests, their releases, their code
 and their workflow runs from GitHub; it can write an issue, comment on one, edit its own comment, close
 or reopen it; it can edit a file, read the diff of its own edit and commit it to the branch; it can

@@ -25,6 +25,19 @@ public static class AppPaths
     public static string NotificationsDirectory { get; } = Path.Combine(LocalAppDataDirectory, "notifications");
 
     /// <summary>
+    /// The assistant's settings file: which provider is active, whether the assistant is on, and the
+    /// order its models are tried in. It never holds a provider key; those live encrypted in
+    /// <see cref="CredentialsDirectory"/>.
+    /// </summary>
+    public static string AssistantSettingsFile { get; } = Path.Combine(LocalAppDataDirectory, "assistant.json");
+
+    /// <summary>
+    /// Where the Copilot runtime bundle is installed on demand: one folder per version and platform,
+    /// under the user's own AppData, so the app folder stays small and the download happens once.
+    /// </summary>
+    public static string CopilotDirectory { get; } = Path.Combine(LocalAppDataDirectory, "copilot");
+
+    /// <summary>
     /// Where the encrypted tokens live: one file per account, DPAPI-protected, per user. Never next to
     /// the executable, never in a shared folder, and never in plain text.
     /// </summary>

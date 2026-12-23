@@ -3,10 +3,12 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using GhNvda.App.Controls;
+using GhNvda.App.Screens.Assistant;
 using GhNvda.Contracts.Abstractions;
 using GhNvda.App.Shell;
 using GhNvda.Contracts.Localization;
 using GhNvda.Contracts.Models;
+using GhNvda.Services.Assistant;
 using GhNvda.Services.Code;
 
 namespace GhNvda.App.Screens.Code;
@@ -19,7 +21,7 @@ namespace GhNvda.App.Screens.Code;
 /// GitHub sends no hunks for a binary file or for a diff it considers too large. That is said in one
 /// Arabic sentence in the diff pane rather than shown as an empty box.
 /// </summary>
-public partial class CommitView : UserControl, IScreen, IFocusTarget
+public partial class CommitView : UserControl, IScreen, IFocusTarget, IAssistantContextSource
 {
     private readonly CommitParameter _parameter;
 
@@ -46,6 +48,14 @@ public partial class CommitView : UserControl, IScreen, IFocusTarget
 
         FileList.SelectionChanged += OnFileSelected;
     }
+
+    /// <summary>
+    /// The diff as it is on screen, for the assistant's summary and commit-message actions. The pane's
+    /// own text is used so what is sent is exactly what the reader can read.
+    /// </summary>
+    public AssistantContext? CurrentContext => string.IsNullOrWhiteSpace(DiffView.Text)
+        ? null
+        : new AssistantContext(AssistantContextKind.Diff, _parameter.Sha, DiffView.Text);
 
     /// <summary>The services this screen reads.</summary>
     private ScreenContext Context { get; }

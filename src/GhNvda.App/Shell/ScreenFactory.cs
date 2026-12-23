@@ -1,6 +1,7 @@
 using GhNvda.App.Screens;
 using GhNvda.App.Screens.Accounts;
 using GhNvda.App.Screens.Actions;
+using GhNvda.App.Screens.Assistant;
 using GhNvda.App.Screens.Code;
 using GhNvda.App.Screens.Issues;
 using GhNvda.App.Screens.Log;
@@ -113,6 +114,9 @@ public sealed class ScreenFactory : IScreenFactory
 
             case ScreenIds.Profile:
                 return new ProfileView(_context, entry.Parameter as ProfileParameter);
+
+            case ScreenIds.Assistant:
+                return new AssistantView(_context);
 
             case ScreenIds.PullRequestsList:
                 return new PullRequestListView(_context, entry.Parameter as PullRequestListParameter);

@@ -1,3 +1,4 @@
+using System.Net.Http;
 using System.Windows;
 using GhNvda.App.Accessibility;
 using GhNvda.App.Controls;
@@ -9,6 +10,7 @@ using GhNvda.Contracts.Models;
 using GhNvda.Contracts.Navigation;
 using GhNvda.Services;
 using GhNvda.Services.Actions;
+using GhNvda.Services.Assistant;
 using GhNvda.Services.Api;
 using GhNvda.Services.Auth;
 using GhNvda.Services.Code;
@@ -222,11 +224,45 @@ public sealed class AppServices
             logger,
             () => settings.WindowsNotifications);
 
+        // The assistant: three providers behind one interface, the same credentials folder and the same
+        // DPAPI protector the GitHub token uses, and a settings file that never holds a key. The HTTP
+        // client is shared by the two providers this build carries; its timeout is generous because a
+        // streamed answer is read for as long as the user lets it run, and Stop is the real control.
+        var assistantHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+        var assistantSecrets = new ProtectedFileSecretStore(AppPaths.CredentialsDirectory, new DpapiSecretProtector());
+        var assistantSettings = new AssistantSettingsStore(AppPaths.AssistantSettingsFile);
+        assistantSettings.LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
+
+        // The Copilot runtime is not in the build: it is installed on demand under the user's AppData,
+        // and the provider points the SDK at that folder. The version comes from the package itself.
+        var copilotRelease = CopilotRuntimeInfo.Release();
+        var copilotInstaller = copilotRelease is null
+            ? null
+            : new CopilotRuntimeInstaller(assistantHttp, copilotRelease, AppPaths.CopilotDirectory);
+
+        var assistant = new AssistantSession(
+            new IAiProvider[]
+            {
+                new CopilotProvider(session, () => copilotInstaller?.RuntimePath),
+                new GeminiProvider(assistantHttp),
+                new OpenRouterProvider(assistantHttp),
+            },
+            assistantSecrets,
+            assistantSettings,
+            logger)
+        {
+            CopilotInstaller = copilotInstaller,
+        };
+
+        // The assistant's GitHub actions, behind the permission gate. Nothing reaches it until a provider
+        // can ask for a tool and the user has granted what the call needs.
+        var agentTools = new AgentToolRunner(code, logger, () => assistant.Settings.Permissions);
+
         var navigation = new NavigationService();
 
         // The screens read the real services, so a signed-in account opens its repositories and their
         // issues. The shell fills in Navigate and RecordFocus the moment it exists.
-        var screenContext = new ScreenContext(runner, logger, logger, repositories, issues, auth, tokens, code, actions, releases, downloads, notifications, settings, toasts, profiles, edits, search, social, pullRequests)
+        var screenContext = new ScreenContext(runner, logger, logger, repositories, issues, auth, tokens, code, actions, releases, downloads, notifications, settings, toasts, profiles, edits, search, social, pullRequests, assistant, agentTools)
         {
             IsSampleSession = sampleData,
         };

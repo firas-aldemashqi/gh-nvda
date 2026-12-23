@@ -3,11 +3,13 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using GhNvda.App.Controls;
+using GhNvda.App.Screens.Assistant;
 using GhNvda.Contracts.Abstractions;
 using GhNvda.App.Shell;
 using GhNvda.Contracts.Localization;
 using GhNvda.Contracts.Models;
 using GhNvda.Contracts.Navigation;
+using GhNvda.Services.Assistant;
 using GhNvda.Services.Code;
 
 namespace GhNvda.App.Screens.Code;
@@ -21,7 +23,7 @@ namespace GhNvda.App.Screens.Code;
 /// else: GitHub reports binary files and files past the app's limit, and both are reported with their
 /// size rather than with half their content.
 /// </summary>
-public partial class CodeFileView : UserControl, IScreen, IFocusTarget
+public partial class CodeFileView : UserControl, IScreen, IFocusTarget, IAssistantContextSource
 {
     private readonly CodeFileParameter _parameter;
     private CodeFile? _file;
@@ -50,6 +52,15 @@ public partial class CodeFileView : UserControl, IScreen, IFocusTarget
         AutomationProperties.SetName(EditButton, Ar.Code.File.Edit);
         EditButton.Click += (_, _) => OpenEditor();
     }
+
+    /// <summary>
+    /// The file's own text, for the assistant's "explain this file". Null when the file has no text to
+    /// send, so the action says there is nothing to work on instead of sending a sentence about it.
+    /// </summary>
+    public AssistantContext? CurrentContext => _file is { State: CodeFileState.Text } file
+        && !string.IsNullOrWhiteSpace(file.Text)
+            ? new AssistantContext(AssistantContextKind.File, _parameter.Path, file.Text)
+            : null;
 
     /// <summary>The services this screen reads.</summary>
     private ScreenContext Context { get; }

@@ -7,6 +7,7 @@ using GhNvda.App.Composition;
 using GhNvda.App.Controls;
 using GhNvda.App.Screens;
 using GhNvda.App.Screens.Actions;
+using GhNvda.App.Screens.Assistant;
 using GhNvda.App.Screens.Code;
 using GhNvda.App.Screens.PullRequests;
 using GhNvda.App.Screens.Search;
@@ -19,6 +20,7 @@ using GhNvda.Contracts.Models;
 using GhNvda.Contracts.Navigation;
 using GhNvda.Services.Auth;
 using GhNvda.Services.Navigation;
+using GhNvda.Services.Assistant;
 using GhNvda.Services.Sample;
 using GhNvda.Services.Shell;
 using GhNvda.Services.Search;
@@ -49,6 +51,7 @@ public partial class ShellView : UserControl, ILayoutRegions
     private SearchKind _searchKind = SearchKind.Repositories;
     private PullRequestDetailParameter? _currentPullRequest;
     private string? _requestedSection;
+    private AssistantContext? _assistantContext;
     private string? _currentReleaseTag;
 
     /// <summary>Creates the shell for one signed-in account.</summary>
@@ -87,6 +90,10 @@ public partial class ShellView : UserControl, ILayoutRegions
 
         // The account panel reads the account the shell was opened for, so the panel never guesses.
         _services.ScreenContext.Account = _account;
+
+        // The assistant's three ready actions work on what the user is looking at, so the shell keeps the
+        // last text a content screen published. Opening the assistant does not clear it.
+        _services.ScreenContext.CurrentAssistantContext = () => _assistantContext;
 
         // The sample session opens inside a repository, so the sections that need one show rows instead of
         // asking which repository to use. This runs before the first navigation, including the section a
@@ -518,6 +525,8 @@ public partial class ShellView : UserControl, ILayoutRegions
             _services.Logger.Error(LogOperations.Navigation, exception);
         }
 
+        // After the screen has loaded, so a file's text or a commit's diff is there to be published.
+        RememberAssistantContext(screen);
         RestoreFocus(entry, screen);
     }
 
@@ -607,6 +616,20 @@ public partial class ShellView : UserControl, ILayoutRegions
         _currentPullRequest = null;
         _currentBranch = string.IsNullOrEmpty(branch) ? null : branch;
         UpdateStatusBar();
+    }
+
+    /// <summary>
+    /// Keeps the last text a screen published for the assistant. A screen with nothing to give leaves
+    /// the previous one in place, which is what makes "open a file, then the assistant" work.
+    /// </summary>
+    private void RememberAssistantContext(IScreen? screen)
+    {
+        if (screen is IAssistantContextSource source
+            && source.CurrentContext is { } context
+            && !string.IsNullOrWhiteSpace(context.Text))
+        {
+            _assistantContext = context;
+        }
     }
 
     private void RestoreFocus(NavigationEntry entry, IScreen screen)

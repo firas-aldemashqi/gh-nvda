@@ -14,5 +14,12 @@
     <Product>GhNvda</Product>
     <Company>GhNvda</Company>
     <NeutralLanguage>en</NeutralLanguage>
+
+    <!--
+      The Copilot SDK downloads its CLI runtime bundle per build RID unless this is set: a 190 MB
+      archive, unpacked to ~440 MB, copied into the output. The app installs that bundle on demand
+      instead, into the user's own AppData, so no build ever fetches it and no release carries it.
+    -->
+    <CopilotSkipCliDownload>true</CopilotSkipCliDownload>
   </PropertyGroup>
 </Project>

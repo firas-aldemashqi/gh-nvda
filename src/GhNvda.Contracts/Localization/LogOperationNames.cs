@@ -43,6 +43,9 @@ public static class LogOperationNames
         LogOperations.IssueComment => Ar.Log.Operation.IssueComment,
         LogOperations.IssueCommentEdit => Ar.Log.Operation.IssueCommentEdit,
         LogOperations.IssueState => Ar.Log.Operation.IssueState,
+        LogOperations.AssistantChat => Ar.Log.Operation.AssistantChat,
+        LogOperations.AssistantModels => Ar.Log.Operation.AssistantModels,
+        LogOperations.AssistantKey => Ar.Log.Operation.AssistantKey,
         LogOperations.PullRequestList => Ar.Log.Operation.PullRequestList,
         LogOperations.PullRequestDetail => Ar.Log.Operation.PullRequestDetail,
         LogOperations.PullRequestFiles => Ar.Log.Operation.PullRequestFiles,
@@ -167,6 +170,15 @@ public static class LogOperations
 
     /// <summary>Closing or reopening one issue.</summary>
     public const string IssueState = "issue.state.set";
+
+    /// <summary>One assistant turn: the request, its fallback attempts and how it ended. Added by the assistant pass.</summary>
+    public const string AssistantChat = "assistant.chat";
+
+    /// <summary>Reading a provider's model catalogue. Added by the assistant pass.</summary>
+    public const string AssistantModels = "assistant.models";
+
+    /// <summary>Saving, replacing or removing a provider key. Added by the assistant pass.</summary>
+    public const string AssistantKey = "assistant.key";
 
     /// <summary>Loading the pull requests of a repository. Added by the pull-request pass.</summary>
     public const string PullRequestList = "pr.list.load";

@@ -4,6 +4,7 @@ using GhNvda.Contracts.Logging;
 using GhNvda.Contracts.Models;
 using GhNvda.Contracts.Navigation;
 using GhNvda.Services.Actions;
+using GhNvda.Services.Assistant;
 using GhNvda.Services.Code;
 using GhNvda.Services.Issues;
 using GhNvda.Services.Notifications;
@@ -42,7 +43,9 @@ public sealed class ScreenContext
         ICodeEditService edits,
         ISearchService search,
         ISocialService social,
-        IPullRequestService pullRequests)
+        IPullRequestService pullRequests,
+        AssistantSession assistant,
+        AgentToolRunner tools)
     {
         Auth = auth;
         Tokens = tokens;
@@ -63,6 +66,8 @@ public sealed class ScreenContext
         Search = search;
         Social = social;
         PullRequests = pullRequests;
+        Assistant = assistant;
+        Tools = tools;
     }
 
     /// <summary>Runs an operation between two log entries and records its failure.</summary>
@@ -124,6 +129,22 @@ public sealed class ScreenContext
 
     /// <summary>One search field over repositories, issues, pull requests and code.</summary>
     public ISearchService Search { get; }
+
+    /// <summary>The assistant: one conversation, three providers and the fallback rules between them.</summary>
+    public AssistantSession Assistant { get; }
+
+    /// <summary>
+    /// The assistant's GitHub actions, behind the permission gate. Nothing reaches it until a provider can
+    /// ask for a tool and the user has granted what the call needs.
+    /// </summary>
+    public AgentToolRunner Tools { get; }
+
+    /// <summary>
+    /// The text the user is looking at, as the last screen that had any published it. The shell fills
+    /// this in; a screen that has nothing to give leaves it alone, so opening the assistant never loses
+    /// the file or the diff the three ready actions work on.
+    /// </summary>
+    public Func<AssistantContext?> CurrentAssistantContext { get; set; } = () => null;
 
     /// <summary>
     /// True when every service behind this context answers from the sample session's fixed rows instead of

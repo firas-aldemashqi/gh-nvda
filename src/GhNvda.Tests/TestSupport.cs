@@ -45,6 +45,27 @@ internal sealed class StubHttpMessageHandler : HttpMessageHandler
         return this;
     }
 
+    /// <summary>Queues one reply whose body is bytes, for an archive a string cannot carry.</summary>
+    public StubHttpMessageHandler ReplyBytes(HttpStatusCode status, byte[] body, long? contentLength = null)
+    {
+        _replies.Enqueue(() =>
+        {
+            var response = new HttpResponseMessage(status)
+            {
+                Content = new ByteArrayContent(body),
+            };
+
+            if (contentLength is { } length)
+            {
+                response.Content.Headers.ContentLength = length;
+            }
+
+            return response;
+        });
+
+        return this;
+    }
+
     /// <summary>Queues a reply that is never produced, because the transport failed instead.</summary>
     public StubHttpMessageHandler FailWith(Exception exception)
     {

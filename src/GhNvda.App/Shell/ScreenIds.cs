@@ -71,6 +71,9 @@ public static class ScreenIds
     /// <summary>The results of one search, hosted in the list region. Built by the search pass.</summary>
     public const string SearchResults = "search.results";
 
+    /// <summary>The assistant: transcript, message field and the three ready actions.</summary>
+    public const string Assistant = "assistant.chat";
+
     /// <summary>The in-app log reader. Built in this wave.</summary>
     public const string ErrorLog = "log.list";
 

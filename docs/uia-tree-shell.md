@@ -48,19 +48,20 @@ Window
     Edit "حقل البحث"                             runs the search on Enter
   Group "التنقل الرئيسي"                         region 2
     List "التنقل الرئيسي"
-      ListItem "المستودعات، 1 من 13"
-      ListItem "النجوم، 2 من 13"
-      ListItem "المستودع، 3 من 13"
-      ListItem "البلاغات، 4 من 13"
-      ListItem "طلبات الدمج، 5 من 13"
-      ListItem "الشيفرة، 6 من 13"
-      ListItem "الإجراءات، 7 من 13"
-      ListItem "الإصدارات، 8 من 13"
-      ListItem "الإشعارات، 9 من 13"
-      ListItem "الملف الشخصي، 10 من 13"
-      ListItem "سجل الأخطاء، 11 من 13"
-      ListItem "الحسابات، 12 من 13"
-      ListItem "الإعدادات، 13 من 13"
+      ListItem "المستودعات، 1 من 14"
+      ListItem "النجوم، 2 من 14"
+      ListItem "المستودع، 3 من 14"
+      ListItem "البلاغات، 4 من 14"
+      ListItem "طلبات الدمج، 5 من 14"
+      ListItem "الشيفرة، 6 من 14"
+      ListItem "الإجراءات، 7 من 14"
+      ListItem "الإصدارات، 8 من 14"
+      ListItem "المساعد، 9 من 14"
+      ListItem "الإشعارات، 10 من 14"
+      ListItem "الملف الشخصي، 11 من 14"
+      ListItem "سجل الأخطاء، 12 من 14"
+      ListItem "الحسابات، 13 من 14"
+      ListItem "الإعدادات، 14 من 14"
   Group "المنطقة الرئيسية"                       region 3
     List "المستودعات"                            the hosted screen
       ListItem "مستودع owner/name، خاص، آخر تحديث 22 كانون الأول 2026، 19:40"
@@ -114,6 +115,8 @@ its pages, its filter and its selection while the form is open.
 
 `code.edit` is in `uia-tree-code.md` with the rest of the code screens: the editor, its review step and
 its commit live in the detail region, and the read-only file screen holds no write path.
+
+`assistant.chat` is in `uia-tree-assistant.md`.
 
 `starred.list` and `repository.detail` are in `uia-tree-social.md`; `pr.list` and `pr.detail` are in
 `uia-tree-pull-requests.md`; `search.results` is in `uia-tree-search.md`. All four are hosted in the

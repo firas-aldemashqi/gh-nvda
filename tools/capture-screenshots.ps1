@@ -168,7 +168,7 @@ $signIn = Shoot @() (Join-Path $out '01-sign-in.png')
 "01-sign-in.png: $signIn" | Out-File $report -Append
 if (-not $signIn.StartsWith('ok')) { $failures++ }
 
-# One photograph per sidebar section, in the order the sidebar lists them. Each run opens the app with
+# One photograph per sidebar section, in the order the sidebar lists them (fourteen of them). Each run opens the app with
 # --sample-data, which answers every screen from fixed rows instead of GitHub, and --section, which opens
 # that section without a mouse. The status bar of every one of these pictures carries App.Sample.Banner, so
 # a sample screenshot can never be mistaken for a real account.
@@ -184,11 +184,12 @@ $sections = @(
     @('code.tree', '08-code.png'),
     @('actions.runs', '09-actions.png'),
     @('releases.list', '10-releases.png'),
-    @('notifications.list', '11-notifications.png'),
-    @('profile.view', '12-profile.png'),
-    @('log.list', '13-log.png'),
-    @('accounts.panel', '14-accounts.png'),
-    @('settings.app', '15-settings.png')
+    @('assistant.chat', '11-assistant.png'),
+    @('notifications.list', '12-notifications.png'),
+    @('profile.view', '13-profile.png'),
+    @('log.list', '14-log.png'),
+    @('accounts.panel', '15-accounts.png'),
+    @('settings.app', '16-settings.png')
 )
 $skipped = @()
 foreach ($section in $sections) {
