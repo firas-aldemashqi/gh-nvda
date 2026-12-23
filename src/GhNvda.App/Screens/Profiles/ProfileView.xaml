@@ -1,0 +1,80 @@
+<UserControl x:Class="GhNvda.App.Screens.Profiles.ProfileView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GhNvda.App.Controls"
+             PreviewKeyDown="OnPreviewKeyDown"
+             FlowDirection="RightToLeft"
+             Language="ar-SY">
+    <!--
+        One profile, five parts: the heading, the facts, the two repository lists, the rows of the chosen
+        one, and the status line. Every fact is its own list row, so a reader arrows down and hears one
+        fact at a time instead of entering a block of labels.
+        Tab order is the reading order, top to bottom: facts (0), owned (1), starred (2), repositories
+        (3), more (4), status (5).
+    -->
+    <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="200" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Name="TitleText"
+                   AutomationProperties.HeadingLevel="Level1"
+                   FontSize="20"
+                   TextWrapping="Wrap" />
+
+        <ListBox x:Name="FactList"
+                 Grid.Row="1"
+                 Margin="0,8,0,0"
+                 SelectionMode="Single"
+                 TabIndex="0"
+                 ScrollViewer.CanContentScroll="True"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 VirtualizingPanel.IsVirtualizing="True"
+                 VirtualizingPanel.VirtualizationMode="Recycling"
+                 VirtualizingPanel.ScrollUnit="Item" />
+
+        <StackPanel Grid.Row="2" Margin="0,8,0,0" Orientation="Horizontal">
+            <RadioButton x:Name="OwnedScope"
+                         GroupName="ProfileScope"
+                         Margin="0,0,16,0"
+                         Padding="8,4"
+                         TabIndex="1" />
+            <RadioButton x:Name="StarredScope"
+                         GroupName="ProfileScope"
+                         Padding="8,4"
+                         TabIndex="2" />
+        </StackPanel>
+
+        <ListBox x:Name="RepositoryList"
+                 Grid.Row="3"
+                 Margin="0,8,0,0"
+                 SelectionMode="Single"
+                 TabIndex="3"
+                 ScrollViewer.CanContentScroll="True"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 VirtualizingPanel.IsVirtualizing="True"
+                 VirtualizingPanel.VirtualizationMode="Recycling"
+                 VirtualizingPanel.ScrollUnit="Item" />
+
+        <Button x:Name="MoreButton"
+                Grid.Row="4"
+                Margin="0,8,0,0"
+                Padding="12,6"
+                HorizontalAlignment="Right"
+                TabIndex="4"
+                Visibility="Collapsed" />
+
+        <controls:ReadOnlyTextPane x:Name="StatusPane"
+                                   Grid.Row="5"
+                                   Margin="0,8,0,0"
+                                   MinHeight="44"
+                                   MaxHeight="90"
+                                   TabIndex="5"
+                                   AutomationProperties.LiveSetting="Polite" />
+    </Grid>
+</UserControl>

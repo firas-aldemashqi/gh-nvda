@@ -9,14 +9,17 @@
         MinHeight="420"
         WindowStartupLocation="CenterScreen"
         UseLayoutRounding="True">
+    <!--
+        The setup wizard. The ordinary Windows shape: a title, one explanatory sentence, the page's own
+        controls, and one bar along the bottom whose buttons change label and availability per page.
+        No custom chrome: the window frame, the font, the button sizes and the tab order are the ones
+        Windows already gives a setup program.
+    -->
     <Grid Margin="20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
@@ -30,38 +33,73 @@
                    Margin="0,10,0,0"
                    TextWrapping="Wrap" />
 
-        <TextBlock x:Name="PathLabel"
-                   Grid.Row="2"
-                   Margin="0,16,0,4"
-                   FontWeight="Bold" />
+        <Grid Grid.Row="2" Margin="0,16,0,0">
 
-        <TextBox x:Name="PathBox"
-                 Grid.Row="3"
-                 Padding="6"
-                 IsReadOnly="True" />
+            <!-- Page 1: welcome. -->
+            <StackPanel x:Name="WelcomePanel">
+                <TextBlock x:Name="ProductText"
+                           FontSize="16"
+                           FontWeight="SemiBold"
+                           TextWrapping="Wrap" />
+                <TextBlock x:Name="WelcomeNote"
+                           Margin="0,12,0,0"
+                           TextWrapping="Wrap" />
+            </StackPanel>
 
-        <TextBox x:Name="StatusBox"
-                 Grid.Row="4"
-                 Margin="0,16,0,0"
-                 Padding="8"
-                 IsReadOnly="True"
-                 AcceptsReturn="True"
-                 TextWrapping="Wrap"
-                 VerticalScrollBarVisibility="Auto"
-                 AutomationProperties.LiveSetting="Polite" />
+            <!-- Page 2: who the install is for. -->
+            <StackPanel x:Name="ScopePanel" Visibility="Collapsed">
+                <RadioButton x:Name="CurrentUserOption"
+                             GroupName="Scope"
+                             Margin="0,0,0,12"
+                             Padding="4"
+                             AutomationProperties.LiveSetting="Polite" />
+                <RadioButton x:Name="AllUsersOption"
+                             GroupName="Scope"
+                             Padding="4"
+                             AutomationProperties.LiveSetting="Polite" />
+                <TextBlock x:Name="ScopeNote"
+                           Margin="0,16,0,0"
+                           TextWrapping="Wrap" />
+            </StackPanel>
 
-        <ProgressBar x:Name="Progress"
-                     Grid.Row="5"
-                     Height="18"
-                     Margin="0,12,0,0"
-                     Minimum="0"
-                     Maximum="100"
-                     AutomationProperties.LiveSetting="Polite" />
+            <!-- Page 3: shortcuts. -->
+            <StackPanel x:Name="ShortcutsPanel" Visibility="Collapsed">
+                <CheckBox x:Name="DesktopShortcutOption" Margin="0,0,0,12" Padding="4" />
+                <CheckBox x:Name="StartMenuShortcutOption" Padding="4" />
+            </StackPanel>
 
-        <StackPanel Grid.Row="6" Margin="0,16,0,0" Orientation="Horizontal">
-            <Button x:Name="InstallButton" Padding="18,8" />
-            <Button x:Name="UninstallButton" Margin="8,0,0,0" Padding="18,8" />
-            <Button x:Name="CloseButton" Margin="8,0,0,0" Padding="18,8" IsCancel="True" />
-        </StackPanel>
+            <!-- Page 4: the install, with the step named in words. -->
+            <StackPanel x:Name="ProgressPanel" Visibility="Collapsed">
+                <TextBlock x:Name="StepText" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <ProgressBar x:Name="Progress"
+                             Height="18"
+                             Margin="0,12,0,0"
+                             Minimum="0"
+                             Maximum="100"
+                             AutomationProperties.LiveSetting="Polite" />
+                <TextBox x:Name="StatusBox"
+                         Margin="0,16,0,0"
+                         Padding="8"
+                         IsReadOnly="True"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto"
+                         AutomationProperties.LiveSetting="Polite" />
+            </StackPanel>
+
+            <!-- Page 5: done. -->
+            <StackPanel x:Name="FinishPanel" Visibility="Collapsed">
+                <TextBlock x:Name="InstallPathText" TextWrapping="Wrap" />
+                <CheckBox x:Name="RunApplicationOption" Margin="0,16,0,0" Padding="4" />
+            </StackPanel>
+        </Grid>
+
+        <Border Grid.Row="3" Margin="0,16,0,0" Padding="0,12,0,0" BorderThickness="0,1,0,0" BorderBrush="#D0D0D0">
+            <StackPanel Orientation="Horizontal">
+                <Button x:Name="PrimaryButton" MinWidth="96" Padding="18,8" />
+                <Button x:Name="BackButton" Margin="8,0,0,0" MinWidth="96" Padding="18,8" />
+                <Button x:Name="CancelButton" Margin="8,0,0,0" MinWidth="96" Padding="18,8" IsCancel="True" />
+            </StackPanel>
+        </Border>
     </Grid>
 </Window>

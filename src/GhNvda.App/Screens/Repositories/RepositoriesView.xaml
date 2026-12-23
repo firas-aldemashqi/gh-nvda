@@ -6,15 +6,17 @@
              FlowDirection="RightToLeft"
              Language="ar-SY">
     <!--
-        One screen, five parts: the title, the status line, the paged list, the load-more button.
+        One screen, six parts: the title, the status line, the paged list, the load-more button, the
+        button that opens the selected repository's owner profile, and the status line's pane.
         The list virtualises by item, so a reader that arrows down keeps its place while rows arrive.
-        Tab order is the reading order: list, more, status.
+        Tab order is the reading order: list, more, owner profile, status.
     -->
     <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
@@ -28,12 +30,14 @@
                                    Margin="0,8,0,8"
                                    MinHeight="44"
                                    MaxHeight="90"
-                                   TabIndex="2"
+                                   TabIndex="3"
                                    AutomationProperties.LiveSetting="Polite" />
 
         <ListBox x:Name="RepositoryList"
                  Grid.Row="2"
                  SelectionMode="Single"
+                 ItemContainerStyle="{StaticResource Style.Row}"
+                 ItemTemplate="{StaticResource Template.InfoRow}"
                  TabIndex="0"
                  ScrollViewer.CanContentScroll="True"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -49,5 +53,12 @@
                 HorizontalAlignment="Right"
                 TabIndex="1"
                 Visibility="Collapsed" />
+
+        <Button x:Name="OwnerProfileButton"
+                Grid.Row="4"
+                Margin="0,8,0,0"
+                Padding="12,6"
+                HorizontalAlignment="Left"
+                TabIndex="2" />
     </Grid>
 </UserControl>

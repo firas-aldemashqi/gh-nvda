@@ -53,44 +53,90 @@ public static class DiffFormatter
 
         var oldNumber = 0;
         var newNumber = 0;
+        var inHunk = false;
+        var skipPlusLine = false;
+        var raw = unifiedDiff.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
 
-        foreach (var raw in unifiedDiff.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n'))
+        for (var index = 0; index < raw.Length; index++)
         {
-            if (raw.StartsWith("@@", StringComparison.Ordinal))
+            if (skipPlusLine)
             {
-                if (TryReadHunkHeader(raw, out var oldStart, out var newStart))
+                // The "+++" that belongs to a file header whose "---" was just dropped.
+                skipPlusLine = false;
+                continue;
+            }
+
+            var line = raw[index];
+
+            if (line.StartsWith("@@", StringComparison.Ordinal))
+            {
+                if (TryReadHunkHeader(line, out var oldStart, out var newStart))
                 {
                     oldNumber = oldStart;
                     newNumber = newStart;
                 }
 
-                lines.Add(new DiffLine(null, null, DiffLineKind.HunkHeader, raw));
+                inHunk = true;
+                lines.Add(new DiffLine(null, null, DiffLineKind.HunkHeader, line));
                 continue;
             }
 
-            if (raw.StartsWith("---", StringComparison.Ordinal) || raw.StartsWith("+++", StringComparison.Ordinal))
+            if (IsFileHeader(raw, index, inHunk))
             {
                 // File headers carry no line numbers and only repeat the paths.
+                inHunk = false;
+                skipPlusLine = true;
                 continue;
             }
 
-            if (raw.StartsWith('+'))
+            if (line.StartsWith('+'))
             {
-                lines.Add(new DiffLine(null, newNumber++, DiffLineKind.Added, raw[1..]));
+                lines.Add(new DiffLine(null, newNumber++, DiffLineKind.Added, line[1..]));
                 continue;
             }
 
-            if (raw.StartsWith('-'))
+            if (line.StartsWith('-'))
             {
-                lines.Add(new DiffLine(oldNumber++, null, DiffLineKind.Removed, raw[1..]));
+                lines.Add(new DiffLine(oldNumber++, null, DiffLineKind.Removed, line[1..]));
                 continue;
             }
 
-            var text = raw.StartsWith(' ') ? raw[1..] : raw;
+            var text = line.StartsWith(' ') ? line[1..] : line;
             lines.Add(new DiffLine(oldNumber++, newNumber++, DiffLineKind.Context, text));
         }
 
         return lines;
+    }
+
+    /// <summary>
+    /// True when the line at this position starts a file header rather than being a removed or an added
+    /// line whose own text begins with dashes or plus signs.
+    ///
+    /// A unified diff marks a file header with "--- path" followed by "+++ path". A removed line that
+    /// says "-- a comment", and an added line that says "++ a counter", produce exactly the same two
+    /// characters, so the pair alone is not enough: outside a hunk it is a header, and inside a hunk it
+    /// is a header only when the line after the pair starts the next hunk. That is what keeps a removed
+    /// SQL or Markdown line in the diff a reader hears instead of dropping it silently.
+    /// </summary>
+    private static bool IsFileHeader(string[] lines, int index, bool inHunk)
+    {
+        if (!lines[index].StartsWith("---", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (index + 1 >= lines.Length || !lines[index + 1].StartsWith("+++", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (!inHunk)
+        {
+            return true;
+        }
+
+        var after = index + 2 < lines.Length ? lines[index + 2] : string.Empty;
+        return after.StartsWith("@@", StringComparison.Ordinal) || after.Length == 0;
     }
 
     /// <summary>

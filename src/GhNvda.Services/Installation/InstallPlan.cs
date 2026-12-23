@@ -180,6 +180,22 @@ public sealed record InstallManifest(bool CarriedRuntime, IReadOnlyList<string> 
     }
 
     /// <summary>
+    /// The files this manifest holds that a new install does not: what installing over an older version
+    /// has to delete, so the previous setup exe and a runtime the new install no longer carries do not
+    /// stay behind in the folder.
+    /// </summary>
+    public IReadOnlyList<string> StaleFiles(IReadOnlyList<string> current)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+
+        var keep = new HashSet<string>(current.Where(file => !string.IsNullOrWhiteSpace(file)), StringComparer.OrdinalIgnoreCase);
+
+        return Files
+            .Where(file => !string.IsNullOrWhiteSpace(file) && !keep.Contains(file))
+            .ToList();
+    }
+
+    /// <summary>
     /// The absolute paths an uninstall removes: the files this install added, in reverse order so a file
     /// inside a folder that was also added goes before the folder. The manifest file itself is included.
     /// </summary>

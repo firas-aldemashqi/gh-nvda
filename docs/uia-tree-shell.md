@@ -102,6 +102,12 @@ Group "المنطقة الرئيسية"
 `repositories.list`, `issues.list` and `issues.detail` are specified in their own files:
 `uia-tree-repositories.md`, `uia-tree-issues-list.md` and `uia-tree-issue-detail.md`.
 
+The code and Actions sections are specified in their own files too: `uia-tree-code.md` for
+`code.tree`, `code.file` and `code.commit`, and `uia-tree-actions.md` for `actions.runs` and
+`actions.run`. The sidebar's «الكود» and «الإجراءات» sections host them, they belong to the repository
+last opened like the issue section does, and the status bar carries one more line, `Status.Branch`,
+while a code screen is open.
+
 Two things about them change what the shell shows:
 
 - The sidebar's «البلاغات» section now hosts `issues.list` in region 3 instead of the stand-in. The

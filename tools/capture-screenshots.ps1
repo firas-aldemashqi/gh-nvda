@@ -44,8 +44,7 @@ public class NativeShot {
 
 function Save-Window([IntPtr]$hwnd, [string]$path) {
     # DWMWA_EXTENDED_FRAME_BOUNDS (9): the window as it is drawn, without the invisible resize border
-    # that GetWindowRect includes. Measuring with GetWindowRect alone made the copied rectangle a few
-    # pixels wider than the window, which put a strip of desktop along one edge of every screenshot.
+    # that GetWindowRect includes, which would put a strip of desktop along one edge of every screenshot.
     $rect = New-Object NativeShot+RECT
     $dwm = [NativeShot]::DwmGetWindowAttribute($hwnd, 9, [ref]$rect, [System.Runtime.InteropServices.Marshal]::SizeOf($rect))
     if ($dwm -ne 0 -or ($rect.Right - $rect.Left) -le 0 -or ($rect.Bottom - $rect.Top) -le 0) {
@@ -161,7 +160,9 @@ function Shoot([string[]]$arguments, [string]$path) {
 $failures = 0
 $shots = @(
     @(@(), '01-sign-in.png'),
-    @(@('--demo'), '02-shell.png')
+    # --sample-data fills the shell with sample rows, so the photograph proves the screens render with data
+    # and not only with an empty list. It is the demo session: no account, no network, nothing invented.
+    @(@('--sample-data'), '02-shell-with-data.png')
 )
 foreach ($shot in $shots) {
     $result = Shoot $shot[0] (Join-Path $out $shot[1])

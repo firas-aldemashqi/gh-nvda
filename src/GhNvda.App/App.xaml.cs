@@ -12,13 +12,19 @@ using GhNvda.Services;
 namespace GhNvda.App;
 
 /// <summary>
-/// Application entry point. Sets the app's direction and language, builds the services once, checks the
-/// Windows version, then shows the sign-in screen inside the single main window. Signing in swaps the
-/// window's content for the shell, so the app always has exactly one window and one place that owns
-/// focus.
+/// Application entry point. Records that startup was reached, sets the app's direction and language,
+/// builds the services once, checks the Windows version, then shows the sign-in screen inside the single
+/// main window.
+///
+/// Nothing in here is allowed to die silently. The first statement writes a marker line, every stage after
+/// it writes another, and a failure at any point is written to a file in the user's AppData and shown as an
+/// Arabic dialog. A WinExe that throws before its window exists has no console to complain to, which is why
+/// a person otherwise sees nothing at all.
 /// </summary>
 public partial class App : Application
 {
+    private const string StartupStage = "onStartup";
+
     private static string? _layoutReportPath;
 
     private AppServices? _services;
@@ -26,42 +32,86 @@ public partial class App : Application
     /// <inheritdoc />
     protected override void OnStartup(StartupEventArgs e)
     {
+        // First, before anything that can fail: the process reached our code at all.
+        StartupDiagnostics.WriteMarker("startup reached");
+
         base.OnStartup(e);
 
-        // Before anything is created: the UI language, the culture and the WPF text default. A window
-        // created before this keeps WPF's en-US default for the life of the process.
-        Rtl.Apply();
+        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
+            Fail(args.ExceptionObject as Exception ?? new InvalidOperationException("an unknown failure"), "unhandled");
 
-        AppPaths.EnsureCreated();
-        var services = AppServices.Create();
-        _services = services;
-
-        if (!IsSupportedWindows())
+        DispatcherUnhandledException += (_, args) =>
         {
-            MessageBox.Show(
-                Ar.Error.WindowsUnsupported.Body,
-                Ar.Error.WindowsUnsupported.Title,
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
-            Shutdown();
-            return;
+            Fail(args.Exception, "dispatcher");
+            args.Handled = true;
+            Shutdown(1);
+        };
+
+        try
+        {
+            StartupDiagnostics.WriteMarker("handlers installed");
+
+            // The diagnostic switch: writes what the app found and stops. Nothing is shown, so it works even
+            // when the window cannot be created, which is exactly when it is needed.
+            if (e.Args.Contains("--diagnose"))
+            {
+                WriteDiagnostics();
+                Shutdown(0);
+                return;
+            }
+
+            // Before anything is created: the UI language, the culture and the WPF text default.
+            Rtl.Apply();
+            StartupDiagnostics.WriteMarker("direction and culture applied");
+
+            AppPaths.EnsureCreated();
+            StartupDiagnostics.WriteMarker("app data folders ready");
+
+            var services = AppServices.Create();
+            _services = services;
+            StartupDiagnostics.WriteMarker("services built");
+
+            if (!IsSupportedWindows())
+            {
+                MessageBox.Show(
+                    Ar.Error.WindowsUnsupported.Body,
+                    Ar.Error.WindowsUnsupported.Title,
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Error);
+                Shutdown();
+                return;
+            }
+
+            services.Logger.Info(LogOperations.AppStartup, LogMessages.AppStarted);
+
+            _layoutReportPath = ReadLayoutReportPath(e.Args);
+
+            var window = new MainWindow();
+            MainWindow = window;
+            window.Show();
+            StartupDiagnostics.WriteMarker("main window shown");
+
+            // A Windows notification that the user activates opens the app on that notification. The
+            // handler arrives on a background thread, so it is dispatched to the window's own thread.
+            services.Toasts.Activated += notificationId => OnToastActivated(window, services, notificationId);
+
+            ShowSignIn(window, services);
+            StartupDiagnostics.WriteMarker("sign-in shown");
+
+            // Test hook, placeholder builds only: opens the demo session so the CI job can photograph the
+            // shell without a mouse. It is not a feature and it disappears with the placeholder services.
+            // --sample-data is the same hook under the name the screenshot step uses: a shell filled with
+            // sample rows, so a photograph proves the screens render with data and not just with an empty
+            // list. Neither switch reaches a signed-in account or the network.
+            if ((e.Args.Contains("--demo") || e.Args.Contains("--sample-data")) && services.SignIn.SupportsDemoSession)
+            {
+                _ = EnterDemoAsync(window, services);
+            }
         }
-
-        services.Logger.Info(LogOperations.AppStartup, LogMessages.AppStarted);
-
-        _layoutReportPath = ReadLayoutReportPath(e.Args);
-
-        var window = new MainWindow();
-        MainWindow = window;
-        window.Show();
-
-        ShowSignIn(window, services);
-
-        // Test hook, placeholder builds only: opens the demo session so the CI job can photograph the
-        // shell without a mouse. It is not a feature and it disappears with the placeholder services.
-        if (e.Args.Contains("--demo") && services.SignIn.SupportsDemoSession)
+        catch (Exception exception)
         {
-            _ = EnterDemoAsync(window, services);
+            Fail(exception, StartupStage);
+            Shutdown(1);
         }
     }
 
@@ -78,7 +128,16 @@ public partial class App : Application
     /// <inheritdoc />
     protected override void OnExit(ExitEventArgs e)
     {
-        _services?.Logger.Info(LogOperations.AppStartup, LogMessages.AppStopped);
+        try
+        {
+            _services?.StopWatching();
+            _services?.Logger.Info(LogOperations.AppStartup, LogMessages.AppStopped);
+        }
+        catch (Exception exception)
+        {
+            StartupDiagnostics.WriteFailure(exception, "onExit");
+        }
+
         base.OnExit(e);
     }
 
@@ -99,10 +158,94 @@ public partial class App : Application
     private static void ShowShell(MainWindow window, AppServices services, AccountInfo account)
     {
         var shell = new ShellView(services, account);
+
+        // The account panel can remove the account; when it does, the app is back to asking who it is
+        // rather than sitting in a shell that has no token.
+        shell.SignedOut += (_, _) => ShowSignIn(window, services);
+
         window.RootHost.Content = shell;
         shell.FocusFirstRegion();
 
+        // The background poll that turns a new GitHub notification into a Windows notification. It does
+        // nothing for a demo session and nothing on a machine without the registered app identity.
+        services.StartWatching(account);
+
         WriteLayoutReport(window);
+    }
+
+    /// <summary>
+    /// Brings the window forward and opens it on one notification. Called when the user activates a
+    /// Windows notification; when the app is still on the sign-in screen there is nothing to open yet, so
+    /// it is only brought forward.
+    /// </summary>
+    private static void OnToastActivated(MainWindow window, AppServices services, string notificationId)
+    {
+        window.Dispatcher.BeginInvoke(new Action(() =>
+        {
+            try
+            {
+                if (window.WindowState == WindowState.Minimized)
+                {
+                    window.WindowState = WindowState.Normal;
+                }
+
+                window.Activate();
+
+                if (window.RootHost.Content is ShellView shell)
+                {
+                    shell.ShowNotification(notificationId);
+                }
+            }
+            catch (Exception exception)
+            {
+                services.Logger.Error(LogOperations.NotificationOpen, exception);
+            }
+        }));
+    }
+
+    /// <summary>
+    /// The last resort. Writes the failure where a person can find it, says so in Arabic, and never shows
+    /// the developer text: the exception belongs in the file, not on the screen.
+    /// </summary>
+    private static void Fail(Exception exception, string stage)
+    {
+        StartupDiagnostics.WriteMarker("failed at " + stage);
+        var path = StartupDiagnostics.WriteFailure(exception, stage);
+
+        try
+        {
+            var message = Ar.Error.Startup.Failed.Body;
+
+            if (path is not null)
+            {
+                message = message + Environment.NewLine + Environment.NewLine + path;
+            }
+
+            MessageBox.Show(message, Ar.Error.Startup.Failed.Title, MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        catch (Exception)
+        {
+            // A dialog that cannot be shown must not replace the failure that got us here.
+        }
+    }
+
+    /// <summary>Writes the diagnostic report for <c>--diagnose</c> and returns the path it wrote.</summary>
+    private static void WriteDiagnostics()
+    {
+        var baseDirectory = AppContext.BaseDirectory;
+        var runtimeConfigPath = Path.Combine(baseDirectory, "GhNvda.App.runtimeconfig.json");
+        var runtimeConfig = File.Exists(runtimeConfigPath) ? File.ReadAllText(runtimeConfigPath) : "(missing)";
+        var installed = GhNvda.Services.Installation.DotnetDesktopRuntime.Installed()
+            .Select(entry => GhNvda.Services.Installation.DotnetDesktopRuntime.Format(entry.Version))
+            .ToList();
+
+        var report = StartupDiagnostics.BuildReport(
+            baseDirectory,
+            installed,
+            runtimeConfig,
+            Environment.GetEnvironmentVariable("DOTNET_ROOT"));
+
+        StartupDiagnostics.TryWrite(StartupDiagnostics.ReportFileName, report);
     }
 
     /// <summary>

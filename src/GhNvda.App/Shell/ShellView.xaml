@@ -19,6 +19,10 @@
                 BorderBrush="LightGray"
                 BorderThickness="0,0,0,1">
             <DockPanel LastChildFill="True">
+                <Button x:Name="AccountButton"
+                        DockPanel.Dock="Left"
+                        Margin="6,0,0,0"
+                        Padding="10,4" />
                 <Button x:Name="NotificationsButton"
                         DockPanel.Dock="Left"
                         Margin="6,0,0,0"
@@ -44,7 +48,17 @@
                     Padding="6"
                     BorderBrush="LightGray"
                     BorderThickness="0,0,1,0">
-                <TreeView x:Name="SectionsTree" />
+                <!--
+                    One flat level, the way the navigation in Windows Settings reads: arrow keys move,
+                    Enter selects, and every item announces its position. There is no tree and no nesting,
+                    so nothing has to be expanded before it can be reached.
+                -->
+                <ListBox x:Name="SectionsList"
+                         ItemContainerStyle="{StaticResource Style.NavItem}"
+                         SelectionMode="Single"
+                         BorderThickness="0"
+                         Background="Transparent"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
             </Border>
 
             <Grid Grid.Column="1">
@@ -71,10 +85,16 @@
 
         <Border x:Name="StatusBarRegion"
                 Grid.Row="2"
-                Padding="6"
-                BorderBrush="LightGray"
-                BorderThickness="0,1,0,0">
-            <controls:ReadOnlyTextPane x:Name="StatusText" MaxHeight="140" MinHeight="52" />
+                Background="{StaticResource Brush.StatusBar}"
+                BorderBrush="{StaticResource Brush.Border}"
+                BorderThickness="0,1,0,0"
+                Padding="10,8">
+            <StackPanel>
+                <TextBlock x:Name="StatusHeading"
+                           Style="{StaticResource Style.SectionHeader}"
+                           Margin="0,0,0,4" />
+                <controls:ReadOnlyTextPane x:Name="StatusText" MaxHeight="140" MinHeight="52" />
+            </StackPanel>
         </Border>
     </Grid>
 </UserControl>

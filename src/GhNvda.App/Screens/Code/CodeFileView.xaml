@@ -1,0 +1,62 @@
+<UserControl x:Class="GhNvda.App.Screens.Code.CodeFileView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GhNvda.App.Controls"
+             PreviewKeyDown="OnPreviewKeyDown"
+             FlowDirection="RightToLeft"
+             Language="ar-SY">
+    <!--
+        One file, read-only. Tab order: the metadata block, the content, then the button that opens the
+        last commit that touched it. Both blocks of text are real read-only fields, so one read command
+        reads the whole file and the arrow keys move by line inside it.
+    -->
+    <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Name="TitleText"
+                   AutomationProperties.HeadingLevel="Level1"
+                   FontSize="20"
+                   TextWrapping="Wrap" />
+
+        <controls:ReadOnlyTextPane x:Name="MetadataPane"
+                                   Grid.Row="1"
+                                   Margin="0,8,0,0"
+                                   MinHeight="90"
+                                   MaxHeight="180"
+                                   TabIndex="0" />
+
+        <TextBlock x:Name="ContentTitleText"
+                   Grid.Row="2"
+                   Margin="0,8,0,4"
+                   AutomationProperties.HeadingLevel="Level2"
+                   TextWrapping="Wrap" />
+
+        <controls:ReadOnlyTextPane x:Name="ContentPane"
+                                   Grid.Row="3"
+                                   MinHeight="120"
+                                   TabIndex="1" />
+
+        <Button x:Name="OpenCommitButton"
+                Grid.Row="4"
+                Margin="0,8,0,0"
+                Padding="12,6"
+                HorizontalAlignment="Right"
+                TabIndex="2"
+                Visibility="Collapsed" />
+
+        <controls:ReadOnlyTextPane x:Name="StatusPane"
+                                   Grid.Row="5"
+                                   Margin="0,8,0,0"
+                                   MinHeight="44"
+                                   MaxHeight="90"
+                                   TabIndex="3"
+                                   AutomationProperties.LiveSetting="Polite" />
+    </Grid>
+</UserControl>

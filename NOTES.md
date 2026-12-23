@@ -261,7 +261,7 @@ another app.
 
 `dotnet test src/GhNvda.Tests` runs on any machine: Contracts and Services target plain `net10.0` and
 the tests stub `HttpMessageHandler`, so nothing touches the network. 108 tests passed for this side
-alone; the merged tree runs 185. The device flow, the polling interval, `slow_down`, `expired_token`,
+alone; the merged tree runs 201. The device flow, the polling interval, `slow_down`, `expired_token`,
 `access_denied`, `device_flow_disabled`, the pasted token, the token store, the classification of every
 status code, the retry rules, the ETag path, the repository mapping, the issue mapping and session
 renewal are all covered.
@@ -381,7 +381,7 @@ read on both sides and combined; none was overwritten.
 **Numbers from this tree**
 
 - `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true`: 0 warnings, 0 errors.
-- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 185 passed, 0 failed, 0 skipped.
+- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 201 passed, 0 failed, 0 skipped.
 - Every test name from both sides is still present (108 and 64 respectively, 48 of them shared); the 8
   extra are new checks for the merged issue service: the detail mapping, the four sorts, the cursor, the
   second comment page, and an issue the account cannot see.
@@ -672,3 +672,348 @@ that wrote the wrong version.
 machine that has one, and the app that starts (or does not) from the carried runtime is proven by the CI
 machine the user installs on, not by this one. The reading logic itself is tested against the exact shape
 the shared framework ships.
+
+## 20. The two packaging facts, now pinned
+
+Two packaging mistakes were re-applied by hand twice, and both are silent: the release still builds, still
+looks like a release, and simply does not work. This tree owns them from here on.
+
+**1. The payload has to be embedded by full path.** A bare `Include="payload.zip"` resolves against the
+project directory, so the archive at the repository root was never embedded and the installer shipped
+carrying nothing. The project now embeds `$(MSBuildThisFileDirectory)..\..\payload.zip`, and a release
+build (`-p:RequirePayload=true`) fails with an error when that file is missing, instead of producing an
+installer that installs nothing.
+
+**2. The installer has to be published, not built.** `dotnet build` produces a 160 KB apphost and leaves the
+rest in a dll beside it, which is not a file that starts on a machine with no .NET. The release script
+publishes the installer with `-r win-x64 --self-contained true`, `PublishSingleFile=true`,
+`EnableCompressionInSingleFile=true` and `IncludeNativeLibrariesForSelfExtract=true`, and copies the result
+to `dist\GhNvda-Setup-<version>-win-x64.exe`.
+
+**The guard.** The script fails when the asset is under 40 MB, which is the check that caught both mistakes:
+a release carries the app plus the desktop runtime, so a small file means the payload is not in it or the
+build was not a publish.
+
+**Pinned in tests.** `src/GhNvda.Tests/PackagingTests.cs` (5 tests) reads the project file and the release
+script and fails if the payload stops being embedded by full path, if the release build stops requiring it,
+if the publish stops being self-contained single-file with compression, if the 40 MB floor disappears, or if
+the asset name stops being built from the one version.
+
+**If a change of mine ever makes the release small again, the report says so.** The size is the symptom:
+under 40 MB the payload or the runtime is missing, and that is a release that installs and then cannot
+start.
+
+**Version.** This ships as **0.2.2**.
+
+## 21. Why v0.2.1 installed and would not start
+
+The report was exact: the installer ran, the app never appeared, from the shortcut or from Explorer. This is
+the investigation, in the order it was done, with what it found.
+
+**1. What the app needs on disk at startup.** Enumerated, then checked against the payload and the manifest:
+
+- `GhNvda.App.exe` (apphost), `GhNvda.App.dll`, `GhNvda.App.deps.json`,
+  `GhNvda.App.runtimeconfig.json`, `GhNvda.Contracts.dll`, `GhNvda.Services.dll` — all in the
+  framework-dependent publish, so all in `payload/app`;
+- the Arabic catalog: **not a file at run time.** The strings are generated into
+  `GhNvda.Contracts.Localization.ArKeys.Map` and `Strings.Get` reads that frozen dictionary; the app's
+  project embeds no resource and reads no JSON. This was the first hypothesis and it is wrong: a missing
+  catalog file cannot be the cause, because there is no catalog file.
+- the .NET 10 desktop runtime and the host: **this is where it broke**, twice.
+
+**2. The carried runtime was not a runtime.** The release script copied
+`Microsoft.WindowsDesktop.App.Runtime.win-x64/<version>/` into `payload/runtime`, and the carry path laid
+that down in the app folder. That pack holds the WPF framework only: it has no `Microsoft.NETCore.App`
+(`coreclr.dll`, `System.Private.CoreLib.dll`) and no host (`hostfxr.dll`, `hostpolicy.dll`). An app laid
+down from it cannot start on any machine, with or without .NET. It also had no runtimeconfig of its own,
+which is why the installer wrote one from a version it believed.
+
+**3. The borrow path could count a runtime the app cannot use.** Detection searched
+`%LOCALAPPDATA%\Microsoft\dotnet` as well as Program Files. A per-user .NET is real, but the apphost of a
+framework-dependent app does not resolve it unless `DOTNET_ROOT` is set, so an install could borrow a
+runtime it can never find and the app would refuse to start. Detection now looks only where the apphost
+looks: `DOTNET_ROOT`, `%ProgramFiles%\dotnet`, `%ProgramFiles(x86)%\dotnet`.
+
+**4. The uninstall entry pointed at a file that was not there.** It names
+`<install folder>\GhNvda.Installer.exe`, and the single-file release carries no separate installer, so
+uninstall from Settings did nothing. The installer now copies itself into the folder and records it in the
+manifest, so uninstall works and removes it.
+
+**What changed.**
+
+- `payload/runtime` is now a **self-contained publish of the same app**: both shared frameworks, the host,
+  and a runtimeconfig the SDK wrote from those exact files. The carry path lays it down as it is and does not
+  rewrite its config; the fallback that writes one (only for a payload without a config) still takes the
+  version from the runtime that is actually there.
+- Detection searches only the roots the apphost resolves, and the rule is pinned by a test.
+- The startup path can no longer die silently: `StartupDiagnostics.WriteMarker` is the **first statement** of
+  `OnStartup`, another marker follows each stage, and a failure anywhere is written to
+  `%LOCALAPPDATA%\GhNvda\logs\startup-failure.txt` and shown as an Arabic dialog that names the file. The
+  dispatcher and AppDomain handlers are wired too, so a crash after the window opens is also recorded.
+- `--diagnose` writes `%LOCALAPPDATA%\GhNvda\logs\diagnostics.txt` and exits without opening a window: the
+  application folder, which files are present or MISSING, the runtimeconfig it will run on, `DOTNET_ROOT`,
+  the Windows build, the desktop runtimes found, and a verdict. That is the build to send when the window
+  does not appear.
+
+**Tests.** 198 in the project, 8 new: the marker records a stage, a failure is written with its stage and
+environment, the diagnostic report states what is present and missing and what was found, the marker is the
+first statement of startup and every failure path ends in a file plus an Arabic sentence, detection never
+counts a user-local runtime, the carried runtime comes from a self-contained publish, and the uninstall entry
+points at an installer that is actually in the folder.
+
+**What is still unverified.** No Windows here, so the two install paths are proven by the payload's shape and
+by tests, not by running an install. The next run on the user's machine settles it, and if it still fails the
+`--diagnose` report and the marker file say exactly where.
+
+**Version.** This ships as **0.2.3**.
+
+## 22. The cause, with his machine's evidence
+
+His machine has Microsoft.WindowsDesktop.App 5.0.17, 8.0.34 and **10.0.16**, so the install took the borrow
+path, and the folder holds ten files: the app, its dlls and pdbs, the deps file, the runtimeconfig, and the
+manifest. That list is complete, and here is why.
+
+**The catalog is not a file at run time.** The strings are compiled into the app: `tools/generate-ar.py`
+writes `ArKeys.Map`, a frozen dictionary of key to Arabic text, and `Strings.Get` reads that dictionary.
+`GhNvda.App` embeds no resource and reads no JSON; the only mentions of `Resources/strings.ar.json` in the
+shipped code are in generated file headers and one exception message. The publish output contains no catalog
+file because none is needed, and the ten-file listing is exactly a framework-dependent install. The first
+hypothesis was wrong, and this is the evidence that settles it.
+
+**The runtimeconfig the borrow path wrote is the defect.** A WPF app on .NET 10 does not publish a single
+`framework`. It publishes `frameworks`, an array of two entries:
+
+```
+"frameworks": [
+  { "name": "Microsoft.NETCore.App",        "version": "10.0.0" },
+  { "name": "Microsoft.WindowsDesktop.App", "version": "10.0.0" }
+]
+```
+
+The rewrite in v0.2.1 read neither shape: it set `options["framework"]` to a single desktop entry and left
+the published `frameworks` array untouched. A runtimeconfig with both `framework` and `frameworks` is one the
+host refuses outright, and a WinExe that exits before its first window shows nothing at all. That is the
+whole symptom: install succeeded, runtime present and compatible, app never appears.
+
+**What it does now.** `RuntimePayload.RewriteForRuntime` reads the shape it finds, through
+`FrameworkEntries`, which understands `frameworks`, `includedFrameworks` and a single `framework`. It rebuilds
+the entries with only the `Microsoft.WindowsDesktop.App` version replaced, keeps `Microsoft.NETCore.App` and
+everything else exactly as published, and writes **exactly one** of the three keys, so the file can never
+carry two. Borrow keeps the array at the version found on the machine (10.0.16); carry turns the same entries
+into `includedFrameworks`; a single-framework config stays single.
+
+**Tests.** Three new ones use the real published shape: the borrowed config keeps the two-entry array, changes
+only the desktop version, has no singular `framework`, and keeps `tfm` and the config properties; the carried
+config turns the whole array into `includedFrameworks` with both entries; a single-framework config keeps its
+shape. 201 tests now, all passing.
+
+**What he should see now.** With 10.0.16 on the machine the install takes the borrow path, writes a
+runtimeconfig naming `Microsoft.WindowsDesktop.App` 10.0.16 inside the `frameworks` array, copies no runtime,
+and the app starts. If it ever does not, `--diagnose` and `startup-marker.txt` say where it stopped.
+
+**Version.** This ships as **0.2.4**. Anyone holding 0.2.1, 0.2.2 or 0.2.3 should install this over it: the
+older installs are the ones with a runtimeconfig the host refuses.
+
+## 23. The config is checked before it is written, not after the app fails to start
+
+His installed file, read off his machine, is the proof:
+
+```
+"frameworks": [ { "Microsoft.NETCore.App", "10.0.0" }, { "Microsoft.WindowsDesktop.App", "10.0.0" } ],
+"framework":  { "Microsoft.WindowsDesktop.App", "10.0.16" }
+```
+
+Two descriptions of the same thing in one file. The host accepts exactly one, refuses the file, and a WinExe
+that is refused exits before its first window: nothing appears, no message, nothing to click. §22 covers why
+v0.2.1 wrote it. This section covers what now stops it happening again, whatever a future change believes.
+
+**The check.** `RuntimePayload.Check` reads a runtimeconfig the way the host does and answers with a pass or
+with the catalog key of the Arabic sentence that says why it fails. It requires exactly one of `framework`,
+`frameworks` and `includedFrameworks`; every entry to carry a name and a real version; exactly one entry
+naming `Microsoft.WindowsDesktop.App`; that entry to name the version being described; and, when it is given
+the frameworks actually installed on the machine, every entry to be satisfiable by one of them. Satisfiable
+means the same major and minor and at least the requested patch, which is what the host's default
+roll-forward does. `DotnetDesktopRuntime.InstalledFrameworkVersions` reads those from the `shared` folders
+under the dotnet roots the app's own host looks in, so the check compares the file with the machine and not
+with the file's own intentions.
+
+**Where it runs.** `InstallEngine.PrepareRuntimeConfig` builds the file and checks it before a single file is
+copied into Program Files. A file that fails throws its catalog key, and the window shows the sentence in
+Arabic: no half install, no install that will not start. There is one write of the runtimeconfig in the
+engine, and it writes only the text that was checked.
+
+- Borrowing: the app's published config is the base, the desktop entry is set to the version found on the
+  machine, and exactly one shape is left. The `Microsoft.NETCore.App` entry keeps the version the SDK
+  published (10.0.0), because roll-forward inside 10.0 satisfies it from 10.0.16 and pinning it to a patch
+  this code only guessed at would be the same defect in the other direction.
+- Carrying: the self-contained publish's own config is kept, because the SDK wrote it from the files in the
+  same folder. It is checked too, against the major version read out of the carried runtime.
+
+**Tests.** Eight new ones, 209 in total, all passing. They include his file verbatim (two descriptions, both
+keys) and require it to be refused with `Install.Runtime.ConfigBothShapes`; the borrow path on a machine with
+10.0.16, requiring a file that names 10.0.16 in one shape and passes the check; a file naming a patch the
+machine does not have, refused as unavailable; a file naming no desktop framework, and files that are not
+runtimeconfigs, refused as unreadable; a file naming another version than the one described; the carried file
+passing the same check and being refused for another major; every shape in and exactly one shape out; and a
+source test that the engine prepares and checks the config before its one write, so a future edit cannot put
+the check back after the write.
+
+**The manual fix, confirmed.** Deleting the singular `"framework"` property and leaving the published
+`frameworks` array is correct: the array asks for 10.0.0, the host's default roll-forward for a
+framework-dependent app moves it to 10.0.16, and the app starts. Two conditions: the JSON must stay valid
+(the array has to keep its comma), and `Microsoft.NETCore.App` 10.0.x has to be installed next to
+`Microsoft.WindowsDesktop.App` 10.0.16, which is how the desktop runtime ships. If it were somehow absent,
+the single-entry form naming `Microsoft.WindowsDesktop.App` 10.0.16 is the one to use instead.
+
+**Version.** Still **0.2.4**: this hardens the release that carries the §22 fix, before anyone downloads it.
+
+**What could not be verified here.** There is no Windows on this machine, so no install was run and no app
+was started. The check, the two paths and the file they produce are proven by tests and by the published
+shape, not by execution.
+
+## 24. The code and Actions screens
+
+Two sections of the sidebar that were stand-ins now read GitHub: «الكود» and «الإجراءات». This section
+records what was built, every decision that was not obvious, and what is still unverified.
+
+**New files**
+
+- `src/GhNvda.Services/Code/` — the code domain: `ICodeService`, `GitHubCodeService`, `CodeText`,
+  `CodeModels`, `CodeOperations`.
+- `src/GhNvda.Services/Actions/` — the Actions domain: `IActionService`, `GitHubActionService`,
+  `ActionText`, `ActionModels`, `ActionOperations`.
+- `src/GhNvda.Services/Formatting/SizeText.cs` — a size in whole units, Latin digits, units written out.
+- `src/GhNvda.App/Screens/Code/` — the tree, the file and the commit screens, with their parameters.
+- `src/GhNvda.App/Screens/Actions/` — the run list and the run screens, with their parameters.
+- `docs/uia-tree-code.md`, `docs/uia-tree-actions.md` — what NVDA should see, screen by screen.
+- Tests: `CodeServiceTests` (19) and `ActionServiceTests` (19, eight of them a theory over the state table).
+
+**Shared files this pass edited, and how**
+
+- `Shell/ScreenIds.cs`: five new ids. `Shell/ScreenFactory.cs`: five cases. `Screens/ScreenContext.cs`:
+  `ICodeService Code` and `IActionService Actions` added to the constructor and as properties.
+  `Composition/AppServices.cs`: the two services built over the one API client and handed to the context.
+  `Shell/ShellView.xaml.cs`: the two sidebar sections point at the new screens, `Navigate` builds the
+  right parameter per section, `ApplyParameter` learns the five new parameter types, and the status bar
+  gains `Status.Branch` while a code screen is open.
+- `Contracts/Localization/LogOperationNames.cs`: five operation ids and their Arabic names, recorded in
+  `contracts/CHANGES.md`. Nothing else in the contracts changed shape.
+- `Contracts/Formatting/DiffFormatter.cs`: one behaviour fix, described below.
+- `Resources/strings.ar.json`: 110 new keys, 614 in total; `Ar.g.cs` and `ArKeys.g.cs` regenerated by
+  `tools/generate-ar.py`; the catalog validator reports 0 errors.
+
+**Decisions**
+
+1. **The tree is GraphQL, the commit is REST, and that is not an inconsistency.** A folder is
+   `Repository.object(expression: "<branch>:<path>")` resolved to a `Tree`; a file is the same object
+   resolved to a `Blob`, whose `byteSize`, `isBinary`, `isTruncated` and `text` answer both what the file
+   is and whether its text is complete. A commit's changed files and their hunks are the REST commit
+   endpoint, because GraphQL reports no hunks at all and `files[].patch` is the unified diff GitHub
+   itself shows. Actions are REST for the same reason in the other direction: the GraphQL schema has no
+   steps, and jobs without steps are the half of the answer the screen exists for.
+2. **A file the app cannot show whole is refused, not truncated.** `GitHubCodeService.MaxDisplayedBytes`
+   is 512 KB, and a Blob GitHub marks `isTruncated` is treated the same way. The screen then shows the
+   size and one Arabic sentence. Half a file read as if it were the whole file is the worst outcome for
+   a screen-reader user, who cannot see that it stops early.
+3. **The branch is resolved once.** The first tree load asks the repository service for the default
+   branch; every step inside the tree carries that branch in its parameter, so walking into a folder is
+   one request and not two.
+4. **Folders, then files, then submodules, each alphabetically.** That is GitHub's own file-browser
+   order, so a reader who knows the web interface finds the same thing in the same place.
+5. **A submodule says it is not opened** rather than pretending to be a folder: this app opens one
+   repository at a time.
+6. **Every state GitHub can send becomes one Arabic phrase.** `ActionText.State` maps the status and the
+   conclusion of a run, a job and a step; a token this app has never seen reads «بحالة غير معروفة»
+   rather than the raw English word. The mapping is a table in `docs/uia-tree-actions.md`.
+7. **Run paging is by page number**, which is what the endpoint takes, and a next page is offered only
+   while the rows already loaded are fewer than the total GitHub reported. `PagedResult.NextCursor`
+   carries the page number as text.
+8. **Walking into a folder moves focus into the new list.** The shell replaces the list region's screen
+   and the row that held focus is gone, so the tree focuses its own first row when the parameter carries
+   a path. Coming in from the sidebar still leaves focus in the sidebar, like every other list.
+9. **The status bar gains one line while a code screen is open** (`Status.Branch`, a key that existed
+   and was unused). The tree is branch-scoped, and the branch is the one fact a reader cannot see from
+   the path.
+
+**The DiffFormatter fix, and why it was in scope**
+
+A removed line whose own text starts with `--` becomes `--- …` in a patch, and an added line starting
+with `++` becomes `+++ …`. `DiffFormatter.Parse` dropped every line starting with `---` or `+++` as a
+file header, so a removed SQL comment, a Markdown rule or a `--` flag disappeared from the diff without
+a trace. It now treats a `---`/`+++` pair as a header only when the pair is followed by a hunk header (or
+by nothing), and as content otherwise. The existing tests stay green; `CodeServiceTests` adds the case
+that failed before. A diff that quietly loses a line is exactly the kind of defect a screen-reader user
+cannot catch for himself, which is why it was fixed in the pass that started reading diffs.
+
+**What is not verified here**
+
+- No window was shown: there is no WPF on this machine. The three new XAML files compile under
+  `EnableWindowsTargeting`, and every sentence they show is built in the services layer and tested
+  there, but no key was pressed and no announcement was heard. `docs/uia-tree-code.md` and
+  `docs/uia-tree-actions.md` are the specification to check with Accessibility Insights.
+- Nothing was tried against the live GitHub API. Both services are tested against stubbed replies shaped
+  like GitHub's documented answers.
+- Reading Actions needs the `workflow` scope, which `AuthScopes.PersonalAccount` already requests, and
+  the repository must let the account read its runs. A token without it gets `Error.Forbidden` from the
+  existing classifier, which the screens show as an Arabic sentence with the dialog.
+- GitHub omits `files[].patch` for binary files and for diffs it considers too large; the diff pane says
+  so. Whether a particular repository's biggest commit falls on that side is something only the live
+  service can answer.
+
+**Numbers from this tree**
+
+- `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true`: 0 warnings, 0 errors.
+- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 247 passed, 0 failed, 0 skipped.
+- Catalog: 614 keys, validator 0 errors; `StringCatalogTests` green.
+
+
+## 25. The merge that produced this tree
+
+Five feature trees were merged into the r2 base one at a time, each with a build and a full test run
+before the next: code and actions (r3), releases (r3), notifications (r3), settings (r1) and profile
+(r4). The decisions that shaped the result:
+
+- **The catalog is a union.** Every tree's new keys were added; where a tree and the base disagreed on a
+  value, the base's Modern Standard Arabic wording won, because the base carries the MSA pass. New keys
+  were read for Levantine wording: none of them needed rewriting. 796 keys in total.
+- **One `SizeText`, not two.** The code tree and the release tree each brought their own. The Contracts
+  one was kept (it handles gigabytes and one decimal below ten), the Services copy was deleted, and one
+  expectation in `CodeServiceTests` changed with it: 1025 bytes now reads «1 كيلوبايت», not «2».
+- **One `DiffPane`.** Only the base tree ever had one; no tree brought a second.
+- **The App target framework is `net10.0-windows10.0.19041.0`.** The toast API is a Windows Runtime type
+  and a plain `net10.0-windows` target carries no projection for it. `SupportedOSPlatformVersion` stays
+  10.0.17763, the floor the app already enforces at startup, so no machine that ran before is excluded.
+- **The sidebar's shortcuts are by identity, not by index.** The profile tree inserted a section before
+  the log, which would have moved Ctrl+L and the account button by one. `NavigateTo(screenId)` now finds
+  the section by its screen id, so a later insert cannot move a shortcut onto another screen.
+- **The version is the base's.** `Directory.Build.props` still says 0.2.4; no tree changed it.
+
+**Numbers from this tree**
+
+- `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true`: 0 warnings, 0 errors.
+- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 441 passed, 0 failed, 0 skipped.
+- Catalog: 829 keys, validator 0 errors.
+
+## 26. The setup wizard
+
+The installer is the same single-file setup exe; the pages are what it shows before the engine runs. The
+engine keeps every guarantee it had (the runtime plan decided and said first, the runtimeconfig checked
+before it is written, the previous manifest reconciled, the setup file copied in under its fixed name,
+the version from the assembly), and gained one parameter: the scope and the two shortcut choices.
+
+- **Five pages, in the familiar shape.** Welcome, scope, shortcuts, progress, finish, with one bottom bar
+  whose buttons change label and availability. No custom chrome.
+- **The scope decides the folder and the hive.** Current user: %LOCALAPPDATA%\GhNvda and an HKCU
+  uninstall entry, so no administrator rights are needed. All users: C:\Program Files\GhNvda and HKLM.
+- **Elevation is asked for when the machine-wide scope is chosen**, not when the setup starts: the
+  program starts itself again with runas, carrying the scope and the shortcut choices, and that copy
+  opens on the install itself.
+- **Cancel exists only before the first write.** The progress page has no cancel and the window refuses
+  to close while the engine is writing, because half an install is worse than none.
+- **Every rule is in InstallWizard**, a pure class the tests run without a window: page order, button
+  labels and availability, the point of no return, the step a percentage falls in.
+- **The screenshot step now uses --sample-data**, which is the demo session under the name the CI step
+  reads, so the captured shell has rows in it rather than an empty list.
+
+What is not proven here: this machine has no Windows desktop, so the wizard has been compiled and its
+rules tested, but no page has been seen or read by NVDA, and no install or uninstall has been run.

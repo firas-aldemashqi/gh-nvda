@@ -6,6 +6,8 @@ using GhNvda.App.Accessibility;
 using GhNvda.App.Composition;
 using GhNvda.App.Controls;
 using GhNvda.App.Screens;
+using GhNvda.App.Screens.Actions;
+using GhNvda.App.Screens.Code;
 using GhNvda.Contracts.Abstractions;
 using GhNvda.Contracts.Formatting;
 using GhNvda.Contracts.Localization;
@@ -14,6 +16,7 @@ using GhNvda.Contracts.Models;
 using GhNvda.Contracts.Navigation;
 using GhNvda.Services.Auth;
 using GhNvda.Services.Navigation;
+using GhNvda.Services.Notifications;
 
 namespace GhNvda.App.Shell;
 
@@ -36,6 +39,8 @@ public partial class ShellView : UserControl, ILayoutRegions
     private NavigationEntry? _listEntry;
     private IssueListParameter? _currentRepository;
     private IssueDetailParameter? _currentIssue;
+    private string? _currentBranch;
+    private string? _currentReleaseTag;
 
     /// <summary>Creates the shell for one signed-in account.</summary>
     public ShellView(AppServices services, AccountInfo account)
@@ -68,6 +73,9 @@ public partial class ShellView : UserControl, ILayoutRegions
         // that there is no account. This is what keeps the demo path coherent instead of a failed request
         // with an error dialog over the shell.
         _services.ScreenContext.IsDemoSession = IsDemoSession;
+
+        // The account panel reads the account the shell was opened for, so the panel never guesses.
+        _services.ScreenContext.Account = _account;
     }
 
     /// <summary>
@@ -83,13 +91,21 @@ public partial class ShellView : UserControl, ILayoutRegions
         new SectionNode(Ar.Nav.Repositories, ScreenIds.RepositoriesList),
         new SectionNode(Ar.Nav.Issues, ScreenIds.IssuesList),
         new SectionNode(Ar.Nav.PullRequests, ScreenIds.NotBuilt),
-        new SectionNode(Ar.Nav.Code, ScreenIds.NotBuilt),
-        new SectionNode(Ar.Nav.Actions, ScreenIds.NotBuilt),
-        new SectionNode(Ar.Nav.Releases, ScreenIds.NotBuilt),
-        new SectionNode(Ar.Nav.Notifications, ScreenIds.NotBuilt),
+        new SectionNode(Ar.Nav.Code, ScreenIds.CodeTree),
+        new SectionNode(Ar.Nav.Actions, ScreenIds.ActionRuns),
+        new SectionNode(Ar.Nav.Releases, ScreenIds.ReleasesList),
+        new SectionNode(Ar.Nav.Notifications, ScreenIds.NotificationsList),
+        new SectionNode(Ar.Nav.Profile, ScreenIds.Profile),
         new SectionNode(Ar.Log.Title, ScreenIds.ErrorLog),
-        new SectionNode(Ar.Nav.Settings, ScreenIds.NotBuilt),
+        new SectionNode(Ar.Nav.Accounts, ScreenIds.Accounts),
+        new SectionNode(Ar.Nav.Settings, ScreenIds.Settings),
     };
+
+    /// <summary>
+    /// Raised when the account is gone from this machine and the app has to show the sign-in screen
+    /// again. The shell does not decide what happens next; the application does.
+    /// </summary>
+    public event EventHandler? SignedOut;
 
     /// <summary>The five regions, in reading order, as the layout report and the capture step read them.</summary>
     public IReadOnlyList<LayoutRegion> LayoutRegions { get; }
@@ -98,7 +114,7 @@ public partial class ShellView : UserControl, ILayoutRegions
     public void FocusFirstRegion()
     {
         _currentRegion = ShellRegionId.Sidebar;
-        FocusUtility.FocusFirst(SectionsTree);
+        FocusUtility.FocusFirst(SectionsList);
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -118,7 +134,28 @@ public partial class ShellView : UserControl, ILayoutRegions
             Announce(Ar.App.Demo.Banner, assertive: false);
         }
 
-        SelectSection(Sections[0]);
+        SelectSection(SectionForStart(_services.Settings.StartSection));
+    }
+
+    /// <summary>
+    /// The section the app opens on: the one the user chose in the settings screen, or the repository
+    /// list. An id this shell does not know, including the ones a later build adds, falls back to the
+    /// repository list instead of opening nothing.
+    /// </summary>
+    private static SectionNode SectionForStart(string? startSection)
+    {
+        if (startSection is { Length: > 0 })
+        {
+            foreach (var section in Sections)
+            {
+                if (string.Equals(section.ScreenId, startSection, StringComparison.Ordinal))
+                {
+                    return section;
+                }
+            }
+        }
+
+        return Sections[0];
     }
 
     private void LocalizeChrome()
@@ -131,58 +168,70 @@ public partial class ShellView : UserControl, ILayoutRegions
 
         AutomationProperties.SetName(SearchBox, Ar.A11y.Field.Search);
 
+        AccountButton.Content = _account.DisplayLabel;
+        AutomationProperties.SetName(AccountButton, Strings.Format(Ar.Auth.SignIn.SignedAs, _account.DisplayLabel));
+        AutomationProperties.SetHelpText(AccountButton, Ar.Nav.Accounts);
+        AccountButton.Click += (_, _) => NavigateTo(ScreenIds.Accounts);
+
+        StatusHeading.Text = Ar.A11y.Landmark.Status;
+        AutomationProperties.SetHeadingLevel(StatusHeading, AutomationHeadingLevel.Level2);
+
         NotificationsButton.Content = Ar.Nav.Notifications;
         AutomationProperties.SetName(NotificationsButton, Ar.Nav.Notifications);
-        NotificationsButton.Click += (_, _) => Navigate(Sections[6]);
+        NotificationsButton.Click += (_, _) => NavigateTo(ScreenIds.NotificationsList);
 
         RepositorySwitcherButton.Content = Ar.Repo.List.Title;
         AutomationProperties.SetName(RepositorySwitcherButton, Ar.Repo.List.Title);
-        RepositorySwitcherButton.Click += (_, _) => Navigate(Sections[0]);
+        RepositorySwitcherButton.Click += (_, _) => NavigateTo(ScreenIds.RepositoriesList);
 
-        AutomationProperties.SetName(SectionsTree, Ar.A11y.Landmark.Navigation);
+        AutomationProperties.SetName(SectionsList, Ar.A11y.Landmark.Navigation);
         AutomationProperties.SetName(ListHost, Ar.A11y.Landmark.Main);
         AutomationProperties.SetName(DetailHost, Ar.A11y.Landmark.Details);
         AutomationProperties.SetName(StatusText, Ar.A11y.Landmark.Status);
     }
 
+    /// <summary>
+    /// Builds the sidebar as one flat list. Each item's accessible name is its title followed by its
+    /// position, so a reader that arrows through the list hears where it is without asking.
+    /// </summary>
     private void BuildSidebar()
     {
-        var root = new TreeViewItem
-        {
-            Header = Strings.Format(Ar.Auth.SignIn.SignedAs, _account.DisplayLabel),
-            IsExpanded = true,
-        };
+        var count = Sections.Count;
 
-        foreach (var section in Sections)
+        for (var index = 0; index < count; index++)
         {
-            root.Items.Add(new TreeViewItem
+            var section = Sections[index];
+
+            var item = new ListBoxItem
             {
-                Header = section.Title,
+                Content = section.Title,
                 Tag = section,
-            });
+            };
+
+            AutomationProperties.SetName(item, Strings.Format(Ar.A11y.List.Item, section.Title, index + 1, count));
+            SectionsList.Items.Add(item);
         }
 
-        SectionsTree.Items.Add(root);
-        SectionsTree.SelectedItemChanged += OnSectionSelected;
+        SectionsList.SelectionChanged += OnSectionSelected;
     }
 
     private void BuildFocusTargets()
     {
         _focusTargets[ShellRegionId.TopBar] = () => SearchBox;
-        _focusTargets[ShellRegionId.Sidebar] = () => SectionsTree;
+        _focusTargets[ShellRegionId.Sidebar] = () => SectionsList;
         _focusTargets[ShellRegionId.List] = () => ListHost;
         _focusTargets[ShellRegionId.Detail] = () => DetailHost;
         _focusTargets[ShellRegionId.StatusBar] = () => StatusText;
     }
 
-    private void OnSectionSelected(object sender, RoutedPropertyChangedEventArgs<object> e)
+    private void OnSectionSelected(object sender, SelectionChangedEventArgs e)
     {
         if (_suppressSectionChange)
         {
             return;
         }
 
-        if (SectionsTree.SelectedItem is TreeViewItem { Tag: SectionNode node })
+        if (SectionsList.SelectedItem is ListBoxItem { Tag: SectionNode node })
         {
             Navigate(node);
         }
@@ -190,29 +239,93 @@ public partial class ShellView : UserControl, ILayoutRegions
 
     private void SelectSection(SectionNode node)
     {
-        if (SectionsTree.Items.Count == 0 || SectionsTree.Items[0] is not TreeViewItem root)
+        if (MarkSectionSelected(node))
         {
-            return;
+            Navigate(node);
         }
+    }
 
-        foreach (var item in root.Items)
+    /// <summary>
+    /// Opens one sidebar section by its screen id rather than by its position, so a section inserted
+    /// before it, as the profile section was, cannot silently move a shortcut onto another screen.
+    /// </summary>
+    private void NavigateTo(string screenId)
+    {
+        foreach (var section in Sections)
         {
-            if (item is TreeViewItem treeItem && ReferenceEquals(treeItem.Tag, node))
+            if (string.Equals(section.ScreenId, screenId, StringComparison.Ordinal))
             {
-                _suppressSectionChange = true;
-                treeItem.IsSelected = true;
-                _suppressSectionChange = false;
-                Navigate(node);
+                SelectSection(section);
+                Navigate(section);
                 return;
             }
         }
     }
 
+    /// <summary>Selects one sidebar entry without navigating, so the list and the content cannot disagree.</summary>
+    private bool MarkSectionSelected(SectionNode node)
+    {
+        for (var index = 0; index < SectionsList.Items.Count; index++)
+        {
+            if (SectionsList.Items[index] is ListBoxItem { Tag: SectionNode candidate } && ReferenceEquals(candidate, node))
+            {
+                _suppressSectionChange = true;
+                SectionsList.SelectedIndex = index;
+                _suppressSectionChange = false;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Opens the app on one notification, which is what activating a Windows notification does: the
+    /// sidebar moves to the notification section, and the entry carries the row id so focus lands on that
+    /// notification instead of at the top of the list. The window itself is brought forward by the caller.
+    /// </summary>
+    public void ShowNotification(string notificationId)
+    {
+        foreach (var section in Sections)
+        {
+            if (!string.Equals(section.ScreenId, ScreenIds.NotificationsList, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            MarkSectionSelected(section);
+
+            var entry = new NavigationEntry(
+                section.ScreenId,
+                ShellRegionId.List,
+                section.Title,
+                Parameter: null,
+                NotificationText.FocusId(notificationId));
+
+            _ = NavigateAsync(entry);
+            return;
+        }
+    }
+
     private void Navigate(SectionNode node)
     {
-        // The issue section always belongs to a repository: the one last opened, or none at all, in
-        // which case the issue screen says so instead of showing an empty list.
-        object? parameter = node.ScreenId == ScreenIds.IssuesList ? _currentRepository : null;
+        // The issue, code and actions sections always belong to a repository: the one last opened, or
+        // none at all, in which case the screen says so instead of showing an empty list.
+        object? parameter = node.ScreenId switch
+        {
+            ScreenIds.IssuesList => _currentRepository,
+            ScreenIds.CodeTree => _currentRepository is null
+                ? null
+                : CodePathParameter.Root(_currentRepository.Owner, _currentRepository.Name),
+            ScreenIds.ActionRuns => _currentRepository is null
+                ? null
+                : new ActionRunListParameter(_currentRepository.Owner, _currentRepository.Name),
+            ScreenIds.ReleasesList => _currentRepository is { } repository
+                ? new ReleaseListParameter(repository.Owner, repository.Name)
+                : null,
+            ScreenIds.Profile => ProfileParameter.Viewer,
+            _ => null,
+        };
         var entry = new NavigationEntry(node.ScreenId, ShellRegionId.List, node.Title, parameter);
         _ = NavigateAsync(entry);
     }
@@ -276,6 +389,11 @@ public partial class ShellView : UserControl, ILayoutRegions
 
         screen.AnnouncementRequested += OnScreenAnnouncement;
 
+        if (screen is Screens.Accounts.AccountsView accounts)
+        {
+            accounts.SignedOut += (_, _) => SignedOut?.Invoke(this, EventArgs.Empty);
+        }
+
         if (entry.Region == ShellRegionId.Detail)
         {
             Detach(_detailScreen);
@@ -317,7 +435,55 @@ public partial class ShellView : UserControl, ILayoutRegions
                 _currentIssue = issue;
                 UpdateStatusBar();
                 break;
+
+            case CodePathParameter tree:
+                Remember(tree.Owner, tree.Name, tree.Branch);
+                break;
+
+            case CodeFileParameter file:
+                Remember(file.Owner, file.Name, file.Branch);
+                break;
+
+            case CommitParameter commit:
+                Remember(commit.Owner, commit.Name, _currentBranch);
+                break;
+
+            case ActionRunListParameter runs:
+                Remember(runs.Owner, runs.Name, null);
+                break;
+
+            case ActionRunParameter run:
+                Remember(run.Owner, run.Name, _currentBranch);
+                break;
+
+            // One repository field serves every section: whichever screen last named a repository is the
+            // repository the other sections open too, which is what a person switching sections expects.
+            case ReleaseListParameter releases:
+                _currentRepository = new IssueListParameter(releases.Owner, releases.Name);
+                _currentIssue = null;
+                _currentBranch = null;
+                _currentReleaseTag = null;
+                UpdateStatusBar();
+                break;
+
+            case ReleaseDetailParameter release:
+                _currentRepository = new IssueListParameter(release.Owner, release.Name);
+                _currentReleaseTag = release.TagName;
+                UpdateStatusBar();
+                break;
         }
+    }
+
+    /// <summary>
+    /// Remembers which repository, and which branch of it, the screens after this one belong to, so the
+    /// sidebar's code and actions sections open on the repository the user was last inside.
+    /// </summary>
+    private void Remember(string owner, string name, string? branch)
+    {
+        _currentRepository = new IssueListParameter(owner, name);
+        _currentIssue = null;
+        _currentBranch = string.IsNullOrEmpty(branch) ? null : branch;
+        UpdateStatusBar();
     }
 
     private void RestoreFocus(NavigationEntry entry, IScreen screen)
@@ -392,7 +558,19 @@ public partial class ShellView : UserControl, ILayoutRegions
         {
             parts.Add(Strings.Format(Ar.Status.Issue, Bidi.Isolate(NumberText.Format(issue.Number))));
         }
-        parts.Add(Strings.Format(Ar.Status.Connection, Ar.App.Status.Offline));
+        // What the last exchange actually did, not a constant: the field used to say "no connection" beside
+        // a rate-limit figure that could only have come from a successful call.
+        parts.Add(ConnectionText.Field(_services.Client.Connection.State, IsDemoSession));
+
+        if (_currentBranch is { Length: > 0 } branch)
+        {
+            parts.Add(Strings.Format(Ar.Status.Branch, Bidi.Isolate(branch)));
+        }
+
+        if (_currentReleaseTag is { Length: > 0 } release)
+        {
+            parts.Add(Strings.Format(Ar.Status.Release, Bidi.Isolate(release)));
+        }
 
         var rate = _services.Client.RateLimit;
         parts.Add(Strings.Format(Ar.Status.RateLimit, NumberText.Format(rate.Remaining), NumberText.Format(rate.Limit)));
@@ -420,7 +598,7 @@ public partial class ShellView : UserControl, ILayoutRegions
 
         if (key == Key.L && (modifiers & ModifierKeys.Control) == ModifierKeys.Control)
         {
-            Navigate(Sections[7]);
+            NavigateTo(ScreenIds.ErrorLog);
             e.Handled = true;
             return;
         }

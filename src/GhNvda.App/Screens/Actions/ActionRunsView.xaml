@@ -1,0 +1,62 @@
+<UserControl x:Class="GhNvda.App.Screens.Actions.ActionRunsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GhNvda.App.Controls"
+             PreviewKeyDown="OnPreviewKeyDown"
+             FlowDirection="RightToLeft"
+             Language="ar-SY">
+    <!--
+        The workflow runs of one repository. Tab order: refresh, the list, the load-more button, then the
+        status line. Each row is one sentence: workflow, run number, state in words, branch and start.
+    -->
+    <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Name="TitleText"
+                   AutomationProperties.HeadingLevel="Level1"
+                   FontSize="20"
+                   TextWrapping="Wrap" />
+
+        <TextBlock x:Name="RepositoryLineText"
+                   Grid.Row="1"
+                   Margin="0,4,0,0"
+                   TextWrapping="Wrap" />
+
+        <StackPanel Grid.Row="2" Margin="0,8,0,0" Orientation="Horizontal">
+            <Button x:Name="RefreshButton" Padding="12,6" TabIndex="0" />
+        </StackPanel>
+
+        <controls:ReadOnlyTextPane x:Name="StatusPane"
+                                   Grid.Row="3"
+                                   Margin="0,8,0,8"
+                                   MinHeight="44"
+                                   MaxHeight="90"
+                                   TabIndex="3"
+                                   AutomationProperties.LiveSetting="Polite" />
+
+        <ListBox x:Name="RunList"
+                 Grid.Row="4"
+                 SelectionMode="Single"
+                 TabIndex="1"
+                 ScrollViewer.CanContentScroll="True"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 VirtualizingPanel.IsVirtualizing="True"
+                 VirtualizingPanel.VirtualizationMode="Recycling"
+                 VirtualizingPanel.ScrollUnit="Item" />
+
+        <Button x:Name="MoreButton"
+                Grid.Row="5"
+                Margin="0,8,0,0"
+                Padding="12,6"
+                HorizontalAlignment="Right"
+                TabIndex="2"
+                Visibility="Collapsed" />
+    </Grid>
+</UserControl>

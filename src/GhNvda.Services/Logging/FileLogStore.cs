@@ -7,7 +7,8 @@ using GhNvda.Contracts.Models;
 namespace GhNvda.Services.Logging;
 
 /// <summary>
-/// The app's log: one JSON line per entry, one file per day, seven days kept, in the user's AppData.
+/// The app's log: one JSON line per entry, one file per day, seven days kept unless the user chose
+/// another number in the settings screen, in the user's AppData.
 /// It is both the writer (<see cref="IAppLogger"/>) and the reader (<see cref="IErrorLogReader"/>) the
 /// in-app log screen uses, so what the user reads is exactly what was written.
 ///
@@ -17,19 +18,33 @@ namespace GhNvda.Services.Logging;
 /// </summary>
 public sealed class FileLogStore : IAppLogger, IErrorLogReader
 {
-    private const int RetentionDays = 7;
+    /// <summary>How many days of files are kept when the caller does not say: the same default the settings use.</summary>
+    public const int DefaultRetentionDays = 7;
+
     private const string FilePattern = "app-*.jsonl";
     private const string FilePrefix = "app-";
     private const string FileExtension = ".jsonl";
 
     private readonly object _writeLock = new();
     private readonly string _directory;
+    private readonly int _retentionDays;
     private long _sequence;
 
     /// <summary>Creates the store in one folder, creating it when missing and dropping files older than seven days.</summary>
     public FileLogStore(string directory)
+        : this(directory, DefaultRetentionDays)
+    {
+    }
+
+    /// <summary>
+    /// Creates the store in one folder and drops the files older than the number of days the user chose.
+    /// The retention is read once, at startup, which is why the settings screen says a new number takes
+    /// effect on the next run.
+    /// </summary>
+    public FileLogStore(string directory, int retentionDays)
     {
         _directory = directory;
+        _retentionDays = Math.Clamp(retentionDays, 1, 365);
 
         try
         {
@@ -213,7 +228,7 @@ public sealed class FileLogStore : IAppLogger, IErrorLogReader
 
     private void DeleteExpiredFiles()
     {
-        var cutoff = DateTime.UtcNow.AddDays(-RetentionDays);
+        var cutoff = DateTime.UtcNow.AddDays(-_retentionDays);
 
         foreach (var file in Directory.GetFiles(_directory, FilePattern))
         {

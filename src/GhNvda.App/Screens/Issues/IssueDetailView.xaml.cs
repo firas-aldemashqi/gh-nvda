@@ -5,11 +5,13 @@ using System.Windows.Input;
 using GhNvda.App.Controls;
 using GhNvda.App.Shell;
 using GhNvda.Contracts.Abstractions;
+using GhNvda.Contracts.Formatting;
 using GhNvda.Contracts.Localization;
 using GhNvda.Contracts.Logging;
 using GhNvda.Contracts.Models;
 using GhNvda.Contracts.Navigation;
 using GhNvda.Services.Issues;
+using GhNvda.Services.Profiles;
 
 namespace GhNvda.App.Screens.Issues;
 
@@ -41,6 +43,13 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
         AutomationProperties.SetName(BodyPane, Ar.Issue.View.Body.Title);
         AutomationProperties.SetName(CommentList, Ar.Issue.View.Comments.Title);
         AutomationProperties.SetName(CommentBodyPane, Ar.Issue.Detail.Comment.Body);
+
+        // The author is the user this screen shows, so this is where it links to a profile. It stays
+        // disabled until an issue has loaded, because it acts on the issue's author.
+        AuthorProfileButton.Content = Ar.Issue.View.Action.Author;
+        AutomationProperties.SetName(AuthorProfileButton, Ar.Issue.View.Action.Author);
+        AuthorProfileButton.IsEnabled = false;
+        AuthorProfileButton.Click += (_, _) => OpenAuthorProfile();
 
         CommentList.SelectionChanged += OnCommentSelected;
     }
@@ -108,6 +117,7 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
     private async Task ReloadAsync(CancellationToken ct)
     {
         MetadataPane.SetReadableText(Ar.Issue.View.Loading);
+        AuthorProfileButton.IsEnabled = false;
         BodyPane.SetReadableText(string.Empty);
         CommentList.Items.Clear();
         CommentBodyPane.SetReadableText(string.Empty);
@@ -159,6 +169,7 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
 
         HeadingText.Text = detail.Title;
         MetadataPane.SetReadableText(string.Join(Environment.NewLine, IssueText.MetadataLines(detail)));
+        AuthorProfileButton.IsEnabled = !string.IsNullOrWhiteSpace(detail.AuthorLogin);
         BodyPane.SetReadableText(string.IsNullOrWhiteSpace(detail.Body) ? Ar.Issue.View.Body.Empty : detail.Body!);
 
         CommentList.Items.Clear();
@@ -188,6 +199,7 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
     private void ShowNotFound()
     {
         _detail = null;
+        AuthorProfileButton.IsEnabled = false;
         CommentList.Items.Clear();
         CommentList.Visibility = Visibility.Collapsed;
         CommentBodyPane.SetReadableText(string.Empty);
@@ -196,6 +208,24 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
         AnnouncementRequested?.Invoke(
             this,
             new AnnouncementRequest(Ar.Issue.View.Error.NotFound, AnnouncementPriority.Assertive));
+    }
+
+    /// <summary>Opens the profile of the account that opened this issue.</summary>
+    private void OpenAuthorProfile()
+    {
+        if (_detail is null || string.IsNullOrWhiteSpace(_detail.AuthorLogin))
+        {
+            return;
+        }
+
+        var login = _detail.AuthorLogin;
+        var entry = new NavigationEntry(
+            ScreenIds.Profile,
+            ShellRegionId.List,
+            ProfileText.Heading(login),
+            new ProfileParameter(login));
+
+        _ = _context.Navigate(entry);
     }
 
     private void OnCommentSelected(object sender, SelectionChangedEventArgs e)
@@ -219,6 +249,10 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
     }
 
     /// <summary>One comment row: its header as the accessible name, its body shown in the pane below.</summary>
+    /// <summary>
+    /// One comment as a row: the author as the title, when it was written as the metadata, and the whole
+    /// sentence the reader hears. The body itself is in the pane under the list, so the row stays short.
+    /// </summary>
     private sealed class CommentRow
     {
         private readonly string _header;
@@ -227,9 +261,22 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
         {
             _header = header;
             Comment = comment;
+
+            Title = Bidi.Isolate(comment.AuthorLogin);
+            Metadata = Bidi.Isolate(DateText.Format(comment.CreatedAt));
+            Badges = Array.Empty<string>();
+            Spoken = header;
         }
 
         public IssueComment Comment { get; }
+
+        public string Title { get; }
+
+        public string Metadata { get; }
+
+        public IReadOnlyList<string> Badges { get; }
+
+        public string Spoken { get; }
 
         public override string ToString() => _header;
     }

@@ -87,7 +87,7 @@ dotnet build GhNvda.sln -p:EnableWindowsTargeting=true
 powershell -File tools\make-release.ps1
 ```
 
-السكربت بينشر التطبيق framework-dependent، وبينسخ الـruntime اللي معه، وبيزبّط التنين جوّا المنصّب كمورد مضمّن، وبيسيب الملف الواحد بمجلد `dist\`. وبتقدر تجرّب المنصّب بلا إصدار كامل إذا حطيت مجلد `payload` (فيه `app\` و`runtime\`) جنب الـexe.
+السكربت بينشر التطبيق framework-dependent، وبينسخ الـruntime اللي معه، وبيزبّط التنين `payload.zip` بجذر الريبو، وبينشر المنصّب كملف واحد self-contained مع ضغط، فبيصير الـpayload والـruntime جوّا الـexe الواحد. وبيسيب `dist\GhNvda-Setup-<version>-win-x64.exe`، وبيفشل إذا الملف أقل من 40 ميغا — لأن هيك بيبيّن الـpayload الناقص أو البناء بلا نشر. وبتقدر تجرّب المنصّب بلا إصدار كامل إذا حطيت مجلد `payload` (فيه `app\` و`runtime\`) جنب الـexe.
 
 المنصّب بيطلب صلاحيات المدير (بالمانيفست)، وبيبني التطبيق بـ `C:\Program Files\GhNvda`، وبيضيف اختصار بقائمة ابدأ واختصار على سطح المكتب، وبيكتب مدخل إزالة التثبيت تحت `HKLM`. ما بيلمس `%LOCALAPPDATA%\GhNvda` أبداً، يعني الإعدادات والسجل بيضلّوا بعد أي إعادة تثبيت.
 
@@ -172,8 +172,11 @@ falls back to inside itself, so there is nothing to extract by hand and nothing 
 powershell -File tools\make-release.ps1
 ```
 
-The script publishes the framework-dependent app, copies the runtime it carries, zips both into the
-installer as an embedded resource, and leaves the single executable in `dist\`. To try the installer
+The script publishes the framework-dependent app, copies the runtime it carries, zips both into
+`payload.zip` at the repository root, and **publishes** the installer as a self-contained single file with
+compression, so the payload and the runtime are inside the one executable. It leaves
+`dist\GhNvda-Setup-<version>-win-x64.exe` and fails if that file is under 40 MB, which is what a missing
+payload or a plain build looks like. To try the installer
 without a release build, put a `payload` folder (`app\` and `runtime\`) beside the built exe and run it.
 
 The installer asks for elevation (its manifest is `requireAdministrator`), copies the app to `C:\Program Files\GhNvda`, adds a Start menu shortcut and a desktop shortcut, and writes the uninstall entry under `HKLM\...\Uninstall\GhNvda`. It never touches `%LOCALAPPDATA%\GhNvda`, so settings and logs survive a reinstall.
@@ -212,6 +215,19 @@ The repository list loads the account's repositories from GitHub. `Enter` on a r
 ### Where state lives
 
 `%LOCALAPPDATA%\GhNvda\logs\app-YYYYMMDD.jsonl` (seven days, tokens redacted, readable inside the app) and `%LOCALAPPDATA%\GhNvda\settings.json`.
+
+### When the app will not start
+
+Run it with the diagnostic switch:
+
+```
+"C:\Program Files\GhNvda\GhNvda.App.exe" --diagnose
+```
+
+It writes `%LOCALAPPDATA%\GhNvda\logs\diagnostics.txt` without opening a window: the application folder,
+which files are present or missing, the runtimeconfig it runs on, the desktop runtimes found, and a verdict.
+Every start also appends a line to `startup-marker.txt`, and a failure before the window appears is written
+to `startup-failure.txt` in the same folder and shown as an Arabic dialog.
 
 ### When the build fails
 
@@ -288,13 +304,15 @@ and on Linux alike.
 
 ## حالة الشجرة / Where this tree stands
 
-Both halves are in one tree now: sign-in and the API client, and the repository, issue-list and
-issue-detail screens. The Arabic catalog holds 486 keys, generated into `Ar.g.cs` and `ArKeys.g.cs` by
-`tools/generate-ar.py`; its validator is green, and `StringCatalogTests` proves the catalog and the
-generated constants agree key for key.
+Everything is in one tree now: sign-in and the API client; the repository, issue-list and issue-detail
+screens; the accounts panel; the code, commit and Actions screens; the release list and detail with the
+release-file download; the notification inbox with its Windows notifications; the settings screen; and
+the profile screen with its three entry points. The Arabic catalog holds 829 keys, generated into
+`Ar.g.cs` and `ArKeys.g.cs` by `tools/generate-ar.py`; its validator is green, and `StringCatalogTests`
+proves the catalog and the generated constants agree key for key.
 
 `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true` reports 0 warnings and
-0 errors, and `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj` runs 185 tests, all passing.
+0 errors, and `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj` runs 441 tests, all passing.
 
 What that does not prove: the app has never run on this machine (no Windows desktop), DPAPI has never
 executed, and nothing has been tried against the live GitHub API. NOTES.md section 13 lists the merge
@@ -303,9 +321,9 @@ decisions and the rest of what is unverified.
 ### بالعربي
 
 الشطرين صاروا شجرة وحدة: تسجيل الدخول وطبقة الـ API، وشاشات المستودعات وقائمة البلاغات وتفاصيل البلاغ.
-كتالوج النصوص فيه 486 مفتاح، ومولّد من `Resources/strings.ar.json` عبر `tools/generate-ar.py`، وفاحصه
+كتالوج النصوص فيه 829 مفتاح، ومولّد من `Resources/strings.ar.json` عبر `tools/generate-ar.py`، وفاحصه
 أخضر، واختبارات الكتالوج بتتأكد إنه كل مفتاح بالملف إله ثابت مولّد وبالعكس.
 
-البناء بـ `-warnaserror` بيطلع صفر تحذيرات وصفر أخطاء، والاختبارات 185 كلها ناجحة. بس التطبيق ما اشتغل
+البناء بـ `-warnaserror` بيطلع صفر تحذيرات وصفر أخطاء، والاختبارات 441 كلها ناجحة. بس التطبيق ما اشتغل
 هون (ما في ويندوز)، وDPAPI ما اشتغل، وما انبعت ولا طلب حقيقي على GitHub. القسم 13 من NOTES.md فيه قرارات
 الدمج وكل اللي لسا بدو تحقق.

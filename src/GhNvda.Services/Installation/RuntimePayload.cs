@@ -113,12 +113,18 @@ public static class RuntimePayload
 
     /// <summary>
     /// Rewrites the app's own runtimeconfig for the runtime that will actually be used, keeping everything
-    /// the SDK wrote: the target framework, the config properties, anything a later SDK adds. Only the
-    /// framework entry changes, and its version comes from the runtime being described.
+    /// the SDK wrote: the target framework, the config properties, and every framework entry.
     ///
-    /// <paramref name="carry"/> true means the runtime sits in the app's folder, so the framework is
-    /// declared as included; false means it is borrowed from the machine, so it stays a framework
-    /// reference. Returns null when the text is not a runtimeconfig this can rewrite.
+    /// A WPF app on .NET 10 does not publish a single <c>framework</c>: it publishes
+    /// <c>frameworks</c>, an array with <c>Microsoft.NETCore.App</c> and <c>Microsoft.WindowsDesktop.App</c>.
+    /// A rewrite that adds a singular <c>framework</c> next to that array produces a file the host refuses
+    /// outright ("Both 'framework' and 'frameworks' properties are present"), and a WinExe that exits before
+    /// its window with nothing on screen. So the shape is read, not assumed, and only the desktop entry's
+    /// version changes.
+    ///
+    /// <paramref name="carry"/> true means the runtime sits in the app's folder, so the entries become
+    /// <c>includedFrameworks</c>; false keeps them a framework reference for the runtime on the machine.
+    /// Returns null when the text is not a runtimeconfig this can rewrite.
     /// </summary>
     public static string? RewriteForRuntime(string runtimeConfigJson, string frameworkVersion, bool carry)
     {
@@ -137,21 +143,45 @@ public static class RuntimePayload
                 return null;
             }
 
-            var entry = new JsonObject
+            var entries = FrameworkEntries(options);
+
+            if (entries.Count == 0)
             {
-                ["name"] = DotnetDesktopRuntime.FrameworkName,
-                ["version"] = frameworkVersion,
-            };
+                return null;
+            }
+
+            var rewritten = new JsonArray();
+
+            foreach (var entry in entries)
+            {
+                var name = entry["name"]?.GetValue<string>() ?? string.Empty;
+                var version = string.Equals(name, DotnetDesktopRuntime.FrameworkName, StringComparison.Ordinal)
+                    ? frameworkVersion
+                    : entry["version"]?.GetValue<string>() ?? frameworkVersion;
+
+                rewritten.Add(new JsonObject
+                {
+                    ["name"] = name,
+                    ["version"] = version,
+                });
+            }
+
+            // Exactly one of the three shapes may be present, or the host refuses the file.
+            options.Remove("framework");
+            options.Remove("frameworks");
+            options.Remove("includedFrameworks");
 
             if (carry)
             {
-                options.Remove("framework");
-                options["includedFrameworks"] = new JsonArray(entry);
+                options["includedFrameworks"] = rewritten;
+            }
+            else if (rewritten.Count == 1)
+            {
+                options["framework"] = rewritten[0]!.DeepClone();
             }
             else
             {
-                options.Remove("includedFrameworks");
-                options["framework"] = entry;
+                options["frameworks"] = rewritten;
             }
 
             return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
@@ -160,6 +190,184 @@ public static class RuntimePayload
         {
             return null;
         }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Catalog key: a config that describes the runtime in more than one way.</summary>
+    public const string BothShapesKey = "Install.Runtime.ConfigBothShapes";
+
+    /// <summary>Catalog key: a config this code cannot read at all.</summary>
+    public const string UnreadableConfigKey = "Install.Runtime.ConfigUnreadable";
+
+    /// <summary>Catalog key: a config that never names the desktop framework the app draws its windows with.</summary>
+    public const string WrongFrameworkKey = "Install.Runtime.ConfigWrongFramework";
+
+    /// <summary>Catalog key: a config naming a version other than the one being described.</summary>
+    public const string WrongVersionKey = "Install.Runtime.ConfigWrongVersion";
+
+    /// <summary>Catalog key: a config naming a framework version the machine does not have.</summary>
+    public const string UnavailableKey = "Install.Runtime.ConfigNotAvailable";
+
+    /// <summary>
+    /// Checks a runtimeconfig against the schema the host enforces, before anything is written with it.
+    ///
+    /// The host accepts exactly one way of describing the runtime per file. A file with both a singular
+    /// <c>framework</c> and a plural <c>frameworks</c> is refused outright, and a WinExe that is refused
+    /// exits before its first window: the app installs and never appears. So the written file is parsed
+    /// back here and every condition the host applies is asserted, and a file that fails is never written.
+    ///
+    /// <paramref name="expectedVersion"/> is the version the file is meant to describe: when it is given,
+    /// the desktop entry has to name exactly that. <paramref name="installed"/> maps framework names to the
+    /// versions on the machine; when it is given, every entry has to be satisfiable by one of them.
+    /// <paramref name="requiredMajor"/> is used instead when there is no single expected version, as for a
+    /// self-contained layout, where the folder decides.
+    /// </summary>
+    public static RuntimeConfigCheck Check(
+        string? runtimeConfigJson,
+        string? expectedVersion = null,
+        IReadOnlyDictionary<string, IReadOnlyList<Version>>? installed = null,
+        int? requiredMajor = null)
+    {
+        if (string.IsNullOrWhiteSpace(runtimeConfigJson))
+        {
+            return RuntimeConfigCheck.Fail(UnreadableConfigKey);
+        }
+
+        JsonObject options;
+
+        try
+        {
+            if (JsonNode.Parse(runtimeConfigJson) is not JsonObject root
+                || root["runtimeOptions"] is not JsonObject runtimeOptions)
+            {
+                return RuntimeConfigCheck.Fail(UnreadableConfigKey);
+            }
+
+            options = runtimeOptions;
+        }
+        catch (JsonException)
+        {
+            return RuntimeConfigCheck.Fail(UnreadableConfigKey);
+        }
+
+        var shapes = new[] { "framework", "frameworks", "includedFrameworks" }
+            .Count(key => options[key] is not null);
+
+        if (shapes > 1)
+        {
+            return RuntimeConfigCheck.Fail(BothShapesKey);
+        }
+
+        if (shapes == 0)
+        {
+            return RuntimeConfigCheck.Fail(UnreadableConfigKey);
+        }
+
+        var entries = FrameworkEntries(options);
+
+        if (entries.Count == 0)
+        {
+            return RuntimeConfigCheck.Fail(UnreadableConfigKey);
+        }
+
+        var described = new List<(string Name, Version Version)>(entries.Count);
+
+        foreach (var entry in entries)
+        {
+            var name = entry["name"]?.GetValue<string>();
+            var versionText = entry["version"]?.GetValue<string>();
+
+            if (string.IsNullOrWhiteSpace(name)
+                || string.IsNullOrWhiteSpace(versionText)
+                || !Version.TryParse(versionText, out var version))
+            {
+                return RuntimeConfigCheck.Fail(UnreadableConfigKey);
+            }
+
+            described.Add((name, version));
+        }
+
+        var desktop = described.Where(entry => string.Equals(entry.Name, DotnetDesktopRuntime.FrameworkName, StringComparison.Ordinal)).ToList();
+
+        if (desktop.Count != 1)
+        {
+            return RuntimeConfigCheck.Fail(WrongFrameworkKey);
+        }
+
+        var desktopVersion = desktop[0].Version;
+
+        if (expectedVersion is not null)
+        {
+            if (!Version.TryParse(expectedVersion, out var expected))
+            {
+                throw new ArgumentException("a runtime version must be a real version, not '" + expectedVersion + "'", nameof(expectedVersion));
+            }
+
+            if (desktopVersion != expected)
+            {
+                return new RuntimeConfigCheck(false, WrongVersionKey, DotnetDesktopRuntime.FrameworkName, Format(desktopVersion), shapes, described.Count);
+            }
+        }
+        else if (requiredMajor is not null && desktopVersion.Major != requiredMajor)
+        {
+            return new RuntimeConfigCheck(false, WrongVersionKey, DotnetDesktopRuntime.FrameworkName, Format(desktopVersion), shapes, described.Count);
+        }
+
+        if (installed is not null)
+        {
+            foreach (var entry in described)
+            {
+                if (!Satisfied(entry.Name, entry.Version, installed))
+                {
+                    return new RuntimeConfigCheck(false, UnavailableKey, entry.Name, Format(entry.Version), shapes, described.Count);
+                }
+            }
+        }
+
+        return new RuntimeConfigCheck(true, null, DotnetDesktopRuntime.FrameworkName, Format(desktopVersion), shapes, described.Count);
+    }
+
+    /// <summary>
+    /// Whether an installed framework can satisfy a request for a version: the host rolls forward inside a
+    /// major and minor, so any installed version of the same major and minor that is at least the request
+    /// runs it. Nothing else does.
+    /// </summary>
+    private static bool Satisfied(string name, Version requested, IReadOnlyDictionary<string, IReadOnlyList<Version>> installed)
+    {
+        if (!installed.TryGetValue(name, out var versions) || versions is null)
+        {
+            return false;
+        }
+
+        return versions.Any(version =>
+            version.Major == requested.Major && version.Minor == requested.Minor && version >= requested);
+    }
+
+    /// <summary>
+    /// The framework entries a runtimeconfig declares, whatever shape it uses: the array form a WPF app
+    /// publishes, the single entry form, or the included form of a self-contained publish.
+    /// </summary>
+    public static IReadOnlyList<JsonObject> FrameworkEntries(JsonObject runtimeOptions)
+    {
+        ArgumentNullException.ThrowIfNull(runtimeOptions);
+
+        foreach (var key in new[] { "frameworks", "includedFrameworks", "framework" })
+        {
+            if (runtimeOptions[key] is JsonArray array)
+            {
+                return array.OfType<JsonObject>().ToList();
+            }
+
+            if (runtimeOptions[key] is JsonObject single)
+            {
+                return new[] { single };
+            }
+        }
+
+        return Array.Empty<JsonObject>();
     }
 
     private static void RequireVersion(string version)
@@ -173,4 +381,15 @@ public static class RuntimePayload
     /// <summary>The version as the runtimeconfig writes it, or empty when there is none.</summary>
     public static string Format(Version? version) =>
         version is null ? string.Empty : version.ToString(3);
+}
+
+/// <summary>
+/// What a runtimeconfig check found: whether the file can be written, and when it cannot, the catalog key
+/// of the Arabic sentence that says why. The version and the number of descriptions are kept so a test can
+/// assert the file names what it should.
+/// </summary>
+public sealed record RuntimeConfigCheck(bool IsValid, string? ErrorKey, string? FrameworkName, string? FrameworkVersion, int ShapeCount, int EntryCount)
+{
+    /// <summary>A file the host would refuse, with the key of the sentence that says why.</summary>
+    public static RuntimeConfigCheck Fail(string errorKey) => new(false, errorKey, null, null, 0, 0);
 }

@@ -272,6 +272,258 @@ public class InstallerRuntimeTests
     }
 
     [Fact]
+    public void AConfigThatDescribesTheRuntimeTwoWaysIsRefused()
+    {
+        // The installed file, verbatim: the published array, plus the singular entry v0.2.1 added beside it.
+        const string both = """
+        {
+          "runtimeOptions": {
+            "tfm": "net10.0",
+            "frameworks": [
+              { "name": "Microsoft.NETCore.App", "version": "10.0.0" },
+              { "name": "Microsoft.WindowsDesktop.App", "version": "10.0.0" }
+            ],
+            "configProperties": { "System.Runtime.Serialization.EnableUnsafeBinaryFormatterSerialization": false },
+            "framework": { "name": "Microsoft.WindowsDesktop.App", "version": "10.0.16" }
+          }
+        }
+        """;
+
+        var check = RuntimePayload.Check(both, "10.0.16");
+
+        Assert.False(check.IsValid);
+        Assert.Equal(RuntimePayload.BothShapesKey, check.ErrorKey);
+        Assert.True(Catalog().ContainsKey(RuntimePayload.BothShapesKey));
+    }
+
+    [Fact]
+    public void TheBorrowPathOnAMachineWith10016WritesAConfigNaming10016()
+    {
+        // His machine: 10.0.16 of both frameworks. The file the borrow path writes has to name the version
+        // that is really there, in one description only, and pass the same check the install runs.
+        var installed = Installed(
+            ("Microsoft.NETCore.App", new Version(10, 0, 16)),
+            ("Microsoft.WindowsDesktop.App", new Version(10, 0, 16)));
+
+        var written = RuntimePayload.RewriteForRuntime(WpfRuntimeConfig, "10.0.16", carry: false);
+
+        Assert.NotNull(written);
+
+        var check = RuntimePayload.Check(written!, "10.0.16", installed);
+
+        Assert.True(check.IsValid, "the borrow path wrote a config the check refuses: " + check.ErrorKey);
+        Assert.Equal("10.0.16", check.FrameworkVersion);
+        Assert.Equal(1, check.ShapeCount);
+        Assert.Equal(2, check.EntryCount);
+
+        using var document = System.Text.Json.JsonDocument.Parse(written!);
+        var options = document.RootElement.GetProperty("runtimeOptions");
+
+        Assert.Equal("10.0.16", options.GetProperty("frameworks")[1].GetProperty("version").GetString());
+        Assert.False(options.TryGetProperty("framework", out _));
+    }
+
+    [Fact]
+    public void AConfigNamingAVersionTheMachineDoesNotHaveIsRefused()
+    {
+        // A patch the machine does not have is an app that installs and does not start, so the file is
+        // refused and the install stops with the sentence instead of writing it.
+        var installed = Installed(
+            ("Microsoft.NETCore.App", new Version(10, 0, 6)),
+            ("Microsoft.WindowsDesktop.App", new Version(10, 0, 6)));
+
+        // The file names 10.0.16, which is the version being described, but the machine only has 10.0.6.
+        var written = RuntimePayload.RewriteForRuntime(WpfRuntimeConfig, "10.0.16", carry: false);
+
+        Assert.NotNull(written);
+
+        var check = RuntimePayload.Check(written!, "10.0.16", installed);
+
+        Assert.False(check.IsValid);
+        Assert.Equal(RuntimePayload.UnavailableKey, check.ErrorKey);
+        Assert.True(Catalog().ContainsKey(RuntimePayload.UnavailableKey));
+    }
+
+    [Fact]
+    public void AConfigThatNamesNoDesktopFrameworkIsRefused()
+    {
+        const string coreOnly = """
+        { "runtimeOptions": { "tfm": "net10.0", "framework": { "name": "Microsoft.NETCore.App", "version": "10.0.16" } } }
+        """;
+
+        var check = RuntimePayload.Check(coreOnly, "10.0.16");
+
+        Assert.False(check.IsValid);
+        Assert.Equal(RuntimePayload.WrongFrameworkKey, check.ErrorKey);
+        Assert.True(Catalog().ContainsKey(RuntimePayload.WrongFrameworkKey));
+
+        // No framework description at all, and a file that is not one, are refused the same way.
+        Assert.Equal(RuntimePayload.UnreadableConfigKey, RuntimePayload.Check("""{ "runtimeOptions": { "tfm": "net10.0" } }""", "10.0.16").ErrorKey);
+        Assert.Equal(RuntimePayload.UnreadableConfigKey, RuntimePayload.Check("not json", "10.0.16").ErrorKey);
+        Assert.Equal(RuntimePayload.UnreadableConfigKey, RuntimePayload.Check("", "10.0.16").ErrorKey);
+        Assert.True(Catalog().ContainsKey(RuntimePayload.UnreadableConfigKey));
+    }
+
+    [Fact]
+    public void AConfigNamingAnotherVersionThanTheOneDescribedIsRefused()
+    {
+        var check = RuntimePayload.Check(WpfRuntimeConfig, "10.0.21");
+
+        Assert.False(check.IsValid);
+        Assert.Equal(RuntimePayload.WrongVersionKey, check.ErrorKey);
+        Assert.True(Catalog().ContainsKey(RuntimePayload.WrongVersionKey));
+    }
+
+    [Fact]
+    public void TheCarriedConfigPassesTheSameCheck()
+    {
+        var carried = RuntimePayload.RewriteForRuntime(WpfRuntimeConfig, "10.0.16", carry: true);
+
+        Assert.NotNull(carried);
+
+        var check = RuntimePayload.Check(carried!, requiredMajor: 10);
+
+        Assert.True(check.IsValid, "the carry path wrote a config the check refuses: " + check.ErrorKey);
+
+        // A carried config naming another major is refused: the folder cannot satisfy it.
+        var wrongMajor = RuntimePayload.Check(carried!, requiredMajor: 11);
+
+        Assert.False(wrongMajor.IsValid);
+        Assert.Equal(RuntimePayload.WrongVersionKey, wrongMajor.ErrorKey);
+    }
+
+    [Fact]
+    public void NoConfigThisCodeWritesCarriesTwoShapes()
+    {
+        // Whatever shape goes in comes out with exactly one way of describing the runtime.
+        var inputs = new[]
+        {
+            WpfRuntimeConfig,
+            """{ "runtimeOptions": { "tfm": "net10.0", "framework": { "name": "Microsoft.WindowsDesktop.App", "version": "10.0.0" } } }""",
+            """{ "runtimeOptions": { "tfm": "net10.0", "includedFrameworks": [ { "name": "Microsoft.WindowsDesktop.App", "version": "10.0.0" } ] } }""",
+        };
+
+        foreach (var input in inputs)
+        {
+            foreach (var carry in new[] { true, false })
+            {
+                var written = RuntimePayload.RewriteForRuntime(input, "10.0.16", carry);
+
+                Assert.NotNull(written);
+
+                using var document = System.Text.Json.JsonDocument.Parse(written!);
+                var options = document.RootElement.GetProperty("runtimeOptions");
+                var shapes = new[] { "framework", "frameworks", "includedFrameworks" }.Count(key => options.TryGetProperty(key, out _));
+
+                Assert.Equal(1, shapes);
+                Assert.True(RuntimePayload.Check(written!, requiredMajor: 10).IsValid);
+            }
+        }
+    }
+
+    [Fact]
+    public void TheInstallerChecksAConfigBeforeItWritesOne()
+    {
+        // The check is worthless after the write: a file the host would refuse must never reach the install
+        // folder, so the engine has to run it before the one place it writes.
+        var source = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "PackagingSource", "InstallEngine.cs"));
+
+        var preparedAt = source.IndexOf("var preparedConfig = PrepareRuntimeConfig(plan)", StringComparison.Ordinal);
+        var writtenAt = source.IndexOf("File.WriteAllText(Path.Combine(target, RuntimeConfigName)", StringComparison.Ordinal);
+        var borrowCheckAt = source.IndexOf("RequireUsable(rewritten", StringComparison.Ordinal);
+        var carryCheckAt = source.IndexOf("RequireUsable(File.ReadAllText(published)", StringComparison.Ordinal);
+
+        Assert.True(borrowCheckAt > 0, "the borrow path never checks the config it builds");
+        Assert.True(carryCheckAt > 0, "the carry path never checks the config it keeps");
+        Assert.True(preparedAt > 0, "the install no longer prepares the config before copying");
+        Assert.True(writtenAt > 0, "the engine no longer writes the runtimeconfig where this test expects");
+        Assert.True(preparedAt < writtenAt, "the config is written before it is prepared and checked");
+
+        // One write only, so there is no second path that could skip the check.
+        Assert.Equal(1, Count(source, "File.WriteAllText(Path.Combine(target, RuntimeConfigName)"));
+        Assert.Contains("RuntimePayload.Check(", source, StringComparison.Ordinal);
+    }
+
+    /// <summary>The runtimeconfig a WPF app on .NET 10 actually publishes: two frameworks in an array.</summary>
+    private const string WpfRuntimeConfig = """
+    {
+      "runtimeOptions": {
+        "tfm": "net10.0",
+        "frameworks": [
+          { "name": "Microsoft.NETCore.App", "version": "10.0.0" },
+          { "name": "Microsoft.WindowsDesktop.App", "version": "10.0.0" }
+        ],
+        "configProperties": {
+          "System.Runtime.Serialization.EnableUnsafeBinaryFormatterSerialization": false,
+          "CSWINRT_USE_WINDOWS_UI_XAML_PROJECTIONS": false
+        }
+      }
+    }
+    """;
+
+    [Fact]
+    public void TheBorrowedConfigKeepsTheFrameworksArrayAndOnlyChangesTheDesktopVersion()
+    {
+        // This is the defect that stopped v0.2.1 dead: a rewrite that added a singular "framework" beside
+        // the published "frameworks" array is a file the host refuses, and a WinExe that shows nothing.
+        var borrowed = RuntimePayload.RewriteForRuntime(WpfRuntimeConfig, "10.0.16", carry: false);
+
+        Assert.NotNull(borrowed);
+
+        using var document = System.Text.Json.JsonDocument.Parse(borrowed!);
+        var options = document.RootElement.GetProperty("runtimeOptions");
+
+        Assert.False(options.TryGetProperty("framework", out _), "a singular framework next to frameworks is refused by the host");
+        Assert.False(options.TryGetProperty("includedFrameworks", out _));
+
+        var frameworks = options.GetProperty("frameworks");
+
+        Assert.Equal(2, frameworks.GetArrayLength());
+        Assert.Equal("Microsoft.NETCore.App", frameworks[0].GetProperty("name").GetString());
+        Assert.Equal("Microsoft.WindowsDesktop.App", frameworks[1].GetProperty("name").GetString());
+        Assert.Equal("10.0.16", frameworks[1].GetProperty("version").GetString());
+
+        // Everything else the SDK wrote survives.
+        Assert.Equal("net10.0", options.GetProperty("tfm").GetString());
+        Assert.True(options.GetProperty("configProperties").TryGetProperty("CSWINRT_USE_WINDOWS_UI_XAML_PROJECTIONS", out _));
+    }
+
+    [Fact]
+    public void TheCarriedConfigTurnsTheWholeArrayIntoIncludedFrameworks()
+    {
+        var carried = RuntimePayload.RewriteForRuntime(WpfRuntimeConfig, "10.0.16", carry: true);
+
+        Assert.NotNull(carried);
+
+        using var document = System.Text.Json.JsonDocument.Parse(carried!);
+        var options = document.RootElement.GetProperty("runtimeOptions");
+
+        Assert.False(options.TryGetProperty("framework", out _));
+        Assert.False(options.TryGetProperty("frameworks", out _));
+
+        var included = options.GetProperty("includedFrameworks");
+
+        Assert.Equal(2, included.GetArrayLength());
+        Assert.Equal("Microsoft.WindowsDesktop.App", included[1].GetProperty("name").GetString());
+        Assert.Equal("10.0.16", included[1].GetProperty("version").GetString());
+    }
+
+    [Fact]
+    public void ASingleFrameworkConfigKeepsTheSingleShape()
+    {
+        const string single = """
+        { "runtimeOptions": { "tfm": "net10.0", "framework": { "name": "Microsoft.WindowsDesktop.App", "version": "10.0.0" } } }
+        """;
+
+        var borrowed = RuntimePayload.RewriteForRuntime(single, "10.0.9", carry: false);
+
+        Assert.NotNull(borrowed);
+        Assert.Contains("\"framework\":", borrowed!, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"frameworks\":", borrowed!, StringComparison.Ordinal);
+        Assert.Contains("10.0.9", borrowed!, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void ARuntimeConfigThatIsNotOneIsNotRewrittenIntoNonsense()
     {
         Assert.Null(RuntimePayload.RewriteForRuntime("", "10.0.16", carry: true));
@@ -346,6 +598,30 @@ public class InstallerRuntimeTests
         "{\"runtimeTarget\":{\"name\":\".NETCoreApp,Version=v10.0/win-x64\"},"
         + "\"targets\":{\".NETCoreApp,Version=v10.0/win-x64\":{}},"
         + "\"libraries\":{\"Microsoft.WindowsDesktop.App/" + version + "\":{\"type\":\"package\"}}}";
+
+    /// <summary>How often a fragment appears, so a test can assert there is only one write path.</summary>
+    private static int Count(string text, string fragment)
+    {
+        var count = 0;
+        var at = text.IndexOf(fragment, StringComparison.Ordinal);
+
+        while (at >= 0)
+        {
+            count++;
+            at = text.IndexOf(fragment, at + fragment.Length, StringComparison.Ordinal);
+        }
+
+        return count;
+    }
+
+    /// <summary>The shared frameworks on a machine, in the shape the config check takes.</summary>
+    private static IReadOnlyDictionary<string, IReadOnlyList<Version>> Installed(params (string Name, Version Version)[] entries) =>
+        entries
+            .GroupBy(entry => entry.Name, StringComparer.Ordinal)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<Version>)group.Select(entry => entry.Version).ToList(),
+                StringComparer.Ordinal);
 
     private static Dictionary<string, string> Catalog()
     {

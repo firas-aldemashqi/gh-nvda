@@ -24,8 +24,13 @@ public static class DotnetDesktopRuntime
     public const string SharedFolder = "shared";
 
     /// <summary>
-    /// The roots a machine-wide or per-user .NET installation lives under, most specific first.
-    /// <c>DOTNET_ROOT</c> wins because that is the installation the user pointed the machine at.
+    /// The roots the app's own host will look in, most specific first: <c>DOTNET_ROOT</c> when it is set,
+    /// then the machine-wide install under Program Files.
+    ///
+    /// A per-user .NET under <c>%LOCALAPPDATA%\Microsoft\dotnet</c> is deliberately not searched. It is a
+    /// real installation, but the apphost of a framework-dependent app does not resolve it without
+    /// <c>DOTNET_ROOT</c>, so counting it here would install an app that cannot start: the worst outcome
+    /// available. If the user's runtime lives there, the install carries its own.
     /// </summary>
     public static IReadOnlyList<string> SearchRoots()
     {
@@ -33,7 +38,6 @@ public static class DotnetDesktopRuntime
 
         Add(roots, Environment.GetEnvironmentVariable("DOTNET_ROOT"));
         Add(roots, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet"));
-        Add(roots, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "dotnet"));
         Add(roots, Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "dotnet"));
 
         return roots;
@@ -74,6 +78,50 @@ public static class DotnetDesktopRuntime
         }
 
         return found.OrderByDescending(entry => entry.Item1).ToList();
+    }
+
+    /// <summary>
+    /// Every shared framework on the machine with the versions installed for it, so a runtimeconfig can be
+    /// checked against what is really there instead of against what it asks for. Keys are framework names
+    /// such as <c>Microsoft.NETCore.App</c>; the desktop framework is one of them.
+    /// </summary>
+    public static IReadOnlyDictionary<string, IReadOnlyList<Version>> InstalledFrameworkVersions()
+    {
+        var found = new Dictionary<string, List<Version>>(StringComparer.Ordinal);
+
+        foreach (var root in SearchRoots())
+        {
+            var shared = Path.Combine(root, SharedFolder);
+
+            if (!Directory.Exists(shared))
+            {
+                continue;
+            }
+
+            foreach (var framework in Directory.EnumerateDirectories(shared))
+            {
+                var name = Path.GetFileName(framework);
+
+                if (!found.TryGetValue(name, out var versions))
+                {
+                    versions = new List<Version>();
+                    found[name] = versions;
+                }
+
+                foreach (var directory in Directory.EnumerateDirectories(framework))
+                {
+                    if (Version.TryParse(Path.GetFileName(directory), out var version) && !versions.Contains(version))
+                    {
+                        versions.Add(version);
+                    }
+                }
+            }
+        }
+
+        return found.ToDictionary(
+            entry => entry.Key,
+            entry => (IReadOnlyList<Version>)entry.Value.OrderByDescending(version => version).ToList(),
+            StringComparer.Ordinal);
     }
 
     /// <summary>

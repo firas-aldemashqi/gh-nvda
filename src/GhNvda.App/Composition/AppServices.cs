@@ -1,17 +1,24 @@
 using System.Windows;
 using GhNvda.App.Accessibility;
+using GhNvda.App.Controls;
 using GhNvda.App.Screens;
 using GhNvda.App.Shell;
 using GhNvda.Contracts.Abstractions;
 using GhNvda.Contracts.Logging;
+using GhNvda.Contracts.Models;
 using GhNvda.Contracts.Navigation;
 using GhNvda.Services;
+using GhNvda.Services.Actions;
 using GhNvda.Services.Api;
 using GhNvda.Services.Auth;
+using GhNvda.Services.Code;
 using GhNvda.Services.Credentials;
 using GhNvda.Services.Issues;
 using GhNvda.Services.Logging;
 using GhNvda.Services.Navigation;
+using GhNvda.Services.Notifications;
+using GhNvda.Services.Profiles;
+using GhNvda.Services.Releases;
 using GhNvda.Services.Repositories;
 using GhNvda.Services.Settings;
 
@@ -35,9 +42,14 @@ public sealed class AppServices
         IGitHubClient client,
         IRepositoryService repositories,
         IIssueService issues,
+        IReleaseService releases,
+        IAssetDownloader downloads,
+        INotificationService notifications,
         INavigationService navigation,
         IScreenFactory screens,
         ISignInCoordinator signIn,
+        WindowsToastPublisher toasts,
+        NotificationWatcher watcher,
         ScreenContext screenContext)
     {
         Logger = logger;
@@ -50,9 +62,14 @@ public sealed class AppServices
         Client = client;
         Repositories = repositories;
         Issues = issues;
+        Releases = releases;
+        Downloads = downloads;
+        Notifications = notifications;
         Navigation = navigation;
         Screens = screens;
         SignIn = signIn;
+        Toasts = toasts;
+        Watcher = watcher;
         ScreenContext = screenContext;
     }
 
@@ -86,6 +103,15 @@ public sealed class AppServices
     /// <summary>The issues of one repository and one issue, read through the API client.</summary>
     public IIssueService Issues { get; }
 
+    /// <summary>The releases and tags of one repository, and one release with its files.</summary>
+    public IReleaseService Releases { get; }
+
+    /// <summary>Brings one release file to this machine, reporting bytes as they arrive.</summary>
+    public IAssetDownloader Downloads { get; }
+
+    /// <summary>The notification inbox and the writes that mark it read.</summary>
+    public INotificationService Notifications { get; }
+
     /// <summary>What every screen is handed: the services it reads, navigation and focus recording.</summary>
     public ScreenContext ScreenContext { get; }
 
@@ -98,17 +124,51 @@ public sealed class AppServices
     /// <summary>The sign-in flow the sign-in view drives.</summary>
     public ISignInCoordinator SignIn { get; }
 
+    /// <summary>The Windows notifications, and the event that fires when one is activated.</summary>
+    public WindowsToastPublisher Toasts { get; }
+
+    /// <summary>The background poll that turns a new GitHub notification into a Windows notification.</summary>
+    public NotificationWatcher Watcher { get; }
+
+    /// <summary>
+    /// Starts watching one account's notifications. A demo session is not a GitHub account, so it is not
+    /// watched; a machine without the registered app identity is not watched either, because a toast it
+    /// cannot show is not worth a request.
+    /// </summary>
+    public void StartWatching(AccountInfo account)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+
+        if (string.Equals(account.Login, PlaceholderAuthService.DemoLogin, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        if (!Watcher.CanAnnounce)
+        {
+            return;
+        }
+
+        _ = Watcher.StartAsync(account.Login, CancellationToken.None);
+    }
+
+    /// <summary>Stops the background poll. Called when the app closes.</summary>
+    public void StopWatching() => Watcher.Stop();
+
     /// <summary>Builds everything once. Call it on the UI thread, before the first window.</summary>
     public static AppServices Create()
     {
-        var logger = new FileLogStore(AppPaths.LogDirectory);
-        var runner = new OperationRunner(logger);
+        // The settings file is read first, because three things depend on it before the first window
+        // exists: the log store keeps the number of days the user chose, the token session needs the last
+        // account, and the progress pane speaks its milestones only while that switch is on.
         var settings = new JsonAppSettings(AppPaths.SettingsFile);
+        settings.LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
+
+        var logger = new FileLogStore(AppPaths.LogDirectory, settings.LogRetentionDays);
+        var runner = new OperationRunner(logger);
         var announcer = new UiAutomationAnnouncer(() => Application.Current?.MainWindow);
 
-        // The last signed-in account lives in the settings file and everything that reads the session
-        // needs it before the first window exists. One small file, read here rather than raced.
-        settings.LoadAsync(CancellationToken.None).GetAwaiter().GetResult();
+        ProgressPane.AnnounceMilestones = settings.AnnounceProgress;
 
         // WP1: the token is DPAPI-encrypted, per user, one file per account under %LOCALAPPDATA%.
         var tokens = new ProtectedFileTokenStore(AppPaths.CredentialsDirectory, new DpapiSecretProtector());
@@ -124,12 +184,34 @@ public sealed class AppServices
         var client = new GitHubApiClient(session, runner, logger);
         var repositories = new GitHubRepositoryService(client);
         var issues = new GitHubIssueService(client);
+        var code = new GitHubCodeService(client);
+        var actions = new GitHubActionService(client);
+        var releases = new GitHubReleaseService(client);
+
+        // Downloads go to the user's own Downloads folder, under a GhNvda folder, one subfolder per
+        // repository, so a release file is where a person looks for one afterwards.
+        var downloads = new GitHubAssetDownloader(session, AppPaths.DownloadDirectory);
+
+        var notifications = new GitHubNotificationService(client);
+        var profiles = new GitHubProfileService(client);
+
+        // The Windows notifications: the publisher reads the identity the installer registered and never
+        // writes one, and the watcher announces each new notification once, remembering what it announced
+        // in a small file per account.
+        var toasts = new WindowsToastPublisher(logger);
+        var seen = new FileNotificationSeenStore(AppPaths.NotificationsDirectory);
+        var watcher = new NotificationWatcher(
+            notifications,
+            seen,
+            toasts,
+            logger,
+            () => settings.WindowsNotifications);
 
         var navigation = new NavigationService();
 
         // The screens read the real services, so a signed-in account opens its repositories and their
         // issues. The shell fills in Navigate and RecordFocus the moment it exists.
-        var screenContext = new ScreenContext(runner, logger, logger, repositories, issues);
+        var screenContext = new ScreenContext(runner, logger, logger, repositories, issues, auth, tokens, code, actions, releases, downloads, notifications, settings, toasts, profiles);
         var screens = new ScreenFactory(screenContext);
 
         // The demo session is an inspection hook for the shell, not a sign-in: it stays available so the
@@ -146,9 +228,14 @@ public sealed class AppServices
             client,
             repositories,
             issues,
+            releases,
+            downloads,
+            notifications,
             navigation,
             screens,
             signIn,
+            toasts,
+            watcher,
             screenContext);
     }
 }

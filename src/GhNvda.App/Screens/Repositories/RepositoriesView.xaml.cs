@@ -5,11 +5,13 @@ using System.Windows.Input;
 using GhNvda.App.Controls;
 using GhNvda.App.Shell;
 using GhNvda.Contracts.Abstractions;
+using GhNvda.Contracts.Formatting;
 using GhNvda.Contracts.Localization;
 using GhNvda.Contracts.Logging;
 using GhNvda.Contracts.Models;
 using GhNvda.Contracts.Navigation;
 using GhNvda.Services.Paging;
+using GhNvda.Services.Profiles;
 using GhNvda.Services.Repositories;
 
 namespace GhNvda.App.Screens.Repositories;
@@ -38,6 +40,13 @@ public partial class RepositoriesView : UserControl, IScreen, IFocusTarget
 
         MoreButton.Content = Ar.Repo.List.More;
         AutomationProperties.SetName(MoreButton, Ar.Repo.List.More);
+
+        // The owner's profile is the one place a user appears in this screen, so this is where the app
+        // links to one. It stays disabled until a row is selected, because it acts on the selection.
+        OwnerProfileButton.Content = Ar.Repo.List.Action.Owner;
+        AutomationProperties.SetName(OwnerProfileButton, Ar.Repo.List.Action.Owner);
+        OwnerProfileButton.IsEnabled = false;
+        OwnerProfileButton.Click += (_, _) => OpenOwnerProfile();
 
         RepositoryList.SelectionChanged += OnSelectionChanged;
         RepositoryList.KeyDown += OnListKeyDown;
@@ -221,6 +230,7 @@ public partial class RepositoriesView : UserControl, IScreen, IFocusTarget
         _rows.Reset();
         _rows.IsLoading = true;
         RepositoryList.Items.Clear();
+        OwnerProfileButton.IsEnabled = false;
     }
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -230,8 +240,27 @@ public partial class RepositoriesView : UserControl, IScreen, IFocusTarget
             return;
         }
 
+        OwnerProfileButton.IsEnabled = true;
         ShowStatus(row.ToString());
         _context.RecordFocus(RepositoryText.FocusId(row.Summary));
+    }
+
+    /// <summary>Opens the selected repository's owner profile, which is the user this screen links to.</summary>
+    private void OpenOwnerProfile()
+    {
+        if (RepositoryList.SelectedItem is not RepositoryRow row)
+        {
+            return;
+        }
+
+        var login = row.Summary.OwnerLogin;
+        var entry = new NavigationEntry(
+            ScreenIds.Profile,
+            ShellRegionId.List,
+            ProfileText.Heading(login),
+            new ProfileParameter(login));
+
+        _ = _context.Navigate(entry);
     }
 
     private void OnListKeyDown(object sender, KeyEventArgs e)
@@ -283,13 +312,43 @@ public partial class RepositoriesView : UserControl, IScreen, IFocusTarget
 
     private void ShowStatus(string text) => StatusPane.SetReadableText(text);
 
-    /// <summary>One row. Its text is the sentence a reader hears, so the list needs no template.</summary>
+    /// <summary>
+    /// One row. The visual line is a title, a metadata line and the visibility as a word; the sentence a
+    /// reader hears for the whole row is <see cref="Spoken"/>, and it is the same one the status line shows.
+    /// </summary>
     private sealed class RepositoryRow
     {
-        public RepositoryRow(RepositorySummary summary) => Summary = summary;
+        public RepositoryRow(RepositorySummary summary)
+        {
+            Summary = summary;
+            Title = Bidi.Isolate(summary.FullName);
+
+            var parts = new List<string>
+            {
+                Ar.Repo.List.Column.Updated + " " + Bidi.Isolate(DateText.Format(summary.UpdatedAt)),
+                Strings.Format(Ar.Repo.List.Stars.Count, NumberText.Format(summary.StarCount)),
+            };
+
+            if (!string.IsNullOrWhiteSpace(summary.PrimaryLanguage))
+            {
+                parts.Add(Bidi.Isolate(summary.PrimaryLanguage));
+            }
+
+            Metadata = string.Join(" · ", parts);
+            Badges = new[] { summary.IsPrivate ? Ar.Repo.List.Visibility.Private : Ar.Repo.List.Visibility.Public };
+            Spoken = RepositoryText.Describe(summary);
+        }
 
         public RepositorySummary Summary { get; }
 
-        public override string ToString() => RepositoryText.Describe(Summary);
+        public string Title { get; }
+
+        public string Metadata { get; }
+
+        public IReadOnlyList<string> Badges { get; }
+
+        public string Spoken { get; }
+
+        public override string ToString() => Spoken;
     }
 }

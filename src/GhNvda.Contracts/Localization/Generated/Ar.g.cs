@@ -13,7 +13,7 @@ public static partial class Ar
         public const string Checked = "محدد";
         public const string Collapsed = "مطوي";
         public const string Expanded = "موسّع";
-        public const string ExternalLink = "رابط خارجي، يفتح في المتصفح";
+        public const string ExternalLink = "رابط خارجي يفتح في المتصفح";
         public const string Link = "رابط";
         public const string ReadOnly = "للقراءة فقط";
         public const string Required = "حقل مطلوب";
@@ -35,7 +35,7 @@ public static partial class Ar
             public const string FocusRestored = "تمت العودة إلى موضعك السابق";
             public const string Loaded = "تم تحميل {0} عنصرًا";
             public const string LoadedMore = "تم تحميل {0} عنصرًا إضافيًا";
-            public const string NothingToShow = "لا شيء للعرض";
+            public const string NothingToShow = "لا يوجد ما يُعرض";
             public const string Offline = "انقطع الاتصال بـ GitHub";
             public const string Online = "عاد الاتصال بـ GitHub";
             public const string Refreshed = "تم التحديث";
@@ -72,7 +72,7 @@ public static partial class Ar
         public static class List
         {
             public const string Count = "قائمة {0}، {1} عنصر";
-            public const string Empty = "قائمة فارغة";
+            public const string Empty = "القائمة فارغة";
             public const string Item = "{0}، {1} من {2}";
             public const string Loading = "القائمة قيد التحميل";
         }
@@ -103,6 +103,173 @@ public static partial class Ar
         }
     }
 
+    public static class Accounts
+    {
+        public const string DisplayName = "الاسم: {0}";
+        public const string Empty = "لا يوجد حساب مسجّل على هذا الجهاز.";
+        public const string Hint = "استخدم Tab للانتقال بين الإجراءات";
+        public const string Loaded = "تم تحميل الحساب";
+        public const string Login = "اسم المستخدم: {0}";
+        public const string Repositories = "عدد المستودعات: {0}";
+        public const string SignedIn = "مسجّل الدخول باسم {0}";
+        public const string Title = "الحسابات";
+
+        public static class A11y
+        {
+            public const string Actions = "إجراءات الحساب";
+            public const string Token = "بيانات رمز الوصول";
+        }
+
+        public static class Action
+        {
+            public const string Remove = "إزالة الحساب";
+            public const string ReplaceToken = "استبدال الرمز";
+            public const string SignOut = "تسجيل الخروج";
+        }
+
+        public static class Badge
+        {
+            public const string SignedIn = "مسجّل الدخول";
+        }
+
+        public static class Confirm
+        {
+            public static class Remove
+            {
+                public const string Body = "سيُحذف رمز الوصول لهذا الحساب من الجهاز. بياناتك على GitHub تبقى كما هي.";
+                public const string Title = "إزالة الحساب";
+            }
+        }
+
+        public static class Multi
+        {
+            public const string NotYet = "إضافة حساب ثانٍ غير متاحة في هذه النسخة. تعرض اللوحة قائمة حسابات، فتُضاف الحسابات التالية إليها دون تغيير.";
+        }
+
+        public static class Remove
+        {
+            public const string Done = "أُزيل الحساب من هذا الجهاز.";
+        }
+
+        public static class Replace
+        {
+            public const string Done = "أُزيل الرمز المحفوظ. سجّل الدخول من جديد ليُستبدل.";
+        }
+
+        public static class Section
+        {
+            public const string Actions = "إجراءات الحساب";
+            public const string Current = "الحساب الحالي";
+            public const string Token = "رمز الوصول";
+        }
+
+        public static class SignOut
+        {
+            public const string Done = "تم تسجيل الخروج. سجّل الدخول من جديد للمتابعة.";
+        }
+
+        public static class Token
+        {
+            public const string Expires = "تاريخ الانتهاء: {0}";
+            public const string Hidden = "الرمز محفوظ مشفرًا على هذا الجهاز، ولا يُعرض على الشاشة ولا يُعلن.";
+            public const string Missing = "لا يوجد رمز محفوظ لهذا الحساب.";
+            public const string NoExpiry = "بلا تاريخ انتهاء";
+            public const string NoScopes = "لا نطاقات مسجّلة";
+            public const string Scopes = "نطاقات الصلاحية: {0}";
+        }
+    }
+
+    public static class Action
+    {
+        public static class Conclusion
+        {
+            public const string ActionRequired = "تحتاج إجراءً";
+            public const string Cancelled = "أُلغيت";
+            public const string Failure = "فشلت";
+            public const string Neutral = "اكتملت دون نتيجة";
+            public const string Skipped = "لم تُنفَّذ";
+            public const string Stale = "قديمة";
+            public const string StartupFailure = "تعذر بدؤها";
+            public const string Success = "نجحت";
+            public const string TimedOut = "انتهت مهلتها";
+        }
+
+        public static class List
+        {
+            public const string Loaded = "تم تحميل {0} عملية";
+            public const string LoadedMore = "تم تحميل {0} عملية إضافية";
+            public const string Loading = "جارٍ تحميل عمليات سير العمل";
+            public const string More = "عرض المزيد من العمليات";
+            public const string NoRepository = "لا مستودع محدد. افتح مستودعًا من قائمة المستودعات أولًا.";
+            public const string Repository = "مستودع {0}";
+            public const string Title = "الإجراءات";
+
+            public static class Hint
+            {
+                public const string Open = "اضغط Enter لفتح العملية";
+            }
+
+            public static class Item
+            {
+                public const string A11y = "سير عمل {0}، العملية {1}، {2}، الفرع {3}، بدأت في {4}";
+            }
+        }
+
+        public static class Run
+        {
+            public const string Attempt = "المحاولة {0}";
+            public const string Branch = "الفرع";
+            public const string Commit = "الإيداع {0}";
+            public const string Event = "الحدث";
+            public const string Finished = "انتهت في {0}";
+            public const string Jobs = "المهام";
+            public const string Loaded = "تم تحميل العملية {0}";
+            public const string Loading = "جارٍ تحميل العملية";
+            public const string Metadata = "بيانات العملية";
+            public const string Number = "العملية {0}";
+            public const string Started = "بدأت في {0}";
+            public const string Title = "العملية";
+            public const string Workflow = "سير العمل";
+
+            public static class Error
+            {
+                public const string NotFound = "العملية غير موجودة أو لا تملك صلاحية عرضها.";
+            }
+
+            public static class Hint
+            {
+                public const string Read = "استخدم Tab للتنقل بين أقسام العملية";
+            }
+
+            public static class Job
+            {
+                public const string A11y = "مهمة {0}، {1}";
+            }
+
+            public static class Step
+            {
+                public const string A11y = "خطوة {0}، {1}، {2}";
+            }
+
+            public static class Steps
+            {
+                public const string Empty = "اختر مهمة لعرض خطواتها.";
+                public const string Title = "الخطوات";
+            }
+        }
+
+        public static class State
+        {
+            public const string Completed = "اكتملت";
+            public const string InProgress = "قيد التنفيذ";
+            public const string Pending = "معلّقة";
+            public const string Queued = "في الانتظار";
+            public const string Requested = "في الطلب";
+            public const string Unknown = "بحالة غير معروفة";
+            public const string Waiting = "بانتظار الموافقة";
+        }
+    }
+
     public static class App
     {
         public const string Title = "عميل GitHub";
@@ -110,13 +277,13 @@ public static partial class Ar
 
         public static class About
         {
-            public const string Body = "عميل سطح مكتب لـ GitHub، عربي بالكامل، يعمل مع NVDA.";
+            public const string Body = "تطبيق سطح مكتب لـ GitHub بواجهة عربية، يعمل مع NVDA.";
         }
 
         public static class Demo
         {
-            public const string Banner = "وضع تجريبي: بلا اتصال بـ GitHub.";
-            public const string SignedOut = "وضع تجريبي: ما في حساب مسجّل، فما في بيانات من GitHub. سجّل الدخول لتشوف مستودعاتك وبلاغاتك.";
+            public const string Banner = "وضع تجريبي: دون اتصال بـ GitHub.";
+            public const string SignedOut = "وضع تجريبي: لا يوجد حساب مسجّل، فلا توجد بيانات من GitHub. سجّل الدخول لعرض مستودعاتك وبلاغاتك.";
         }
 
         public static class Menu
@@ -151,16 +318,16 @@ public static partial class Ar
             public const string Forward = "Alt مع السهم الأيمن للتقدم";
             public const string Navigate = "الأسهم للتنقل داخل القوائم";
             public const string Refresh = "F5 لتحديث الشاشة";
-            public const string Regions = "F6 للتنقل بين المناطق";
+            public const string Regions = "F6 للانتقال بين المناطق";
             public const string Title = "اختصارات لوحة المفاتيح";
         }
 
         public static class Status
         {
             public const string Busy = "جارٍ العمل";
-            public const string Offline = "بلا اتصال";
+            public const string Offline = "غير متصل";
             public const string Ready = "جاهز";
-            public const string SignedOut = "غير مسجّل الدخول";
+            public const string SignedOut = "لم يتم تسجيل الدخول";
         }
     }
 
@@ -169,14 +336,14 @@ public static partial class Ar
         public static class Demo
         {
             public const string Button = "دخول تجريبي بلا GitHub";
-            public const string Help = "بيفتح القشرة بلا اتصال. البيانات فاضية، وما في شي بينحفظ.";
+            public const string Help = "يفتح الواجهة دون اتصال. البيانات فارغة، ولا يُحفظ شيء.";
         }
 
         public static class Session
         {
-            public const string Expired = "انتهت الجلسة. سجّل الدخول من جديد.";
+            public const string Expired = "انتهت الجلسة. سجّل الدخول مرة أخرى.";
             public const string Restore = "جارٍ استعادة الجلسة";
-            public const string Restored = "عادت الجلسة للحساب {0}";
+            public const string Restored = "تمت استعادة الجلسة للحساب {0}";
         }
 
         public static class SignIn
@@ -191,7 +358,7 @@ public static partial class Ar
 
             public static class Token
             {
-                public const string Help = "رمز وصول شخصي من GitHub، يبدأ بـ ghp_ أو github_pat_. يُحفظ على هذا الجهاز وحده.";
+                public const string Help = "رمز وصول شخصي من GitHub يبدأ بـ ghp_ أو github_pat_، ويُحفظ على هذا الجهاز فقط.";
                 public const string Label = "الصق رمز الوصول";
                 public const string Required = "الصق الرمز أولًا";
                 public const string Submit = "دخول";
@@ -201,10 +368,129 @@ public static partial class Ar
 
         public static class SignOut
         {
-            public const string Body = "سيُحذف رمز الوصول من هذا الجهاز. مستودعاتك على GitHub لا تتغير.";
+            public const string Body = "سيُحذف رمز الوصول من هذا الجهاز. المستودعات على GitHub لا تتغير.";
             public const string Confirm = "تسجيل الخروج";
             public const string Done = "تم تسجيل الخروج";
             public const string Title = "تسجيل الخروج";
+        }
+    }
+
+    public static class Code
+    {
+        public static class Commit
+        {
+            public const string Added = "الأسطر المضافة";
+            public const string Author = "الكاتب";
+            public const string Date = "وقت الإيداع";
+            public const string Files = "الملفات المتغيرة";
+            public const string Loaded = "تم تحميل الإيداع {0}";
+            public const string Loading = "جارٍ تحميل الإيداع";
+            public const string Message = "رسالة الإيداع";
+            public const string Metadata = "بيانات الإيداع";
+            public const string NoFiles = "لا يعرض GitHub ملفات لهذا الإيداع.";
+            public const string Removed = "الأسطر المحذوفة";
+            public const string Sha = "البصمة";
+            public const string Title = "الإيداع";
+
+            public static class Diff
+            {
+                public const string Empty = "لا يعرض GitHub فرق هذا الملف، لأنه ثنائي أو كبير.";
+                public const string Hint = "أسطر الفرق مرقّمة، وكل سطر يبدأ بعلامة الإضافة أو الحذف";
+                public const string Title = "الفرق";
+            }
+
+            public static class Error
+            {
+                public const string NotFound = "الإيداع غير موجود أو لا تملك صلاحية عرضه.";
+            }
+
+            public static class File
+            {
+                public const string A11y = "ملف {0}، {1}، الأسطر المضافة {2}، الأسطر المحذوفة {3}";
+                public const string Count = "{0} ملف";
+            }
+
+            public static class Hint
+            {
+                public const string Read = "استخدم Tab للتنقل بين أقسام الإيداع";
+            }
+
+            public static class Status
+            {
+                public const string Added = "مضاف";
+                public const string Modified = "معدّل";
+                public const string Removed = "محذوف";
+                public const string Renamed = "منقول";
+                public const string Unknown = "تغيير";
+            }
+        }
+
+        public static class File
+        {
+            public const string Branch = "الفرع";
+            public const string Content = "محتوى الملف";
+            public const string LastCommit = "آخر إيداع {0}، كتبه {1} في {2}";
+            public const string Lines = "عدد الأسطر";
+            public const string Loaded = "تم تحميل الملف {0}";
+            public const string Loading = "جارٍ تحميل الملف";
+            public const string Metadata = "بيانات الملف";
+            public const string NoCommit = "لا يوجد إيداع يخص هذا الملف.";
+            public const string OpenCommit = "عرض تغييرات آخر إيداع";
+            public const string Path = "المسار";
+            public const string Size = "الحجم";
+            public const string Title = "الملف";
+
+            public static class Error
+            {
+                public const string NotFound = "الملف غير موجود في هذا الفرع.";
+            }
+
+            public static class Hint
+            {
+                public const string Read = "استخدم Tab للتنقل بين أقسام الملف";
+            }
+
+            public static class State
+            {
+                public const string Binary = "هذا الملف ثنائي، فلا يعرضه التطبيق.";
+                public const string Empty = "لا يحتوي هذا الملف على نص.";
+                public const string TooLarge = "حجم هذا الملف {0}، وهو أكبر من الحد الذي يعرضه التطبيق.";
+            }
+        }
+
+        public static class Tree
+        {
+            public const string Loaded = "تم تحميل {0} عنصرًا";
+            public const string Loading = "جارٍ تحميل محتويات المسار";
+            public const string NoBranch = "ليس لهذا المستودع فرع افتراضي، فلا يمكن عرض ملفاته.";
+            public const string NoRepository = "لا مستودع محدد. افتح مستودعًا من قائمة المستودعات أولًا.";
+            public const string Path = "المسار {0}";
+            public const string Repository = "مستودع {0}";
+            public const string Root = "جذر المستودع";
+            public const string Title = "الكود";
+            public const string Up = "إلى المجلد الأعلى";
+
+            public static class Error
+            {
+                public const string NotFound = "المسار غير موجود في هذا الفرع.";
+            }
+
+            public static class Hint
+            {
+                public const string Open = "اضغط Enter لفتح العنصر";
+            }
+
+            public static class Item
+            {
+                public const string Directory = "مجلد {0}";
+                public const string File = "ملف {0}";
+                public const string Submodule = "مستودع فرعي {0}";
+            }
+
+            public static class Submodule
+            {
+                public const string NoOpen = "لا يفتح التطبيق المستودعات الفرعية.";
+            }
         }
     }
 
@@ -290,9 +576,9 @@ public static partial class Ar
     {
         public const string Body = "افتح صفحة GitHub في المتصفح وأدخل الرمز الظاهر.";
         public const string Cancel = "إلغاء الدخول";
-        public const string Cancelled = "أُلغيت عملية الدخول";
+        public const string Cancelled = "تم إلغاء الدخول";
         public const string OpenBrowser = "فتح صفحة GitHub";
-        public const string SlowDown = "جارٍ الانتظار قبل محاولة أخرى";
+        public const string SlowDown = "جارٍ الانتظار قبل إعادة المحاولة";
         public const string Title = "تأكيد الدخول";
 
         public static class Code
@@ -305,7 +591,7 @@ public static partial class Ar
 
         public static class Denied
         {
-            public const string Body = "رُفض الطلب من صفحة GitHub. أعد المحاولة إذا أردت.";
+            public const string Body = "تم رفض الطلب من صفحة GitHub. أعد المحاولة.";
             public const string Title = "تم رفض الطلب";
         }
 
@@ -317,14 +603,14 @@ public static partial class Ar
 
         public static class Expired
         {
-            public const string Body = "الرمز صالح خمس عشرة دقيقة. اطلب رمزًا جديدًا للمتابعة.";
+            public const string Body = "صلاحية الرمز خمس عشرة دقيقة. اطلب رمزًا جديدًا للمتابعة.";
             public const string Button = "رمز جديد";
             public const string Title = "انتهت صلاحية الرمز";
         }
 
         public static class Polling
         {
-            public const string Countdown = "يبقى للرمز {0} دقيقة";
+            public const string Countdown = "يتبقى للرمز {0} دقيقة";
             public const string Hint = "يُحدَّث تلقائيًا كل خمس ثوانٍ";
             public const string Status = "بانتظار التأكيد على GitHub";
         }
@@ -353,6 +639,18 @@ public static partial class Ar
     {
         public const string Retry = "إعادة المحاولة";
 
+        public static class Actions
+        {
+            public const string Body = "لم ينفّذ هذا المستودع أي سير عمل بعد.";
+            public const string Title = "لا عمليات";
+        }
+
+        public static class Code
+        {
+            public const string Body = "هذا المسار لا يحتوي على ملفات.";
+            public const string Title = "لا ملفات";
+        }
+
         public static class Filter
         {
             public const string Clear = "إزالة التصفية";
@@ -360,38 +658,49 @@ public static partial class Ar
 
         public static class Issues
         {
-            public const string Body = "لا بلاغات في هذه التصفية.";
-            public const string Title = "لا بلاغات";
+            public const string Body = "لا توجد بلاغات بهذه التصفية.";
+            public const string Title = "لا توجد بلاغات";
         }
 
         public static class NotBuilt
         {
-            public const string Body = "قسم {0} ما بينبنى بهذه الموجة. بيوصله الوكيل المسؤول عنه.";
+            public const string Body = "قسم {0} غير مبني بعد. سيتولاه الوكيل المسؤول عنه.";
             public const string Title = "غير مبني بعد";
         }
 
         public static class Notifications
         {
-            public const string Body = "لا جديد الآن.";
-            public const string Title = "لا إشعارات";
+            public const string Body = "لم يصلك إشعار جديد.";
+            public const string Title = "لا توجد إشعارات";
+        }
+
+        public static class Profile
+        {
+            public const string Repos = "لم يعرض GitHub أي مستودع في هذا القسم";
         }
 
         public static class Releases
         {
             public const string Body = "لم ينشر هذا المستودع أي إصدار بعد.";
-            public const string Title = "لا إصدارات";
+            public const string Title = "لا توجد إصدارات";
         }
 
         public static class Repos
         {
             public const string Body = "أنشئ مستودعًا على GitHub أو انضم إلى مستودع قائم، ثم حدّث القائمة.";
-            public const string Title = "لا مستودعات بعد";
+            public const string Title = "لا توجد مستودعات";
         }
 
         public static class Search
         {
             public const string Body = "جرّب كلمة أخرى أو أزل التصفية.";
-            public const string Title = "لا نتائج";
+            public const string Title = "لا توجد نتائج";
+        }
+
+        public static class Tags
+        {
+            public const string Body = "لم يضع هذا المستودع أي وسم بعد.";
+            public const string Title = "لا وسوم";
         }
     }
 
@@ -407,13 +716,13 @@ public static partial class Ar
         {
             public static class Expired
             {
-                public const string Body = "انتهت صلاحية الرمز. سجّل الدخول من جديد للمتابعة.";
+                public const string Body = "انتهت صلاحية الرمز. سجّل الدخول مرة أخرى للمتابعة.";
                 public const string Title = "انتهت صلاحية الدخول";
             }
 
             public static class Invalid
             {
-                public const string Body = "رفض GitHub الرمز. سجّل الدخول من جديد.";
+                public const string Body = "رفض GitHub الرمز. سجّل الدخول مرة أخرى.";
                 public const string Title = "الرمز غير صالح";
             }
 
@@ -440,7 +749,7 @@ public static partial class Ar
             public static class Offline
             {
                 public const string Body = "تحقق من الاتصال ثم أعد المحاولة.";
-                public const string Title = "لا اتصال بالإنترنت";
+                public const string Title = "لا يوجد اتصال بالإنترنت";
             }
 
             public static class Timeout
@@ -457,7 +766,7 @@ public static partial class Ar
 
         public static class NotConfigured
         {
-            public const string Body = "ما في معرّف تطبيق OAuth مضبوط على هذا الجهاز، فما بيقدر التطبيق يبدأ تسجيل الدخول. راجع خطوات التهيئة في ملف البناء ثم أعد المحاولة.";
+            public const string Body = "لا يوجد معرّف تطبيق OAuth مضبوط على هذا الجهاز، فلا يستطيع التطبيق بدء تسجيل الدخول. راجع خطوات التهيئة في ملف البناء ثم أعد المحاولة.";
             public const string Title = "التطبيق غير مهيّأ";
         }
 
@@ -469,7 +778,7 @@ public static partial class Ar
 
         public static class NotImplemented
         {
-            public const string Body = "هاد الجزء ما بينبنى بهذه النسخة بعد. بيوصله الوكيل المسؤول عنه.";
+            public const string Body = "هذا الجزء غير مبني في هذه النسخة. سيتولاه الوكيل المسؤول عنه.";
             public const string Title = "غير موصول بعد";
         }
 
@@ -482,14 +791,23 @@ public static partial class Ar
         {
             public const string Body = "يتجدد حد الطلبات في {0}. أعد المحاولة بعد ذلك.";
             public const string Secondary = "يطلب GitHub منك الانتظار قليلًا. أعد المحاولة بعد {0} ثانية.";
-            public const string Title = "تجاوزت حد الطلبات";
-            public const string Wait = "وصلت لحد الطلبات من GitHub. شريط الحالة بيبيّن وقت تجديده، جرّب بعدها.";
+            public const string Title = "تجاوز حد الطلبات";
+            public const string Wait = "بلغت حد الطلبات من GitHub. يعرض شريط الحالة وقت تجدده، فأعد المحاولة بعده.";
         }
 
         public static class Server
         {
             public const string Body = "الخطأ من جهة GitHub. أعد المحاولة بعد قليل.";
             public const string Title = "خلل في GitHub";
+        }
+
+        public static class Startup
+        {
+            public static class Failed
+            {
+                public const string Body = "حدث خطأ قبل فتح النافذة، فكُتبت التفاصيل في ملف. افتح مجلد السجل وأعد تشغيل التطبيق، وإذا تكرر الخطأ فأرسل الملف.";
+                public const string Title = "تعذر تشغيل التطبيق";
+            }
         }
 
         public static class Tls
@@ -500,7 +818,7 @@ public static partial class Ar
         public static class Unknown
         {
             public const string Body = "تعذر إتمام العملية. رمز الخطأ {0}.";
-            public const string Plain = "تعذر إتمام العملية. جرّب مرة تانية، وإذا تكرر الخطأ افتح سجل الأخطاء.";
+            public const string Plain = "تعذر إتمام العملية. أعد المحاولة، وإذا تكرر الخطأ فافتح سجل الأخطاء.";
         }
 
         public static class Validation
@@ -511,7 +829,7 @@ public static partial class Ar
 
         public static class WindowsUnsupported
         {
-            public const string Body = "التطبيق بيحتاج ويندوز 10 إصدار 1809 أو أحدث.";
+            public const string Body = "يحتاج التطبيق ويندوز 10 إصدار 1809 أو أحدث.";
             public const string Title = "نظام غير مدعوم";
         }
     }
@@ -519,22 +837,22 @@ public static partial class Ar
     public static class Install
     {
         public const string AlreadyInstalled = "التطبيق مثبّت بهذا المجلد.";
-        public const string Body = "بينثبّت التطبيق بمجلد لاتيني تحت Program Files، وبيحتاج صلاحية مدير.";
-        public const string ConfirmUninstall = "رح ينحذف التطبيق واختصاراته. إعداداتك بتضل.";
-        public const string Done = "تم التثبيت. صار عندك اختصار على سطح المكتب وفي قائمة ابدأ.";
+        public const string Body = "يُثبَّت التطبيق في مجلد لاتيني تحت Program Files، ويتطلب صلاحية مسؤول.";
+        public const string ConfirmUninstall = "سيُحذف التطبيق واختصاراته. تبقى إعداداتك.";
+        public const string Done = "تم التثبيت. أصبح لديك اختصار على سطح المكتب وفي قائمة ابدأ.";
         public const string Failed = "تعذّر إكمال التثبيت.";
-        public const string NeedsElevation = "لازم تشغّل المثبّت كمسؤول.";
+        public const string NeedsElevation = "شغّل المثبّت بصلاحية مسؤول.";
         public const string NotInstalled = "التطبيق غير مثبّت.";
         public const string PathLabel = "مجلد التثبيت";
-        public const string PathNotLatin = "مسار التثبيت لازم يكون لاتيني بالكامل.";
-        public const string PayloadMissing = "ملفات التطبيق ما لقيتها جنب المثبّت.";
+        public const string PathNotLatin = "يجب أن يكون مسار التثبيت لاتينيًا بالكامل.";
+        public const string PayloadMissing = "لم تُعثر على ملفات التطبيق بجانب المثبّت.";
         public const string Progress = "{0} بالمئة";
         public const string RegistryEntry = "سجل إلغاء التثبيت في إعدادات ويندوز";
-        public const string SettingsNote = "إعداداتك بتضل بمجلد AppData تبع حسابك.";
+        public const string SettingsNote = "تبقى إعداداتك في مجلد AppData الخاص بحسابك.";
         public const string ShortcutDesktop = "اختصار سطح المكتب";
         public const string ShortcutStartMenu = "اختصار قائمة ابدأ";
         public const string Title = "تثبيت عميل GitHub";
-        public const string UninstallDone = "تم إلغاء التثبيت. إعداداتك الشخصية ما انحذفت.";
+        public const string UninstallDone = "تم إلغاء التثبيت. لم تُحذف إعداداتك الشخصية.";
         public const string Working = "جارٍ العمل";
 
         public static class Action
@@ -546,16 +864,86 @@ public static partial class Ar
 
         public static class Runtime
         {
-            public const string Absent = "ما في .NET Desktop Runtime {0} على الجهاز، فمنسخ النسخة الموجودة مع المنصّب جوّا مجلد التطبيق، وما منلمس ويندوز.";
-            public const string Borrowed = "على الجهاز نسخة .NET Desktop Runtime {0}، فالتطبيق رح يشتغل عليها، وما رح ننسخ نسخة تانية.";
-            public const string Incompatible = "النسخة الموجودة {0} مو متوافقة (بدنا {1})، فمنسخ النسخة الموجودة مع المنصّب جوّا مجلد التطبيق، وما منلمس النسخة الموجودة.";
-            public const string PayloadMissing = "لازم نسخة .NET Desktop Runtime جوّا مجلد التطبيق، بس المنصّب ما فيه نسخة. نزّل حزمة كاملة.";
-            public const string UnreadableVersion = "ما قدرنا نقرأ نسخة .NET Desktop Runtime يلي مع المنصّب، فما منكتب إعداد ما بينطابق معها. نزّل حزمة كاملة.";
+            public const string Absent = "لا توجد نسخة .NET Desktop Runtime {0} على الجهاز، فتُنسخ النسخة الموجودة مع المثبّت داخل مجلد التطبيق، ولا يُمسّ ويندوز.";
+            public const string Borrowed = "على الجهاز نسخة .NET Desktop Runtime {0}، فسيعمل التطبيق عليها، ولن تُنسخ نسخة أخرى.";
+            public const string ConfigBothShapes = "يصف إعداد التشغيل .NET بأكثر من طريقة، وويندوز لا يقبل هذا الملف. لا يكتبه المثبّت، ويوقف التثبيت.";
+            public const string ConfigNotAvailable = "يطلب إعداد التشغيل نسخة {0} من .NET غير موجودة على الجهاز، فلن يفتح التطبيق. لا يكتبه المثبّت، ويوقف التثبيت.";
+            public const string ConfigUnreadable = "تعذرت قراءة إعداد التشغيل المرافق للتطبيق، فلا يُكتب ملف قد يمنع التطبيق من الفتح. نزّل حزمة كاملة.";
+            public const string ConfigWrongFramework = "لا يذكر إعداد التشغيل إطار سطح المكتب، فلا يجد التطبيق الواجهة التي يرسم بها. لا يكتبه المثبّت، ويوقف التثبيت.";
+            public const string ConfigWrongVersion = "يذكر إعداد التشغيل نسخة {0} بدل {1} الموجودة على الجهاز، فلن يفتح التطبيق. لا يكتبه المثبّت، ويوقف التثبيت.";
+            public const string Incompatible = "النسخة الموجودة {0} غير متوافقة (المطلوب {1})، فتُنسخ النسخة الموجودة مع المثبّت داخل مجلد التطبيق، ولا تُمسّ النسخة الموجودة.";
+            public const string PayloadMissing = "يتطلب التطبيق نسخة .NET Desktop Runtime داخل مجلده، لكن المثبّت لا يحمل نسخة. نزّل حزمة كاملة.";
+            public const string UnreadableVersion = "تعذرت قراءة نسخة .NET Desktop Runtime المرافقة للمثبّت، فلا يُكتب إعداد لا يطابقها. نزّل حزمة كاملة.";
 
             public static class Note
             {
-                public const string Borrowed = "النسخة يلي عالجهاز ما بتنشال عند إزالة التثبيت.";
-                public const string Copied = "النسخة يلي انسخت جوّا مجلد التطبيق بتنشال معه عند إزالة التثبيت.";
+                public const string Borrowed = "النسخة الموجودة على الجهاز لا تُحذف عند إزالة التثبيت.";
+                public const string Copied = "النسخة المنسوخة داخل مجلد التطبيق تُحذف معه عند إزالة التثبيت.";
+            }
+        }
+
+        public static class Wizard
+        {
+            public const string NeedsElevation = "هذا النطاق يحتاج صلاحية مسؤول، ولم تُمنح.";
+
+            public static class Button
+            {
+                public const string Back = "السابق";
+                public const string Cancel = "إلغاء";
+                public const string Close = "إغلاق";
+                public const string Finish = "إنهاء";
+                public const string Install = "تثبيت";
+                public const string Next = "التالي";
+            }
+
+            public static class Finish
+            {
+                public const string Body = "ثُبّت التطبيق بنجاح. يمكنك تشغيله الآن.";
+                public const string Path = "مجلد التثبيت: {0}";
+                public const string Run = "تشغيل التطبيق";
+                public const string Title = "اكتمل التثبيت";
+            }
+
+            public static class Progress
+            {
+                public const string Body = "لا تُغلق النافذة قبل انتهاء التثبيت.";
+                public const string Title = "جارٍ التثبيت";
+            }
+
+            public static class Scope
+            {
+                public const string AllUsers = "لكل مستخدمي الجهاز، ويطلب صلاحية مسؤول";
+                public const string Body = "اختر من يستخدم هذا التثبيت على هذا الجهاز.";
+                public const string CurrentUser = "لحسابي فقط، دون صلاحية مسؤول";
+                public const string Note = "يُختار النطاق مرة واحدة، ويُحفظ في موضع التثبيت.";
+                public const string NoteAllUsers = "يُثبَّت التطبيق في: {0}، ويحتاج صلاحية مسؤول.";
+                public const string NoteCurrentUser = "يُثبَّت التطبيق في مجلدك الخاص: {0}";
+                public const string Title = "نطاق التثبيت";
+            }
+
+            public static class Shortcuts
+            {
+                public const string Body = "اختر الاختصارات التي تُنشأ مع التثبيت.";
+                public const string Desktop = "إنشاء اختصار على سطح المكتب";
+                public const string StartMenu = "إنشاء اختصار في قائمة ابدأ";
+                public const string Title = "الاختصارات";
+            }
+
+            public static class Step
+            {
+                public const string Copy = "نسخ ملفات التطبيق";
+                public const string Done = "انتهى التثبيت";
+                public const string Prepare = "التحقق من وقت التشغيل";
+                public const string Register = "تسجيل التطبيق في ويندوز";
+                public const string Shortcuts = "إنشاء الاختصارات";
+            }
+
+            public static class Welcome
+            {
+                public const string Body = "يثبّت هذا البرنامج عميل GitHub لسطح المكتب، بواجهة عربية تعمل مع NVDA.";
+                public const string Note = "اتبع الخطوات، ثم اضغط تثبيت. لا يتصل البرنامج بـ GitHub أثناء التثبيت.";
+                public const string Product = "GhNvda — عميل GitHub لسطح المكتب";
+                public const string Title = "مرحبًا بك في إعداد GhNvda";
             }
         }
     }
@@ -599,7 +987,7 @@ public static partial class Ar
             public static class Comments
             {
                 public const string Count = "{0} تعليق";
-                public const string None = "بلا تعليقات";
+                public const string None = "لا توجد تعليقات";
             }
 
             public static class Count
@@ -649,9 +1037,9 @@ public static partial class Ar
             public const string Loading = "جارٍ تحميل البلاغ";
             public const string Milestone = "الهدف";
             public const string More = "عرض الأحداث الأقدم";
-            public const string NoAssignees = "بلا مسؤول";
-            public const string NoLabels = "بلا تسميات";
-            public const string NoMilestone = "بلا هدف";
+            public const string NoAssignees = "لا يوجد مسؤول";
+            public const string NoLabels = "لا توجد تسميات";
+            public const string NoMilestone = "لا يوجد هدف";
             public const string Notifications = "الإشعارات";
             public const string OpenedBy = "فتحه {0} في {1}";
             public const string Participants = "المشاركون";
@@ -660,6 +1048,7 @@ public static partial class Ar
 
             public static class Action
             {
+                public const string Author = "فتح ملف الكاتب";
                 public const string Close = "إغلاق البلاغ";
                 public const string Comment = "إضافة تعليق";
                 public const string CopyLink = "نسخ رابط البلاغ";
@@ -670,13 +1059,13 @@ public static partial class Ar
 
             public static class Body
             {
-                public const string Empty = "لا وصف لهذا البلاغ";
+                public const string Empty = "لا يوجد وصف لهذا البلاغ";
                 public const string Title = "الوصف";
             }
 
             public static class Comments
             {
-                public const string Empty = "لا تعليقات بعد";
+                public const string Empty = "لا توجد تعليقات بعد";
                 public const string Title = "التعليقات";
             }
 
@@ -722,7 +1111,7 @@ public static partial class Ar
 
         public static class Confirm
         {
-            public const string Body = "رح ينحذف سجل هذا الجهاز كله. ما في رجعة.";
+            public const string Body = "سيُحذف سجل هذا الجهاز كله. لا رجعة فيه.";
             public const string Title = "حذف السجل";
             public const string Yes = "احذف";
         }
@@ -742,7 +1131,7 @@ public static partial class Ar
 
         public static class List
         {
-            public const string Empty = "ما في بلاغات مسجّلة.";
+            public const string Empty = "لا بلاغات مسجّلة.";
             public const string Label = "البلاغات المسجّلة";
         }
 
@@ -754,40 +1143,62 @@ public static partial class Ar
             public const string DemoSession = "جلسة تجريبية بلا اتصال بـ GitHub باسم {0}";
             public const string Loaded = "تم تحميل {0} عنصرًا";
             public const string LogCleared = "تم حذف السجل";
-            public const string NotConnected = "الخدمة غير موصولة في هذه النسخة";
+            public const string MarkedRead = "عُلّم {0} إشعارًا كمقروء";
+            public const string NotConnected = "الخدمة غير متصلة في هذه النسخة";
             public const string RetryScheduled = "أعيدت المحاولة بعد {0} ثانية";
+            public const string SettingsNotSaved = "تعذر حفظ الإعداد، فبقيت القيمة السابقة";
             public const string SignedIn = "تم تسجيل الدخول باسم {0}";
             public const string SignedOut = "تم تسجيل الخروج";
+            public const string ToastsOff = "أُوقفت إشعارات ويندوز";
+            public const string ToastsOn = "فُعّلت إشعارات ويندوز";
+            public const string ToastsRaised = "أُعلن عن {0} إشعار جديد في ويندوز";
             public const string TokenRefreshed = "جُدّد رمز الوصول";
         }
 
         public static class Operation
         {
+            public const string ActionList = "تحميل عمليات سير العمل";
+            public const string ActionRun = "تحميل العملية";
             public const string ApiGraphQL = "طلب GraphQL";
             public const string ApiRestGet = "قراءة من REST";
             public const string ApiRestSend = "كتابة إلى REST";
             public const string AppStartup = "بدء التطبيق";
             public const string AuthDemo = "دخول تجريبي";
-            public const string AuthDeviceFlow = "تسجيل الدخول بـ device flow";
+            public const string AuthDeviceFlow = "تسجيل الدخول برمز";
             public const string AuthSignOut = "تسجيل الخروج";
             public const string AuthToken = "تسجيل الدخول برمز وصول";
+            public const string CodeFile = "تحميل الملف";
+            public const string CodeTree = "تحميل شجرة الملفات";
+            public const string Commit = "تحميل الإيداع";
             public const string IssueDetail = "تحميل البلاغ";
             public const string IssueList = "تحميل قائمة البلاغات";
             public const string LogClear = "حذف السجل";
             public const string LogRead = "قراءة السجل";
+            public const string NotifyList = "تحميل الإشعارات";
+            public const string NotifyOpen = "فتح إشعار";
+            public const string NotifyRead = "تعليم إشعار كمقروء";
+            public const string NotifyToasts = "إشعارات ويندوز";
+            public const string Profile = "تحميل الملف الشخصي";
+            public const string ProfileRepos = "تحميل مستودعات الملف الشخصي";
+            public const string ReleaseDetail = "تحميل تفاصيل إصدار";
+            public const string ReleaseDownload = "تنزيل ملف إصدار";
+            public const string ReleaseList = "تحميل الإصدارات";
             public const string RepoList = "تحميل قائمة المستودعات";
+            public const string Settings = "حفظ الإعدادات";
         }
     }
 
     public static class Nav
     {
         public const string Account = "الحساب";
+        public const string Accounts = "الحسابات";
         public const string Actions = "الإجراءات";
         public const string Back = "رجوع";
-        public const string Code = "الكود";
+        public const string Code = "الشيفرة";
         public const string Home = "الرئيسية";
         public const string Issues = "البلاغات";
         public const string Notifications = "الإشعارات";
+        public const string Profile = "الملف الشخصي";
         public const string PullRequests = "طلبات الدمج";
         public const string Releases = "الإصدارات";
         public const string Repositories = "المستودعات";
@@ -810,25 +1221,175 @@ public static partial class Ar
 
     public static class Notify
     {
+        public const string MarkOne = "تعليم الإشعار كمقروء";
         public const string MarkRead = "تعليم الكل كمقروء";
         public const string Title = "الإشعارات";
         public const string Unread = "{0} غير مقروء";
+
+        public static class Detail
+        {
+            public const string About = "إشعار عن {0}";
+            public const string Metadata = "المستودع: {0}، النوع: {1}، وقت الوصول: {2}";
+            public const string Read = "قرأت هذا الإشعار";
+            public const string Unread = "لم تقرأ هذا الإشعار بعد";
+        }
+
+        public static class Empty
+        {
+            public static class All
+            {
+                public const string Body = "ستظهر هنا إشعارات مستودعاتك حين تصل.";
+                public const string Title = "لم يصلك إشعار بعد";
+            }
+        }
+
+        public static class List
+        {
+            public const string Cancelled = "أُلغي تحميل الإشعارات";
+            public const string Loaded = "تم تحميل {0} إشعارًا";
+            public const string LoadedMore = "تم تحميل {0} إشعارًا إضافيًا";
+            public const string Loading = "جارٍ تحميل الإشعارات";
+            public const string More = "عرض المزيد من الإشعارات";
+
+            public static class Filter
+            {
+                public const string All = "الكل";
+                public const string Control = "تصفية الإشعارات";
+                public const string Unread = "غير المقروء";
+            }
+
+            public static class Hint
+            {
+                public const string Open = "اضغط Enter لفتح الإشعار";
+            }
+
+            public static class Item
+            {
+                public const string A11y = "إشعار عن {0}، من نوع {1}، في مستودع {2}، وصل {3}، {4}";
+            }
+        }
+
+        public static class Open
+        {
+            public const string Browser = "فُتح الإشعار في المتصفح";
+            public const string Failed = "تعذر فتح الرابط في المتصفح";
+            public const string NoLink = "لا يملك هذا الإشعار رابطًا يُفتح";
+        }
+
+        public static class Read
+        {
+            public const string AllDone = "تم تعليم {0} إشعارًا كمقروء";
+            public const string Done = "تم تعليم الإشعار كمقروء";
+            public const string Kept = "تم تعليم الإشعار كمقروء، ويبقى في القائمة حتى التحديث";
+            public const string None = "لا إشعارات غير مقروءة في القائمة";
+        }
+
+        public static class Reason
+        {
+            public const string AgentSession = "انتهت جلسة وكيل آلي في GitHub";
+            public const string Approval = "طُلب منك اعتماد عملية نشر";
+            public const string Assign = "كلّفك أحدهم بالبلاغ";
+            public const string Author = "أنشأت هذا الموضوع";
+            public const string CiActivity = "اكتمل سير عمل أطلقته";
+            public const string Comment = "علّقت على هذا الموضوع";
+            public const string Invitation = "قبلت دعوة للمساهمة في المستودع";
+            public const string Manual = "اشتركت في هذا الموضوع";
+            public const string MemberFeature = "طلب أعضاء المنظمة تفعيل ميزة";
+            public const string Mention = "أشار إليك أحدهم في الموضوع";
+            public const string Review = "طُلب منك مراجعة طلب دمج";
+            public const string SecurityAlert = "ظهرت ثغرة أمنية في المستودع";
+            public const string SecurityCredit = "نُسب إليك فضل في نشرة أمنية";
+            public const string StateChange = "غيّرت حالة هذا الموضوع";
+            public const string Subscribed = "تراقب المستودع الذي فيه هذا الموضوع";
+            public const string TeamMention = "أشار إليك أحدهم بوصفك عضوًا في فريق مذكور";
+            public const string Unknown = "لم يذكر المصدر سبب هذا الإشعار";
+        }
+
+        public static class Settings
+        {
+            public const string Off = "أُوقفت إشعارات Windows";
+            public const string On = "فُعّلت إشعارات Windows";
+            public const string Toasts = "إظهار الإشعارات في Windows";
+            public const string ToastsHelp = "يعلن كل إشعار جديد بنافذة Windows، ويبقى في القائمة داخل التطبيق.";
+            public const string Unavailable = "إشعارات Windows تحتاج نسخة مثبّتة بالمنصّب، فالتطبيق لا يملك اختصارًا في قائمة ابدأ بعد.";
+        }
+
+        public static class State
+        {
+            public const string Read = "مقروء";
+            public const string Unread = "غير مقروء";
+        }
+
+        public static class Toast
+        {
+            public const string From = "إشعار جديد من {0}";
+            public const string Meta = "{0}، وصل {1}";
+        }
+
+        public static class Type
+        {
+            public const string CheckSuite = "نتيجة فحص";
+            public const string Commit = "إيداع";
+            public const string Discussion = "مناقشة";
+            public const string Invitation = "دعوة إلى مستودع";
+            public const string Issue = "بلاغ";
+            public const string PullRequest = "طلب دمج";
+            public const string Release = "إصدار";
+            public const string SecurityAlert = "تنبيه أمني";
+            public const string WorkflowRun = "تشغيل سير عمل";
+        }
+    }
+
+    public static class Profile
+    {
+        public static class Fact
+        {
+            public const string Bio = "النبذة";
+            public const string BioEmpty = "بلا نبذة";
+            public const string Followers = "المتابعون";
+            public const string Following = "يتابع";
+            public const string Login = "اسم المستخدم";
+            public const string Name = "الاسم";
+            public const string NameEmpty = "بلا اسم معروض";
+            public const string Repos = "المستودعات";
+            public const string Starred = "المستودعات التي أضاف إليها نجمة";
+        }
+
+        public static class View
+        {
+            public const string Facts = "بيانات الملف الشخصي";
+            public const string Loaded = "تم تحميل الملف الشخصي";
+            public const string Loading = "جارٍ تحميل الملف الشخصي";
+            public const string Title = "الملف الشخصي";
+            public const string TitleOf = "الملف الشخصي للمستخدم {0}";
+
+            public static class Error
+            {
+                public const string NotFound = "لا يوجد حساب بهذا الاسم على GitHub";
+            }
+
+            public static class Scope
+            {
+                public const string Owned = "المستودعات التي يملكها";
+                public const string Starred = "المستودعات التي أضاف إليها نجمة";
+            }
+        }
     }
 
     public static class Progress
     {
-        public const string Indeterminate = "جارٍ العمل، بلا نسبة بعد";
+        public const string Indeterminate = "جارٍ العمل دون نسبة مئوية";
         public const string Loaded = "تم التحميل";
         public const string Loading = "جارٍ التحميل";
 
         public static class Download
         {
             public const string Cancel = "إلغاء التنزيل";
-            public const string Cancelled = "أُلغي التنزيل";
+            public const string Cancelled = "تم إلغاء التنزيل";
             public const string Completed = "اكتمل تنزيل {0}";
             public const string OpenFolder = "فتح مجلد التنزيل";
             public const string Percent = "{0} بالمئة";
-            public const string Remaining = "يتبقى نحو {0}";
+            public const string Remaining = "الوقت المتبقي نحو {0}";
             public const string Retry = "إعادة التنزيل";
             public const string Saved = "حُفظ في {0}";
             public const string Speed = "السرعة {0} في الثانية";
@@ -846,6 +1407,8 @@ public static partial class Ar
 
         public static class Unit
         {
+            public const string Byte = "{0} بايت";
+            public const string Gigabyte = "{0} جيجابايت";
             public const string Kilobyte = "{0} كيلوبايت";
             public const string Megabyte = "{0} ميجابايت";
             public const string Minute = "{0} دقيقة";
@@ -857,21 +1420,57 @@ public static partial class Ar
     {
         public static class Detail
         {
+            public const string AssetList = "ملفات الإصدار";
+            public const string Author = "نشره {0}";
+            public const string Loaded = "تم تحميل الإصدار {0}";
+            public const string LoadedWithAssets = "تم تحميل الإصدار {0}، وعدد ملفاته {1}";
+            public const string Loading = "جارٍ تحميل الإصدار";
+            public const string Metadata = "بيانات الإصدار";
+            public const string NotFound = "لا يوجد إصدار منشور بهذا الوسم في هذا المستودع.";
+            public const string ScreenName = "تفاصيل الإصدار";
             public const string Title = "الإصدار {0}";
+
+            public static class Hint
+            {
+                public const string Download = "اضغط Enter لتنزيل الملف المحدد";
+            }
+
+            public static class State
+            {
+                public const string Label = "حالة الإصدار";
+            }
+        }
+
+        public static class Download
+        {
+            public const string OpenFolderFailed = "تعذر فتح مجلد التنزيل. المسار ظاهر في سطر الحفظ أعلاه.";
         }
 
         public static class List
         {
             public const string Assets = "الملفات";
             public const string Count = "{0} إصدار";
+            public const string DownloadCount = "عدد مرات التنزيل {0}";
             public const string Draft = "مسودة";
             public const string Latest = "الأحدث";
             public const string Loaded = "تم تحميل {0} إصدارًا";
+            public const string LoadedMore = "تم تحميل {0} من الإصدارات الإضافية";
+            public const string LoadedMoreTags = "تم تحميل {0} من الوسوم الإضافية";
+            public const string LoadedTags = "تم تحميل {0} من الوسوم";
             public const string Loading = "جارٍ تحميل الإصدارات";
+            public const string LoadingTags = "جارٍ تحميل الوسوم";
+            public const string More = "عرض المزيد من الإصدارات";
+            public const string MoreTags = "عرض المزيد من الوسوم";
+            public const string NoRepository = "لا مستودع محدد، فتح مستودع من قائمة المستودعات أولًا.";
+            public const string NotPublished = "لم يُنشر بعد";
             public const string PreRelease = "إصدار غير نهائي";
             public const string PublishedAt = "نُشر في {0}";
+            public const string Repository = "مستودع {0}";
             public const string SourceCode = "الشيفرة المصدرية";
             public const string Tag = "الوسم {0}";
+            public const string TagLine = "الوسم {0}، {1}";
+            public const string TagNoRelease = "بلا إصدار منشور";
+            public const string TagUnknownDate = "تاريخ غير معروف";
             public const string Title = "الإصدارات";
 
             public static class Asset
@@ -879,18 +1478,46 @@ public static partial class Ar
                 public const string A11y = "تنزيل {0}، الحجم {1}";
                 public const string Count = "{0} ملف";
                 public const string Download = "تنزيل {0}";
-                public const string Missing = "لا ملفات مرفقة";
+                public const string Missing = "لا توجد ملفات مرفقة";
             }
 
             public static class Error
             {
-                public const string NotFound = "لا إصدارات في هذا المستودع";
+                public const string NotFound = "لا توجد إصدارات في هذا المستودع";
+            }
+
+            public static class Hint
+            {
+                public const string Open = "اضغط Enter لفتح الإصدار";
+            }
+
+            public static class Item
+            {
+                public const string Title = "الإصدار {0}، الوسم {1}";
+                public const string TitleNoName = "الإصدار، الوسم {0}";
             }
 
             public static class Notes
             {
-                public const string Empty = "بلا ملاحظات";
+                public const string Empty = "لا توجد ملاحظات";
                 public const string Title = "ملاحظات الإصدار";
+            }
+
+            public static class State
+            {
+                public const string Published = "إصدار منشور";
+            }
+
+            public static class Tags
+            {
+                public const string Title = "الوسوم";
+            }
+
+            public static class View
+            {
+                public const string Control = "طريقة عرض الإصدارات";
+                public const string Releases = "الإصدارات";
+                public const string Tags = "الوسوم";
             }
         }
     }
@@ -929,6 +1556,11 @@ public static partial class Ar
             public const string More = "عرض المزيد من المستودعات";
             public const string Open = "فتح المستودع";
             public const string Title = "المستودعات";
+
+            public static class Action
+            {
+                public const string Owner = "فتح ملف المالك";
+            }
 
             public static class Column
             {
@@ -1001,16 +1633,51 @@ public static partial class Ar
             }
         }
 
+        public static class Announce
+        {
+            public const string Reset = "أُعيدت كل الإعدادات إلى قيمها الافتراضية.";
+            public const string ResetFailed = "تعذر حفظ الإعدادات الافتراضية، ولم يتغير شيء.";
+            public const string SaveFailed = "تعذر حفظ إعداد {0}، ولم يتغير شيء.";
+            public const string Saved = "حُفظ إعداد {0}، والقيمة الآن {1}.";
+            public const string SavedNextStart = "حُفظ إعداد {0}، والقيمة الآن {1}، ويُطبق عند التشغيل القادم.";
+        }
+
         public static class Download
         {
             public const string Change = "تغيير المجلد";
             public const string Folder = "مجلد التنزيل";
         }
 
+        public static class Help
+        {
+            public const string LogRetention = "يحذف التطبيق ملفات السجل الأقدم من هذه المدة عند التشغيل.";
+            public const string Notifications = "يعرض التطبيق إشعارات ويندوز عند وصول حدث جديد.";
+            public const string StartSection = "يفتح التطبيق هذا القسم عند كل تشغيل.";
+        }
+
+        public static class Hint
+        {
+            public const string Saved = "يُحفظ كل تغيير فور إجرائه.";
+        }
+
         public static class Language
         {
             public const string Fixed = "لغة الواجهة: العربية";
-            public const string Note = "الواجهة عربية فقط. أسماء المستودعات والملفات والفروع لا تُترجم.";
+            public const string Note = "الواجهة بالعربية فقط. لا تُترجم أسماء المستودعات والملفات والفروع.";
+        }
+
+        public static class Option
+        {
+            public const string LogRetention = "مدة حفظ السجل";
+            public const string Notifications = "إشعارات ويندوز";
+            public const string StartSection = "القسم الذي يبدأ به التطبيق";
+        }
+
+        public static class ResetConfirm
+        {
+            public const string Body = "يُعيد هذا الأمر كل إعداد في الشاشة إلى قيمته الافتراضية.";
+            public const string Title = "استعادة الإعدادات الافتراضية";
+            public const string Yes = "استعادة";
         }
 
         public static class Section
@@ -1019,17 +1686,28 @@ public static partial class Ar
             public const string Account = "الحساب";
             public const string General = "عام";
         }
+
+        public static class Value
+        {
+            public const string DaysMany = "{0} يومًا";
+            public const string DaysPlural = "{0} أيام";
+            public const string Off = "معطّلة";
+            public const string On = "مفعّلة";
+        }
     }
 
     public static class Status
     {
         public const string Branch = "الفرع: {0}";
         public const string Connection = "الاتصال: {0}";
+        public const string ConnectionUnknown = "لم يُجرَّب بعد";
         public const string Issue = "البلاغ: {0}";
         public const string LastAnnouncement = "آخر إعلان: {0}";
         public const string NoAnnouncement = "لا إعلان بعد";
         public const string NoRepository = "لا يوجد مستودع محدد";
+        public const string Online = "متصل";
         public const string RateLimit = "رصيد الطلبات: {0} من {1}";
+        public const string Release = "الإصدار: {0}";
         public const string Repository = "المستودع: {0}";
     }
 }

@@ -1,0 +1,48 @@
+<UserControl x:Class="GhNvda.App.Screens.Settings.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FlowDirection="RightToLeft"
+             Language="ar-SY">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="6">
+        <StackPanel MaxWidth="760">
+            <TextBlock x:Name="TitleText"
+                       AutomationProperties.HeadingLevel="Level1"
+                       FontSize="20"
+                       TextWrapping="Wrap" />
+
+            <TextBlock x:Name="HintText"
+                       Margin="0,4,0,0"
+                       TextWrapping="Wrap" />
+
+            <TextBlock x:Name="GeneralHeading"
+                       AutomationProperties.HeadingLevel="Level2"
+                       FontSize="16"
+                       Margin="0,16,0,6"
+                       TextWrapping="Wrap" />
+
+            <TextBlock x:Name="StartSectionLabel" TextWrapping="Wrap" />
+            <ComboBox x:Name="StartSectionBox" Margin="0,4,0,2" Padding="8,4" />
+            <TextBlock x:Name="StartSectionHelp" TextWrapping="Wrap" />
+
+            <TextBlock x:Name="RetentionLabel" Margin="0,14,0,0" TextWrapping="Wrap" />
+            <ComboBox x:Name="RetentionBox" Margin="0,4,0,2" Padding="8,4" />
+            <TextBlock x:Name="RetentionHelp" TextWrapping="Wrap" />
+
+            <TextBlock x:Name="AccessibilityHeading"
+                       AutomationProperties.HeadingLevel="Level2"
+                       FontSize="16"
+                       Margin="0,16,0,6"
+                       TextWrapping="Wrap" />
+
+            <CheckBox x:Name="NotificationsBox" Padding="4" />
+            <TextBlock x:Name="NotificationsHelp" TextWrapping="Wrap" />
+
+            <CheckBox x:Name="AnnounceProgressBox" Margin="0,12,0,0" Padding="4" />
+            <TextBlock x:Name="AnnounceProgressHelp" TextWrapping="Wrap" />
+
+            <TextBlock x:Name="LanguageNote" Margin="0,16,0,0" TextWrapping="Wrap" />
+
+            <Button x:Name="ResetButton" Margin="0,16,0,0" Padding="12,6" HorizontalAlignment="Left" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

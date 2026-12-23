@@ -1,8 +1,15 @@
 using GhNvda.App.Screens;
+using GhNvda.App.Screens.Accounts;
+using GhNvda.App.Screens.Actions;
+using GhNvda.App.Screens.Code;
 using GhNvda.App.Screens.Issues;
 using GhNvda.App.Screens.Log;
+using GhNvda.App.Screens.Notifications;
 using GhNvda.App.Screens.Placeholder;
+using GhNvda.App.Screens.Profiles;
+using GhNvda.App.Screens.Releases;
 using GhNvda.App.Screens.Repositories;
+using GhNvda.App.Screens.Settings;
 using GhNvda.Contracts.Navigation;
 
 namespace GhNvda.App.Shell;
@@ -38,8 +45,61 @@ public sealed class ScreenFactory : IScreenFactory
 
                 return new NotBuiltView(entry.Title);
 
+            case ScreenIds.Accounts:
+                return new AccountsView(_context);
+
+            case ScreenIds.CodeTree:
+                return new CodeTreeView(_context, entry.Parameter as CodePathParameter);
+
+            case ScreenIds.CodeFile:
+                if (entry.Parameter is CodeFileParameter file)
+                {
+                    return new CodeFileView(_context, file);
+                }
+
+                return new NotBuiltView(entry.Title);
+
+            case ScreenIds.Commit:
+                if (entry.Parameter is CommitParameter commit)
+                {
+                    return new CommitView(_context, commit);
+                }
+
+                return new NotBuiltView(entry.Title);
+
+            case ScreenIds.ActionRuns:
+                return new ActionRunsView(_context, entry.Parameter as ActionRunListParameter);
+
+            case ScreenIds.ActionRun:
+                if (entry.Parameter is ActionRunParameter run)
+                {
+                    return new ActionRunView(_context, run);
+                }
+
+                return new NotBuiltView(entry.Title);
+
+            case ScreenIds.ReleasesList:
+                return new ReleaseListView(_context, entry.Parameter as ReleaseListParameter);
+
+            case ScreenIds.ReleaseDetail:
+                if (entry.Parameter is ReleaseDetailParameter release)
+                {
+                    return new ReleaseDetailView(_context, release);
+                }
+
+                return new NotBuiltView(entry.Title);
+
+            case ScreenIds.NotificationsList:
+                return new NotificationsView(_context);
+
+            case ScreenIds.Profile:
+                return new ProfileView(_context, entry.Parameter as ProfileParameter);
+
             case ScreenIds.ErrorLog:
                 return new ErrorLogView(_context.Runner, _context.LogReader, _context.Logger);
+
+            case ScreenIds.Settings:
+                return new SettingsView(_context.Settings, _context.Logger);
 
             default:
                 return new NotBuiltView(entry.Title);

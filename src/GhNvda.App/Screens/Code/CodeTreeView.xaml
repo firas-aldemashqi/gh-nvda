@@ -1,0 +1,61 @@
+<UserControl x:Class="GhNvda.App.Screens.Code.CodeTreeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GhNvda.App.Controls"
+             PreviewKeyDown="OnPreviewKeyDown"
+             FlowDirection="RightToLeft"
+             Language="ar-SY">
+    <!--
+        The tree of one repository at one branch. Tab order is the reading order: up, refresh, the list,
+        then the status line. The list virtualises by item, so a folder with thousands of entries can be
+        arrowed through without the reader losing its place.
+    -->
+    <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Name="TitleText"
+                   AutomationProperties.HeadingLevel="Level1"
+                   FontSize="20"
+                   TextWrapping="Wrap" />
+
+        <TextBlock x:Name="RepositoryLineText"
+                   Grid.Row="1"
+                   Margin="0,4,0,0"
+                   TextWrapping="Wrap" />
+
+        <TextBlock x:Name="PathLineText"
+                   Grid.Row="2"
+                   Margin="0,4,0,0"
+                   TextWrapping="Wrap" />
+
+        <StackPanel Grid.Row="3" Margin="0,8,0,0" Orientation="Horizontal">
+            <Button x:Name="UpButton" Padding="12,6" TabIndex="0" />
+            <Button x:Name="RefreshButton" Margin="8,0,0,0" Padding="12,6" TabIndex="1" />
+        </StackPanel>
+
+        <controls:ReadOnlyTextPane x:Name="StatusPane"
+                                   Grid.Row="4"
+                                   Margin="0,8,0,8"
+                                   MinHeight="44"
+                                   MaxHeight="90"
+                                   TabIndex="3"
+                                   AutomationProperties.LiveSetting="Polite" />
+
+        <ListBox x:Name="EntryList"
+                 Grid.Row="5"
+                 SelectionMode="Single"
+                 TabIndex="2"
+                 ScrollViewer.CanContentScroll="True"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 VirtualizingPanel.IsVirtualizing="True"
+                 VirtualizingPanel.VirtualizationMode="Recycling"
+                 VirtualizingPanel.ScrollUnit="Item" />
+    </Grid>
+</UserControl>

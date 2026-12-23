@@ -10,7 +10,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Deterministic>true</Deterministic>
     <EnableNETAnalyzers>false</EnableNETAnalyzers>
-    <Version>0.2.1</Version>
+    <Version>0.2.4</Version>
     <Product>GhNvda</Product>
     <Company>GhNvda</Company>
     <NeutralLanguage>en</NeutralLanguage>

@@ -3,6 +3,13 @@ name: build
 # The build loop: every push compiles the solution and runs the tests on a Windows runner, so compile
 # errors reach us without the user's machine. The screenshot step is best effort and never fails the
 # build; if a WPF window cannot be rendered in the runner session, the job log says so.
+#
+# What a green run does NOT prove: it does not prove the WPF windows, because a runner session is not a
+# desktop and a window that renders there is not a window a person can use; it does not prove the NVDA
+# announcements, because no screen reader runs on this runner; it does not prove an install, because the
+# release job builds the installer and never runs it; and it does not prove a toast, because a Windows
+# notification needs the AppUserModelID the installer registers and a signed-in desktop to show it.
+# Those four are checked on a real machine, by hand, with NVDA listening.
 on:
   push:
   workflow_dispatch:
@@ -26,7 +33,24 @@ jobs:
         run: dotnet build GhNvda.sln -c Debug --no-restore -warnaserror
 
       - name: Test
-        run: dotnet test GhNvda.sln -c Debug --no-build --logger "trx;LogFileName=tests.trx"
+        shell: pwsh
+        run: |
+          dotnet test GhNvda.sln -c Debug --no-build --logger "trx;LogFileName=tests.trx"
+          $exit = $LASTEXITCODE
+
+          # One line per failing test, so a failure is readable in the job log without opening the trx.
+          $files = Get-ChildItem -Path . -Recurse -Filter tests.trx -ErrorAction SilentlyContinue
+          foreach ($file in $files) {
+            [xml]$trx = Get-Content $file.FullName
+            $results = $trx.TestRun.Results.UnitTestResult
+            foreach ($result in $results) {
+              if ($result.outcome -ne 'Passed' -and $result.outcome -ne 'NotExecuted') {
+                Write-Host ("FAILED: {0}" -f $result.testName)
+              }
+            }
+          }
+
+          exit $exit
 
       # Not best effort any more: the step photographs the sign-in window and the shell, and fails when
       # either one is missing, empty, or not right-to-left. A green run therefore means the pixels were
@@ -52,11 +76,10 @@ jobs:
           path: '**/tests.trx'
           if-no-files-found: warn
 
-  publish:
-    # One file for the user to download: tools/make-release.ps1 publishes the framework-dependent app,
-    # copies the .NET 10 desktop runtime it carries, zips both into the installer as an embedded resource,
-    # and leaves dist/GhNvda-Setup-<version>-win-x64.exe. The runtime comes from the shared framework the
-    # runner already has, which is the same content as the runtime pack but a path we can rely on.
+  release:
+    # The installer is only built when the tree compiled and every test passed: needs makes that a
+    # condition, not a hope, so a broken build can never produce a release file.
+    needs: build
     runs-on: windows-latest
     steps:
       - name: Check out
@@ -67,30 +90,13 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Build the release file
+      - name: Build the single-file installer
         shell: pwsh
-        run: |
-          $shared = Join-Path $env:ProgramFiles 'dotnet/shared/Microsoft.WindowsDesktop.App'
-          $runtime = Get-ChildItem $shared -Directory -ErrorAction SilentlyContinue |
-            Where-Object { $_.Name -like '10.*' } |
-            Sort-Object { [version]$_.Name } -Descending |
-            Select-Object -First 1
-          if (-not $runtime) { throw "the runner has no .NET 10 desktop runtime to carry (looked in $shared)" }
-          Write-Host "carrying the runtime from $($runtime.FullName)"
-          ./tools/make-release.ps1 -RuntimeDirectory $runtime.FullName
+        run: ./tools/make-release.ps1 -Configuration Release
 
-      - name: Check the release file
-        shell: pwsh
-        run: |
-          $exe = Get-ChildItem dist/GhNvda-Setup-*-win-x64.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-          if (-not $exe) { throw 'the release executable is missing from dist' }
-          $mb = [math]::Round($exe.Length / 1MB, 1)
-          Write-Host "release file: $($exe.Name) ($mb MB, $($exe.Length) bytes)"
-          if ($exe.Length -lt 40MB) { throw "the release executable is only $mb MB, so the payload is not inside it" }
-
-      - name: Upload the release file
+      - name: Upload the installer
         uses: actions/upload-artifact@v7
         with:
-          name: GhNvda-Setup-win-x64
+          name: installer
           path: dist/GhNvda-Setup-*-win-x64.exe
           if-no-files-found: error

@@ -17,8 +17,56 @@ public static class InstallerPaths
     /// <summary>The executable the shortcut points at.</summary>
     public const string ExecutableName = "GhNvda.App.exe";
 
+    /// <summary>
+    /// The name the installer keeps inside the install folder. It is fixed, not the release file's name:
+    /// the uninstall entry has to point at a file that is really there, and a version in the file name
+    /// would break that entry at the next release.
+    /// </summary>
+    public const string SetupFileName = "GhNvda-Setup.exe";
+
+    /// <summary>
+    /// The AppUserModelID an unpackaged app needs before Windows will show its toast notifications.
+    /// The installer registers it and puts it on the Start menu shortcut; the app only raises the toast.
+    /// </summary>
+    public const string AppUserModelId = "GhNvda.GitHub.Client";
+
+    /// <summary>The product version, taken from the build rather than written here.</summary>
+    public static string ProductVersion
+    {
+        get
+        {
+            var version = typeof(InstallerPaths).Assembly.GetName().Version;
+
+            return version is null ? "0.0.0" : version.ToString(3);
+        }
+    }
+
     /// <summary>Catalog key for a package with no payload next to it.</summary>
     public const string PayloadMissingKey = "Install.PayloadMissing";
+
+    /// <summary>
+    /// The install folder for one scope: Program Files for everyone, and a folder inside the user's own
+    /// AppData for one account, which is what makes a per-user install need no administrator rights.
+    /// </summary>
+    public static string InstallDirectoryFor(InstallScope scope) => scope == InstallScope.AllUsers
+        ? DefaultInstallDirectory
+        : PerUserInstallDirectory;
+
+    /// <summary>The per-user install folder: %LOCALAPPDATA%\GhNvda.</summary>
+    public static string PerUserInstallDirectory
+    {
+        get
+        {
+            var root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
+            if (string.IsNullOrWhiteSpace(root))
+            {
+                root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "AppData", "Local");
+            }
+
+            return Path.Combine(root, ProductName);
+        }
+    }
 
     /// <summary>The uninstall key, under HKLM, that makes the app appear in Windows settings.</summary>
     public const string UninstallKeyPath = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\GhNvda";
@@ -74,6 +122,14 @@ public static class InstallerPaths
     /// <summary>The app executable inside an install folder.</summary>
     public static string ExecutablePath(string installDirectory) =>
         Path.Combine(installDirectory, ExecutableName);
+
+    /// <summary>The installer inside an install folder: what the uninstall entry runs.</summary>
+    public static string SetupPath(string installDirectory) =>
+        Path.Combine(installDirectory, SetupFileName);
+
+    /// <summary>The registry key that registers the AppUserModelID for this user.</summary>
+    public static string AppUserModelIdKeyPath =>
+        @"Software\Classes\AppUserModelId\" + AppUserModelId;
 
     /// <summary>
     /// Checks a candidate folder and reports the reason key when it is refused. Never throws.

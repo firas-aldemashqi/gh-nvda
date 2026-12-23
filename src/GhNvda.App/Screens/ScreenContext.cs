@@ -1,8 +1,14 @@
 using System.Windows;
 using GhNvda.Contracts.Abstractions;
 using GhNvda.Contracts.Logging;
+using GhNvda.Contracts.Models;
 using GhNvda.Contracts.Navigation;
+using GhNvda.Services.Actions;
+using GhNvda.Services.Code;
 using GhNvda.Services.Issues;
+using GhNvda.Services.Notifications;
+using GhNvda.Services.Profiles;
+using GhNvda.Services.Releases;
 
 namespace GhNvda.App.Screens;
 
@@ -19,13 +25,33 @@ public sealed class ScreenContext
         IAppLogger logger,
         IErrorLogReader logReader,
         IRepositoryService repositories,
-        IIssueService issues)
+        IIssueService issues,
+        IAuthService auth,
+        ITokenStore tokens,
+        ICodeService code,
+        IActionService actions,
+        IReleaseService releases,
+        IAssetDownloader downloads,
+        INotificationService notifications,
+        IAppSettings settings,
+        IToastPublisher toasts,
+        IProfileService profiles)
     {
+        Auth = auth;
+        Tokens = tokens;
         Runner = runner;
         Logger = logger;
         LogReader = logReader;
         Repositories = repositories;
         Issues = issues;
+        Code = code;
+        Actions = actions;
+        Releases = releases;
+        Downloads = downloads;
+        Notifications = notifications;
+        Settings = settings;
+        Toasts = toasts;
+        Profiles = profiles;
     }
 
     /// <summary>Runs an operation between two log entries and records its failure.</summary>
@@ -42,6 +68,39 @@ public sealed class ScreenContext
 
     /// <summary>The issues of one repository and one issue.</summary>
     public IIssueService Issues { get; }
+
+    /// <summary>Sign-in and sign-out, for the account panel.</summary>
+    public IAuthService Auth { get; }
+
+    /// <summary>Where the account's token lives. The panel reads it to describe it, never to show it.</summary>
+    public ITokenStore Tokens { get; }
+
+    /// <summary>The tree and files of one repository, and one commit with its diff.</summary>
+    public ICodeService Code { get; }
+
+    /// <summary>The workflow runs of one repository, and one run with its jobs and steps.</summary>
+    public IActionService Actions { get; }
+
+    /// <summary>The releases and tags of one repository, and one release with its files.</summary>
+    public IReleaseService Releases { get; }
+
+    /// <summary>Brings one release file to this machine, reporting bytes as they arrive.</summary>
+    public IAssetDownloader Downloads { get; }
+
+    /// <summary>The notification inbox, for the screen and for the background poll.</summary>
+    public INotificationService Notifications { get; }
+
+    /// <summary>Per-user settings, including the switch that turns Windows notifications on and off.</summary>
+    public IAppSettings Settings { get; }
+
+    /// <summary>Whether this machine can raise a Windows notification, and how one is raised.</summary>
+    public IToastPublisher Toasts { get; }
+
+    /// <summary>One profile, and the two repository lists a profile shows.</summary>
+    public IProfileService Profiles { get; }
+
+    /// <summary>The account this shell was opened for. The shell fills it in; the panel reads it.</summary>
+    public AccountInfo? Account { get; set; }
 
     /// <summary>Asks the shell to go somewhere. The shell owns the navigation service.</summary>
     public Func<NavigationEntry, Task> Navigate { get; set; } = _ => Task.CompletedTask;
@@ -70,6 +129,31 @@ public interface IFocusTarget
 
 /// <summary>The parameter of an issue list entry: which repository the list belongs to.</summary>
 public sealed record IssueListParameter(string Owner, string Name)
+{
+    /// <summary>"owner/name", exactly as GitHub writes it.</summary>
+    public string FullName => Owner + "/" + Name;
+}
+
+/// <summary>
+/// The parameter of a profile entry: whose profile, or null for the signed-in account. A profile is
+/// opened three ways and they all land here: the sidebar's own section, the author of an issue, and the
+/// owner of a repository row.
+/// </summary>
+public sealed record ProfileParameter(string? Login)
+{
+    /// <summary>The signed-in account's own profile, which GitHub answers through its viewer.</summary>
+    public static ProfileParameter Viewer { get; } = new ProfileParameter((string?)null);
+}
+
+/// <summary>The parameter of a release list entry: which repository the list belongs to.</summary>
+public sealed record ReleaseListParameter(string Owner, string Name)
+{
+    /// <summary>"owner/name", exactly as GitHub writes it.</summary>
+    public string FullName => Owner + "/" + Name;
+}
+
+/// <summary>The parameter of a release detail entry: which release, in which repository.</summary>
+public sealed record ReleaseDetailParameter(string Owner, string Name, string TagName)
 {
     /// <summary>"owner/name", exactly as GitHub writes it.</summary>
     public string FullName => Owner + "/" + Name;

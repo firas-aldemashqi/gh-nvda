@@ -1,0 +1,208 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using GhNvda.App.Controls;
+using GhNvda.Contracts.Abstractions;
+using GhNvda.App.Shell;
+using GhNvda.Contracts.Localization;
+using GhNvda.Contracts.Models;
+using GhNvda.Contracts.Navigation;
+using GhNvda.Services.Code;
+
+namespace GhNvda.App.Screens.Code;
+
+/// <summary>
+/// One file, read-only, at one branch. The heading is the file's own name and the metadata block says
+/// where the file is, how big it is and which commit touched it last, so a reader always knows what it
+/// is looking at before the text starts.
+///
+/// A file that has no text to show is said so in one Arabic sentence and never filled with something
+/// else: GitHub reports binary files and files past the app's limit, and both are reported with their
+/// size rather than with half their content.
+/// </summary>
+public partial class CodeFileView : UserControl, IScreen, IFocusTarget
+{
+    private readonly CodeFileParameter _parameter;
+    private CodeFile? _file;
+
+    /// <summary>Creates the screen for one file.</summary>
+    public CodeFileView(ScreenContext context, CodeFileParameter parameter)
+    {
+        Context = context;
+        _parameter = parameter;
+
+        InitializeComponent();
+
+        TitleText.Text = Bidi.Isolate(FileName(parameter.Path));
+        ContentTitleText.Text = Ar.Code.File.Content;
+
+        AutomationProperties.SetName(MetadataPane, Ar.Code.File.Metadata);
+        AutomationProperties.SetHelpText(MetadataPane, Ar.Code.File.Hint.Read);
+        AutomationProperties.SetName(ContentPane, Ar.Code.File.Content);
+        AutomationProperties.SetName(StatusPane, Ar.A11y.Landmark.Status);
+
+        OpenCommitButton.Content = Ar.Code.File.OpenCommit;
+        AutomationProperties.SetName(OpenCommitButton, Ar.Code.File.OpenCommit);
+        OpenCommitButton.Click += (_, _) => OpenCommit();
+    }
+
+    /// <summary>The services this screen reads.</summary>
+    private ScreenContext Context { get; }
+
+    /// <inheritdoc />
+    public event EventHandler<AnnouncementRequest>? AnnouncementRequested;
+
+    /// <inheritdoc />
+    public string ScreenId => ScreenIds.CodeFile;
+
+    /// <inheritdoc />
+    public string AccessibleName => Ar.Code.File.Title;
+
+    /// <inheritdoc />
+    public UIElement View => this;
+
+    /// <inheritdoc />
+    public IReadOnlyDictionary<KeyGesture, string> Shortcuts { get; } = new Dictionary<KeyGesture, string>
+    {
+        [new KeyGesture(Key.R, ModifierKeys.Control)] = Ar.Common.Refresh,
+    };
+
+    /// <inheritdoc />
+    public Task LoadAsync(CancellationToken ct)
+    {
+        if (Context.IsDemoSession)
+        {
+            ShowDemoState();
+            return Task.CompletedTask;
+        }
+
+        return LoadFileAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public bool FocusElement(string elementId)
+    {
+        if (string.Equals(elementId, CodeText.FileFocusId(_parameter.Path), StringComparison.Ordinal))
+        {
+            ContentPane.Focus();
+            return true;
+        }
+
+        return false;
+    }
+
+    private async Task LoadFileAsync(CancellationToken ct)
+    {
+        MetadataPane.SetReadableText(Ar.Code.File.Loading);
+        ContentPane.SetReadableText(string.Empty);
+        OpenCommitButton.Visibility = Visibility.Collapsed;
+        ShowStatus(Ar.Code.File.Loading);
+
+        try
+        {
+            var file = await Context.Runner
+                .RunAsync(
+                    CodeOperations.File,
+                    token => Context.Code.GetFileAsync(_parameter.Owner, _parameter.Name, _parameter.Branch, _parameter.Path, token),
+                    ct)
+                .ConfigureAwait(true);
+
+            if (file is null)
+            {
+                ShowNotFound();
+                return;
+            }
+
+            ShowFile(file);
+        }
+        catch (GitHubException failure) when (failure.Error.Kind == GitHubErrorKind.NotImplemented)
+        {
+            MetadataPane.SetReadableText(Ar.Error.NotImplemented.Body);
+            ShowStatus(Ar.Error.NotImplemented.Body);
+            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Error.NotImplemented.Body, AnnouncementPriority.Polite));
+        }
+        catch (GitHubException failure) when (failure.Error.Kind == GitHubErrorKind.NotFound)
+        {
+            ShowNotFound();
+        }
+        catch (GitHubException failure)
+        {
+            var message = ErrorText.Body(failure.Error);
+            MetadataPane.SetReadableText(message);
+            ShowStatus(message);
+            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(message, AnnouncementPriority.Assertive));
+            ErrorDialog.Show(Window.GetWindow(this), failure.Error);
+        }
+        catch (OperationCanceledException)
+        {
+            ShowStatus(Ar.Device.Cancelled);
+        }
+    }
+
+    private void ShowFile(CodeFile file)
+    {
+        _file = file;
+
+        MetadataPane.SetReadableText(string.Join(Environment.NewLine, CodeText.FileMetadataLines(file)));
+
+        ContentPane.SetReadableText(file.State == CodeFileState.Text
+            ? file.Text
+            : CodeText.FileStateSentence(file));
+
+        OpenCommitButton.Visibility = file.LastCommit is null ? Visibility.Collapsed : Visibility.Visible;
+
+        // Recorded on the entry, so a back step from the commit screen lands on this file again.
+        Context.RecordFocus(CodeText.FileFocusId(file.Path));
+
+        var loaded = Strings.Format(Ar.Code.File.Loaded, Bidi.Isolate(file.Path));
+        ShowStatus(loaded);
+        AnnouncementRequested?.Invoke(this, new AnnouncementRequest(loaded, AnnouncementPriority.Polite));
+    }
+
+    private void ShowNotFound()
+    {
+        MetadataPane.SetReadableText(Ar.Code.File.Error.NotFound);
+        ContentPane.SetReadableText(string.Empty);
+        OpenCommitButton.Visibility = Visibility.Collapsed;
+        ShowStatus(Ar.Code.File.Error.NotFound);
+        AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Code.File.Error.NotFound, AnnouncementPriority.Assertive));
+    }
+
+    private void OpenCommit()
+    {
+        if (_file?.LastCommit is not { } commit)
+        {
+            return;
+        }
+
+        var parameter = new CommitParameter(_parameter.Owner, _parameter.Name, commit.Sha);
+        var entry = new NavigationEntry(ScreenIds.Commit, ShellRegionId.Detail, Ar.Code.Commit.Title, parameter);
+        _ = Context.Navigate(entry);
+    }
+
+    private void ShowDemoState()
+    {
+        MetadataPane.SetReadableText(Ar.App.Demo.SignedOut);
+        ShowStatus(Ar.App.Demo.SignedOut);
+        AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.App.Demo.SignedOut, AnnouncementPriority.Polite));
+    }
+
+    private void OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.R && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+        {
+            e.Handled = true;
+            _ = LoadFileAsync(CancellationToken.None);
+        }
+    }
+
+    private void ShowStatus(string text) => StatusPane.SetReadableText(text);
+
+    /// <summary>The file's own name: the last segment of its path, exactly as GitHub writes it.</summary>
+    private static string FileName(string path)
+    {
+        var cut = path.LastIndexOf('/');
+        return cut < 0 ? path : path[(cut + 1)..];
+    }
+}

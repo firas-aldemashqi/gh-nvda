@@ -5,6 +5,7 @@ using System.Windows.Input;
 using GhNvda.App.Controls;
 using GhNvda.App.Shell;
 using GhNvda.Contracts.Abstractions;
+using GhNvda.Contracts.Formatting;
 using GhNvda.Contracts.Localization;
 using GhNvda.Contracts.Logging;
 using GhNvda.Contracts.Models;
@@ -330,12 +331,44 @@ public partial class IssueListView : UserControl, IScreen, IFocusTarget
     }
 
     /// <summary>One row. Its text is the sentence a reader hears, so the list needs no template.</summary>
+    /// <summary>
+    /// One row. The number and the title lead, the state and the labels are words rather than colours, and
+    /// the row carries one sentence for a reader, which is the same one the status line shows.
+    /// </summary>
     private sealed class IssueRow
     {
-        public IssueRow(IssueSummary summary) => Summary = summary;
+        public IssueRow(IssueSummary summary)
+        {
+            Summary = summary;
+
+            Title = Bidi.Isolate("#" + NumberText.Format(summary.Number)) + " " + Bidi.Isolate(summary.Title);
+
+            Metadata = string.Join(
+                " · ",
+                Strings.Format(Ar.Issue.List.Item.Updated, Bidi.Isolate(DateText.Format(summary.UpdatedAt))),
+                IssueText.CommentCount(summary.CommentCount),
+                Bidi.Isolate(summary.AuthorLogin));
+
+            var badges = new List<string>
+            {
+                summary.State == IssueState.Open ? Ar.Issue.View.State.Open : Ar.Issue.View.State.Closed,
+            };
+
+            badges.AddRange(summary.Labels.Where(label => !string.IsNullOrWhiteSpace(label)).Take(3));
+            Badges = badges;
+            Spoken = IssueText.DescribeRow(summary);
+        }
 
         public IssueSummary Summary { get; }
 
-        public override string ToString() => IssueText.DescribeRow(Summary);
+        public string Title { get; }
+
+        public string Metadata { get; }
+
+        public IReadOnlyList<string> Badges { get; }
+
+        public string Spoken { get; }
+
+        public override string ToString() => Spoken;
     }
 }

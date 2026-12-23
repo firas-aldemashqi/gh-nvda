@@ -1,0 +1,86 @@
+<UserControl x:Class="GhNvda.App.Screens.Code.CommitView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GhNvda.App.Controls"
+             PreviewKeyDown="OnPreviewKeyDown"
+             FlowDirection="RightToLeft"
+             Language="ar-SY">
+    <!--
+        One commit: its message, its metadata, its changed files, and the unified diff of the file that
+        is selected. Tab order: metadata, message, the file list, the diff, the status line. The diff is
+        the tree's own DiffPane: numbered lines with a marker each, never a side-by-side table.
+    -->
+    <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Name="TitleText"
+                   AutomationProperties.HeadingLevel="Level1"
+                   FontSize="20"
+                   TextWrapping="Wrap" />
+
+        <controls:ReadOnlyTextPane x:Name="MetadataPane"
+                                   Grid.Row="1"
+                                   Margin="0,8,0,0"
+                                   MinHeight="90"
+                                   MaxHeight="170"
+                                   TabIndex="0" />
+
+        <TextBlock x:Name="MessageTitleText"
+                   Grid.Row="2"
+                   Margin="0,8,0,4"
+                   AutomationProperties.HeadingLevel="Level2"
+                   TextWrapping="Wrap" />
+
+        <controls:ReadOnlyTextPane x:Name="MessagePane"
+                                   Grid.Row="3"
+                                   MinHeight="60"
+                                   MaxHeight="140"
+                                   TabIndex="1" />
+
+        <TextBlock x:Name="FilesTitleText"
+                   Grid.Row="4"
+                   Margin="0,8,0,4"
+                   AutomationProperties.HeadingLevel="Level2"
+                   TextWrapping="Wrap" />
+
+        <ListBox x:Name="FileList"
+                 Grid.Row="5"
+                 MinHeight="90"
+                 SelectionMode="Single"
+                 TabIndex="2"
+                 ScrollViewer.CanContentScroll="True"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 VirtualizingPanel.IsVirtualizing="True"
+                 VirtualizingPanel.VirtualizationMode="Recycling"
+                 VirtualizingPanel.ScrollUnit="Item" />
+
+        <TextBlock x:Name="DiffTitleText"
+                   Grid.Row="6"
+                   Margin="0,8,0,4"
+                   AutomationProperties.HeadingLevel="Level2"
+                   TextWrapping="Wrap" />
+
+        <controls:DiffPane x:Name="DiffView"
+                           Grid.Row="7"
+                           MinHeight="120"
+                           TabIndex="3" />
+
+        <controls:ReadOnlyTextPane x:Name="StatusPane"
+                                   Grid.Row="8"
+                                   Margin="0,8,0,0"
+                                   MinHeight="44"
+                                   MaxHeight="90"
+                                   TabIndex="4"
+                                   AutomationProperties.LiveSetting="Polite" />
+    </Grid>
+</UserControl>

@@ -52,6 +52,7 @@ public sealed class GitHubApiClient : IGitHubClient, IDisposable
     private readonly Queue<string> _cacheOrder = new();
 
     private RateLimitSnapshot _rateLimit = RateLimitSnapshot.Unknown;
+    private ConnectionStatus _connection = ConnectionStatus.Unknown;
     private bool _disposed;
 
     /// <summary>Creates the client. <paramref name="handler"/> is what makes it testable without a network.</summary>
@@ -75,6 +76,9 @@ public sealed class GitHubApiClient : IGitHubClient, IDisposable
 
     /// <inheritdoc />
     public RateLimitSnapshot RateLimit => Volatile.Read(ref _rateLimit);
+
+    /// <inheritdoc />
+    public ConnectionStatus Connection => Volatile.Read(ref _connection);
 
     /// <inheritdoc />
     public Task<T> QueryAsync<T>(string query, object? variables, CancellationToken ct)
@@ -272,6 +276,9 @@ public sealed class GitHubApiClient : IGitHubClient, IDisposable
             try
             {
                 response = await _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, ct).ConfigureAwait(false);
+
+                // Something answered, whatever it said: a 404 or a 500 is still GitHub talking to us.
+                MarkAnswered();
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -284,6 +291,9 @@ public sealed class GitHubApiClient : IGitHubClient, IDisposable
                     await WaitBeforeRetryAsync(Backoff(attempt), operation, ct).ConfigureAwait(false);
                     continue;
                 }
+
+                // The request never got an answer. That, and only that, is what "no connection" means.
+                MarkUnreachable();
 
                 throw new GitHubException(GitHubErrorClassifier.Transport(exception, operation), exception);
             }
@@ -370,6 +380,13 @@ public sealed class GitHubApiClient : IGitHubClient, IDisposable
 
     /// <summary>One second, then two: short, predictable, and never longer than the request timeout.</summary>
     private static TimeSpan Backoff(int attempt) => TimeSpan.FromSeconds(Math.Pow(2, attempt - 1));
+
+    /// <summary>Records that GitHub answered, so the status bar can stop claiming otherwise.</summary>
+    private void MarkAnswered() => Volatile.Write(ref _connection, ConnectionStatus.Online(_utcNow()));
+
+    /// <summary>Records that the request never reached GitHub, keeping the time of the last real answer.</summary>
+    private void MarkUnreachable() =>
+        Volatile.Write(ref _connection, ConnectionStatus.Offline(_connection.LastAnswerAt, GitHubErrorKind.Network));
 
     private void UpdateRateLimit(HttpResponseMessage response)
     {

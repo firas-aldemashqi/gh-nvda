@@ -47,6 +47,8 @@
         <ListBox x:Name="IssueList"
                  Grid.Row="4"
                  SelectionMode="Single"
+                 ItemContainerStyle="{StaticResource Style.Row}"
+                 ItemTemplate="{StaticResource Template.InfoRow}"
                  TabIndex="3"
                  ScrollViewer.CanContentScroll="True"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"

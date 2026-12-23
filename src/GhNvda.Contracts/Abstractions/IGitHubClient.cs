@@ -30,4 +30,10 @@ public interface IGitHubClient
 
     /// <summary>The most recent rate-limit figures, for the status bar. Never triggers a request.</summary>
     RateLimitSnapshot RateLimit { get; }
+
+    /// <summary>
+    /// What the last exchange with GitHub did: answered, never reached, or nothing asked yet. Never triggers
+    /// a request, so the status bar can report what happened instead of assuming it.
+    /// </summary>
+    ConnectionStatus Connection { get; }
 }

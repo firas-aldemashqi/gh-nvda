@@ -41,4 +41,19 @@ public static class LogMessages
 
     /// <summary>An expiring access token was renewed with its refresh token.</summary>
     public const string TokenRefreshed = "Log.Message.TokenRefreshed";
+
+    /// <summary>Notifications were marked as read. One argument: how many.</summary>
+    public const string MarkedRead = "Log.Message.MarkedRead";
+
+    /// <summary>New notifications were announced in Windows. One argument: how many.</summary>
+    public const string ToastsRaised = "Log.Message.ToastsRaised";
+
+    /// <summary>The Windows-notification switch was turned on.</summary>
+    public const string ToastsOn = "Log.Message.ToastsOn";
+
+    /// <summary>The Windows-notification switch was turned off.</summary>
+    public const string ToastsOff = "Log.Message.ToastsOff";
+
+    /// <summary>A setting could not be written, so the value it had before is still the one in force.</summary>
+    public const string SettingsNotSaved = "Log.Message.SettingsNotSaved";
 }

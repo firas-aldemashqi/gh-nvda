@@ -22,6 +22,16 @@ public class ProgressPane : StackPanel
     private readonly TextBox _status;
     private readonly ProgressAnnouncementPolicy _policy = new();
 
+    /// <summary>
+    /// True when the per cent milestones are spoken. The composition root sets it from the user's setting
+    /// at startup and the settings screen changes it the moment the switch is flipped, so the choice
+    /// reaches every pane the app opens afterwards.
+    ///
+    /// Off silences the milestones only. The start, the completion and the failure are still announced:
+    /// a reader who asked for quiet still needs to know that a download ended or stopped.
+    /// </summary>
+    public static bool AnnounceMilestones { get; set; } = true;
+
     /// <summary>Creates the pane. Nothing is visible until <see cref="Begin"/>.</summary>
     public ProgressPane()
     {
@@ -81,7 +91,7 @@ public class ProgressPane : StackPanel
         _status.Text = sentence;
         AutomationProperties.SetHelpText(_bar, sentence);
 
-        if (_policy.ShouldAnnounce(bounded))
+        if (AnnounceMilestones && _policy.ShouldAnnounce(bounded))
         {
             AnnouncementRequested?.Invoke(
                 this,

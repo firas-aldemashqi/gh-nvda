@@ -22,13 +22,26 @@
   </ItemGroup>
 
   <!--
-    The release build puts payload.zip here: the framework-dependent app and the runtime it falls back to,
-    zipped by tools/make-release.ps1. It is embedded rather than shipped beside the exe so the release is
-    one file. A developer build without it still compiles and runs: the installer then says, in Arabic,
-    that it carries no payload.
+    tools/make-release.ps1 writes payload.zip at the repository root: the framework-dependent app and the
+    runtime it falls back to. It is embedded rather than shipped beside the exe so the release is one file.
+    A developer build without it still compiles and runs: the installer then says, in Arabic, that it
+    carries no payload.
   -->
   <ItemGroup Condition="Exists('$(MSBuildThisFileDirectory)..\..\payload.zip')">
+    <!--
+      The full path matters: a bare 'payload.zip' resolves against the project directory, so the archive at
+      the repo root was never embedded and the release shipped without the runtime it exists to carry.
+    -->
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)..\..\payload.zip" LogicalName="GhNvda.Installer.payload.zip" />
   </ItemGroup>
+
+  <!--
+    A release build says -p:RequirePayload=true. Without the payload the installer would build, look fine and
+    install nothing, so the build fails instead of producing a file that cannot work.
+  -->
+  <Target Name="RequireEmbeddedPayload" BeforeTargets="Build" Condition="'$(RequirePayload)' == 'true'">
+    <Error Condition="!Exists('$(MSBuildThisFileDirectory)..\..\payload.zip')"
+           Text="payload.zip is missing from the repository root: run tools/make-release.ps1, which builds it, instead of a plain build." />
+  </Target>
 
 </Project>

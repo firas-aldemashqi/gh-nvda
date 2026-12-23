@@ -1,0 +1,62 @@
+<UserControl x:Class="GhNvda.App.Screens.Accounts.AccountsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GhNvda.App.Controls"
+             FlowDirection="RightToLeft"
+             Language="ar-SY">
+    <!--
+        The accounts panel: who is signed in, what the token can do, and what can be done about it.
+        No secret is shown or announced anywhere here: the token is described, never printed.
+        The panel is built from a list of accounts so a second one needs no rework when GitHub sign-in
+        learns to hold more than one.
+    -->
+    <Grid Margin="8" KeyboardNavigation.TabNavigation="Local">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Name="TitleText"
+                   Style="{StaticResource Style.Title}"
+                   AutomationProperties.HeadingLevel="Level1" />
+
+        <ScrollViewer Grid.Row="1"
+                      Margin="0,10,0,0"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <TextBlock x:Name="CurrentHeader"
+                           Style="{StaticResource Style.SectionHeader}"
+                           AutomationProperties.HeadingLevel="Level2" />
+
+                <StackPanel x:Name="AccountRows" />
+
+                <Border Style="{StaticResource Style.Separator}" />
+
+                <TextBlock x:Name="TokenHeader"
+                           Style="{StaticResource Style.SectionHeader}"
+                           AutomationProperties.HeadingLevel="Level2" />
+
+                <StackPanel x:Name="TokenRows" />
+
+                <Border Style="{StaticResource Style.Separator}" />
+
+                <Border Style="{StaticResource Style.Card}">
+                    <StackPanel>
+                        <TextBlock x:Name="ActionsHeader"
+                                   Style="{StaticResource Style.SectionHeader}"
+                                   AutomationProperties.HeadingLevel="Level2" />
+
+                        <StackPanel x:Name="ActionsPanel" Orientation="Horizontal">
+                            <Button x:Name="SignOutButton" Padding="14,7" Margin="0,0,8,0" />
+                            <Button x:Name="ReplaceButton" Padding="14,7" Margin="0,0,8,0" />
+                            <Button x:Name="RemoveButton" Padding="14,7" />
+                        </StackPanel>
+
+                        <TextBlock x:Name="NoteText" Style="{StaticResource Style.Hint}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

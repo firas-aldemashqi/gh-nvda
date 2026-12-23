@@ -145,16 +145,54 @@ internal sealed class FakeTokenStore : ITokenStore
     }
 }
 
-/// <summary>Settings that hold the last account in memory.</summary>
+/// <summary>Settings that hold every value in memory, including the ones the settings screen writes.</summary>
 internal sealed class FakeSettings : IAppSettings
 {
     public string? LastAccountLogin { get; set; }
 
     public string? StartSection { get; set; }
 
+    public bool WindowsNotifications { get; set; } = true;
+
+    public bool AnnounceProgress { get; set; } = true;
+
+    public int LogRetentionDays { get; set; } = 7;
+
+    public bool LastSaveFailed { get; set; }
+
+    public int SaveCount { get; private set; }
+
     public Task LoadAsync(CancellationToken ct) => Task.CompletedTask;
 
-    public Task SaveAsync(CancellationToken ct) => Task.CompletedTask;
+    public Task SaveAsync(CancellationToken ct)
+    {
+        SaveCount++;
+        return Task.CompletedTask;
+    }
+
+    public Task SetStartSectionAsync(string? screenId, CancellationToken ct)
+    {
+        StartSection = screenId;
+        return SaveAsync(ct);
+    }
+
+    public Task SetWindowsNotificationsAsync(bool enabled, CancellationToken ct)
+    {
+        WindowsNotifications = enabled;
+        return SaveAsync(ct);
+    }
+
+    public Task SetAnnounceProgressAsync(bool enabled, CancellationToken ct)
+    {
+        AnnounceProgress = enabled;
+        return SaveAsync(ct);
+    }
+
+    public Task SetLogRetentionDaysAsync(int days, CancellationToken ct)
+    {
+        LogRetentionDays = days;
+        return SaveAsync(ct);
+    }
 
     public Task SetLastAccountAsync(string? login, CancellationToken ct)
     {

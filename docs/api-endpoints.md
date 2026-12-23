@@ -66,12 +66,68 @@ https://docs.github.com/en/graphql/guides/forming-calls-with-graphql#communicati
 | `viewer { repositories(first, after, affiliations, orderBy) }` | `totalCount`, `pageInfo { hasNextPage endCursor }`, and per node `databaseId`, `name`, `owner { login }`, `description`, `isPrivate`, `defaultBranchRef { name }`, `primaryLanguage { name }`, `stargazerCount`, `updatedAt` | https://docs.github.com/en/graphql/reference/objects#user , https://docs.github.com/en/graphql/reference/objects#repository , https://docs.github.com/en/graphql/reference/objects#pageinfo |
 | `repository(owner, name)` | the same node fields | https://docs.github.com/en/graphql/reference/objects#repository |
 | `repository { issues(first, after, states, orderBy) }` | `totalCount`, `pageInfo`, and per node `number`, `title`, `state`, `author { login }`, `updatedAt`, `labels(first: 10) { nodes { name } }`, `comments { totalCount }` | https://docs.github.com/en/graphql/reference/objects#repository , https://docs.github.com/en/graphql/reference/objects#issue , https://docs.github.com/en/graphql/reference/enums#issuestate , https://docs.github.com/en/graphql/reference/enums#issueorderfield |
+| `repository { releases(first, after, orderBy) }` | `totalCount`, `pageInfo`, and per node `tagName`, `name`, `isDraft`, `isPrerelease`, `isLatest`, `publishedAt`, `createdAt`, `author { login }`, `description`, `releaseAssets(first: 100) { totalCount nodes { name size downloadCount url } }` | https://docs.github.com/en/graphql/reference/objects#release , https://docs.github.com/en/graphql/reference/objects#releaseasset , https://docs.github.com/en/graphql/reference/enums#releaseorderfield |
+| `repository { release(tagName) }` | the same node fields, for one release | https://docs.github.com/en/graphql/reference/objects#repository |
+| `repository { refs(refPrefix: "refs/tags/", first, after, orderBy) }` | `totalCount`, `pageInfo`, and per node `name`, `target { ... on Commit { oid committedDate } }` | https://docs.github.com/en/graphql/reference/objects#ref , https://docs.github.com/en/graphql/reference/enums#reforderfield |
 
-Ordering is `orderBy: { field: UPDATED_AT, direction: DESC }`, and the affiliation list is
-`[OWNER, COLLABORATOR, ORGANIZATION_MEMBER]`.
+Ordering is `orderBy: { field: UPDATED_AT, direction: DESC }` for repositories,
+`{ field: CREATED_AT, direction: DESC }` for releases and `{ field: TAG_COMMIT_DATE, direction: DESC }`
+for tags, and the affiliation list is `[OWNER, COLLABORATOR, ORGANIZATION_MEMBER]`.
+
+`Release.isLatest` is read from GitHub rather than worked out here: the app cannot know which release a
+repository calls latest without asking, and a guess would put the wrong word on a row.
+
+## Downloading a release file
+
+| Call | What the app sends | What it reads | Source |
+| --- | --- | --- | --- |
+| `GET https://api.github.com/repos/{owner}/{repo}/releases/assets/{id}` | `Accept: application/octet-stream`, `X-GitHub-Api-Version`, `User-Agent`, `Authorization: Bearer <token>` on the first request only | the file itself: a `200` streamed to disk, or a `302` whose `Location` is fetched without the token | https://docs.github.com/en/rest/releases/assets#get-a-release-asset |
+
+The docs say it plainly: "set the Accept header of the request to application/octet-stream. The API will
+either redirect the client to the location, or stream it directly if possible. API clients should handle
+both a 200 or 302 response." The downloader follows the redirect itself for that reason, and drops the
+token on the way: a redirect leaves `api.github.com` for a storage host, and a token sent there is a
+token handed to a party that does not need it.
 https://docs.github.com/en/graphql/reference/enums#repositoryorderfield
 https://docs.github.com/en/graphql/reference/enums#repositoryaffiliation
 
 **Not documented by GitHub:** the set of `errors[].type` values in a GraphQL failure. The client uses the
 type when it is present and falls back to the message, and leaves anything unrecognised as `Unknown`
 rather than guessing (see github/docs#22607).
+
+## Notifications (REST)
+
+The inbox has no GraphQL equivalent, so it is the one list the app reads over REST. Every row below is
+from GitHub's own page for these endpoints.
+https://docs.github.com/en/rest/activity/notifications
+
+| Call | What the app sends | What it reads |
+| --- | --- | --- |
+| `GET /notifications` | `all=true` only when the whole inbox is asked for, `per_page` (capped at 50, the documented ceiling), `page` | per row `id`, `unread`, `reason`, `updated_at`, `subject { title, url, type }`, `repository { full_name }`; statuses 200, 304, 401, 403, 422 |
+| `PATCH /notifications/threads/{thread_id}` | no body | 205 Reset Content with no body |
+| `PUT /notifications` | `{"read": true}` and no `last_read_at` | 202 Accepted or 205 Reset Content |
+
+`last_read_at` is left out on purpose: with it, GitHub leaves anything updated after that moment unread,
+which is the opposite of what "mark all as read" says.
+
+The `reason` values the app names in Arabic are the sixteen on that page: assign, author, ci_activity,
+comment, invitation, manual, member_feature_requested, mention, review_requested,
+security_advisory_credit, security_alert, state_change, subscribed, team_mention, approval_requested and
+agent_session_finished.
+
+**Not documented by GitHub:** the set of `subject.type` values. The app names the ones its inbox shows
+(Issue, PullRequest, Discussion, Commit, Release, CheckSuite, WorkflowRun, RepositoryInvitation,
+RepositoryVulnerabilityAlert, RepositoryDependabotAlertsThread) and calls anything else unknown, rather
+than putting an English value on an Arabic-only screen.
+
+**Not documented as a web address:** `subject.url` is the API address. The web address is built from the
+repository's documented `html_url` shape (`https://github.com/{owner}/{name}`) plus the path, and only
+where the web path is documented and differs: an issue is `/issues/{number}`
+(https://docs.github.com/en/rest/issues/issues#get-an-issue), a pull request is `/pull/{number}`
+(https://docs.github.com/en/rest/pulls/pulls#get-a-pull-request), a commit is `/commit/{sha}`
+(https://docs.github.com/en/rest/commits/commits#get-a-commit). A release carries a numeric id and no tag,
+so the releases page is opened instead of a guessed tag.
+
+**Windows notifications.** The toast sends nothing itself: the background poll reads the same
+`GET /notifications`, so it costs one request every five minutes while the app is open, and nothing at
+all while the switch is off or the app identity is not registered on the machine.

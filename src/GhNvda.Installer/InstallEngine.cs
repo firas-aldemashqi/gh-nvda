@@ -63,14 +63,25 @@ public sealed class InstallEngine
     /// entry. <paramref name="planned"/> is called with the decision before anything is copied, so the
     /// window can say which case it found. Progress runs 0 to 100.
     /// </summary>
-    public void Install(IProgress<int> progress, Action<InstallPlan>? planned = null)
+    public void Install(IProgress<int> progress, Action<InstallPlan>? planned = null) =>
+        Install(InstallOptions.Default, progress, planned);
+
+    /// <summary>
+    /// The same install, for the scope and the shortcuts the wizard gathered. Everything the engine
+    /// guarantees is unchanged: the plan is decided and said first, the runtimeconfig is checked before it
+    /// is written, the previous manifest is reconciled, and the uninstall entry points at the setup file
+    /// copied in under its fixed name. Only the folder and the hive follow the scope.
+    /// </summary>
+    public void Install(InstallOptions options, IProgress<int> progress, Action<InstallPlan>? planned = null)
     {
+        ArgumentNullException.ThrowIfNull(options);
+
         if (!Directory.Exists(_payloadDirectory))
         {
             throw new InvalidOperationException(InstallerPaths.PayloadMissingKey);
         }
 
-        var target = InstallDirectory;
+        var target = options.InstallDirectory;
 
         if (!InstallerPaths.IsAcceptableInstallDirectory(target, out var problem))
         {
@@ -85,6 +96,10 @@ public sealed class InstallEngine
         {
             throw new InvalidOperationException(InstallPlanner.PayloadMissingKey);
         }
+
+        // Built and checked before a single file is copied: a config the host would refuse fails the
+        // install with an Arabic sentence instead of leaving an install that cannot start.
+        var preparedConfig = PrepareRuntimeConfig(plan);
 
         Directory.CreateDirectory(target);
 
@@ -126,25 +141,12 @@ public sealed class InstallEngine
             }
         }
 
-        if (plan.CopiesRuntime)
+
+        // The runtimeconfig is written here, and only a text that was already checked above is written:
+        // one framework description, the desktop framework named, a version that is really there.
+        if (preparedConfig is not null)
         {
-            // The app runs on the runtime in its own folder, and the runtimeconfig has to name that exact
-            // version: the host matches the name and version against the files that are there, so a guessed
-            // version is an app that installs and then refuses to start. The version comes from the payload
-            // that was just copied, never from a constant.
-            var carried = RuntimePayload.ReadVersion(RuntimePayloadDirectory)
-                ?? throw new InvalidOperationException(RuntimePayload.UnreadableVersionKey);
-
-            var runtimeConfig = Path.Combine(target, RuntimeConfigName);
-            var original = File.Exists(runtimeConfig) ? File.ReadAllText(runtimeConfig) : null;
-
-            // The app's own runtimeconfig is rewritten, not replaced by a template: the target framework
-            // and everything else the SDK wrote stay, and only the framework entry changes, at the exact
-            // version of the runtime that was just copied.
-            var rewritten = RuntimePayload.RewriteForRuntime(original ?? string.Empty, RuntimePayload.Format(carried), carry: true)
-                ?? InstallPlanner.StandaloneRuntimeConfig(RuntimePayload.Format(carried));
-
-            File.WriteAllText(runtimeConfig, rewritten);
+            File.WriteAllText(Path.Combine(target, RuntimeConfigName), preparedConfig);
 
             if (!added.Contains(RuntimeConfigName, StringComparer.OrdinalIgnoreCase))
             {
@@ -152,37 +154,48 @@ public sealed class InstallEngine
             }
         }
 
-        else
-        {
-            // Borrowing: the file names the runtime that was actually found on the machine, so the
-            // runtimeconfig describes the runtime the app will use rather than an assumed one.
-            var borrowed = RuntimePayload.Format(DotnetDesktopRuntime.Detect().Version);
-
-            if (borrowed.Length > 0)
-            {
-                var runtimeConfig = Path.Combine(target, RuntimeConfigName);
-                var original = File.Exists(runtimeConfig) ? File.ReadAllText(runtimeConfig) : null;
-
-                var rewritten = RuntimePayload.RewriteForRuntime(original ?? string.Empty, borrowed, carry: false)
-                    ?? InstallPlanner.BorrowedRuntimeConfig(borrowed);
-
-                File.WriteAllText(runtimeConfig, rewritten);
-
-                if (!added.Contains(RuntimeConfigName, StringComparer.OrdinalIgnoreCase))
-                {
-                    added.Add(RuntimeConfigName);
-                }
-            }
-        }
-
         progress.Report(90);
+
+        // Installing over an older version: the previous manifest says what that install added. Anything
+        // it added that this install does not is removed, so the old setup exe and a runtime the new
+        // install borrows instead of carrying do not stay behind. Then the new manifest describes the
+        // folder as it is now, which is what the next reinstall and the uninstall read.
+        var previous = ReadManifest(target);
+
+        if (previous is not null)
+        {
+            foreach (var stale in previous.StaleFiles(added))
+            {
+                TryDeleteFile(Path.GetFullPath(Path.Combine(target, stale)));
+            }
+
+            PruneEmptyFolders(target);
+        }
 
         var manifest = new InstallManifest(plan.CopiesRuntime, added);
         File.WriteAllText(Path.Combine(target, InstallManifest.FileName), manifest.Serialize());
 
-        CreateShortcuts(InstallerPaths.ExecutablePath(target), target);
+        // The uninstall entry points at an installer inside the install folder, so one has to be there:
+        // the single-file release carries no separate installer to leave behind.
+        // Copied in under the fixed setup name, never the release file's name: the uninstall entry points
+        // at InstallerPaths.SetupPath, and a version in the file name would leave that entry pointing at
+        // a file that is not there.
+        var runningInstaller = Environment.ProcessPath;
+
+        if (runningInstaller is not null && File.Exists(runningInstaller))
+        {
+            File.Copy(runningInstaller, InstallerPaths.SetupPath(target), overwrite: true);
+
+            if (!added.Contains(InstallerPaths.SetupFileName, StringComparer.OrdinalIgnoreCase))
+            {
+                added.Add(InstallerPaths.SetupFileName);
+            }
+        }
+
+        CreateShortcuts(InstallerPaths.ExecutablePath(target), target, options);
+        RegisterAppUserModelId();
         progress.Report(95);
-        WriteUninstallEntry(target, added.Count);
+        WriteUninstallEntry(target, added.Count, options);
         progress.Report(100);
     }
 
@@ -191,14 +204,20 @@ public sealed class InstallEngine
     /// empty, then the shortcuts and the uninstall entry. A runtime the app borrowed is not in the
     /// manifest, so it is never touched. Leaves AppData alone.
     /// </summary>
-    public void Uninstall(IProgress<int> progress)
+    public void Uninstall(IProgress<int> progress) => Uninstall(InstallOptions.Default, progress);
+
+    /// <summary>Removes the install the given scope put on this machine.</summary>
+    public void Uninstall(InstallOptions options, IProgress<int> progress)
     {
+        ArgumentNullException.ThrowIfNull(options);
+
         RemoveShortcuts();
+        RemoveAppUserModelId();
         progress.Report(30);
-        RemoveUninstallEntry();
+        RemoveUninstallEntry(options);
         progress.Report(60);
 
-        var target = InstallDirectory;
+        var target = options.InstallDirectory;
 
         if (Directory.Exists(target))
         {
@@ -221,6 +240,79 @@ public sealed class InstallEngine
         }
 
         progress.Report(100);
+    }
+
+    /// <summary>
+    /// The runtimeconfig this install has to write, or null when the file that was copied is the right one
+    /// as published. Either way the text is checked against the schema the host enforces, before anything
+    /// reaches the install folder.
+    ///
+    /// Borrowing: the app's own published config is the base, its desktop entry is set to the version found
+    /// on the machine, and exactly one of <c>framework</c>/<c>frameworks</c>/<c>includedFrameworks</c> is
+    /// left in the file. A file carrying both is one the host refuses, which is how v0.2.1 installed and
+    /// never appeared.
+    ///
+    /// Carrying: the self-contained publish's own config is kept, because the SDK wrote it from the files in
+    /// the same folder. It is still checked, since a payload assembled by something else could carry a
+    /// config the host refuses.
+    /// </summary>
+    private string? PrepareRuntimeConfig(InstallPlan plan)
+    {
+        if (plan.CopiesRuntime)
+        {
+            var carried = RuntimePayload.ReadVersion(RuntimePayloadDirectory);
+            var published = Path.Combine(RuntimePayloadDirectory, RuntimeConfigName);
+
+            if (File.Exists(published))
+            {
+                RequireUsable(File.ReadAllText(published), null, null, carried?.Major);
+                return null;
+            }
+
+            // A payload with no config is not a self-contained publish. Fall back to writing one, but still
+            // from the version read out of the runtime that is actually there.
+            var standalone = InstallPlanner.StandaloneRuntimeConfig(
+                RuntimePayload.Format(carried ?? throw new InvalidOperationException(RuntimePayload.UnreadableVersionKey)));
+
+            RequireUsable(standalone, null, null, carried?.Major);
+            return standalone;
+        }
+
+        // Borrowing: the file names the runtime that was actually found on the machine, so the runtimeconfig
+        // describes the runtime the app will use rather than an assumed one.
+        var borrowed = RuntimePayload.Format(DotnetDesktopRuntime.Detect().Version);
+
+        if (borrowed.Length == 0)
+        {
+            return null;
+        }
+
+        var source = Path.Combine(AppPayload, RuntimeConfigName);
+        var original = File.Exists(source) ? File.ReadAllText(source) : string.Empty;
+
+        var rewritten = RuntimePayload.RewriteForRuntime(original, borrowed, carry: false)
+            ?? InstallPlanner.BorrowedRuntimeConfig(borrowed);
+
+        RequireUsable(rewritten, borrowed, DotnetDesktopRuntime.InstalledFrameworkVersions(), null);
+        return rewritten;
+    }
+
+    /// <summary>
+    /// Throws the catalog key of the Arabic sentence that says why a config cannot be written, so the window
+    /// shows a reason in the user's language instead of an app that never opens.
+    /// </summary>
+    private static void RequireUsable(
+        string runtimeConfig,
+        string? expectedVersion,
+        IReadOnlyDictionary<string, IReadOnlyList<Version>>? installed,
+        int? requiredMajor)
+    {
+        var check = RuntimePayload.Check(runtimeConfig, expectedVersion, installed, requiredMajor);
+
+        if (!check.IsValid)
+        {
+            throw new InvalidOperationException(check.ErrorKey);
+        }
     }
 
     private static InstallManifest? ReadManifest(string installDirectory)
@@ -265,13 +357,34 @@ public sealed class InstallEngine
         }
     }
 
-    private static void CreateShortcuts(string executable, string workingDirectory)
+    /// <summary>
+    /// Creates the shortcuts the user ticked. An all-users install writes them where every account sees
+    /// them; a per-user install writes them in the user's own Desktop and Start menu, which is the same
+    /// place Windows puts a shortcut a person made themselves.
+    /// </summary>
+    private static void CreateShortcuts(string executable, string workingDirectory, InstallOptions options)
     {
-        CreateShortcut(ShortcutPath(Environment.SpecialFolder.CommonPrograms), executable, workingDirectory);
-        CreateShortcut(ShortcutPath(Environment.SpecialFolder.CommonDesktopDirectory), executable, workingDirectory);
+        var programs = options.Scope == InstallScope.AllUsers
+            ? Environment.SpecialFolder.CommonPrograms
+            : Environment.SpecialFolder.Programs;
+        var desktop = options.Scope == InstallScope.AllUsers
+            ? Environment.SpecialFolder.CommonDesktopDirectory
+            : Environment.SpecialFolder.DesktopDirectory;
+
+        if (options.StartMenuShortcut)
+        {
+            // The Start menu shortcut carries the AppUserModelID: Windows will not show a toast from an
+            // unpackaged app unless the shortcut the user starts it from is the one that names it.
+            CreateShortcut(ShortcutPath(programs), executable, workingDirectory, appUserModelId: InstallerPaths.AppUserModelId);
+        }
+
+        if (options.DesktopShortcut)
+        {
+            CreateShortcut(ShortcutPath(desktop), executable, workingDirectory, appUserModelId: null);
+        }
     }
 
-    private static void CreateShortcut(string shortcutPath, string targetPath, string workingDirectory)
+    private static void CreateShortcut(string shortcutPath, string targetPath, string workingDirectory, string? appUserModelId)
     {
         var shellType = Type.GetTypeFromProgID("WScript.Shell");
 
@@ -287,15 +400,29 @@ public sealed class InstallEngine
         link.WorkingDirectory = workingDirectory;
         link.IconLocation = targetPath;
         link.Description = InstallerPaths.ProductName;
+
+        if (!string.IsNullOrEmpty(appUserModelId))
+        {
+            link.Arguments = string.Empty;
+            link.IconLocation = targetPath + ",0";
+        }
+
         link.Save();
     }
 
     private static string ShortcutPath(Environment.SpecialFolder folder) =>
         Path.Combine(Environment.GetFolderPath(folder), InstallerPaths.ProductName + ".lnk");
 
+    /// <summary>Removes a shortcut wherever either scope could have put it, so a reinstall leaves none behind.</summary>
     private static void RemoveShortcuts()
     {
-        foreach (var folder in new[] { Environment.SpecialFolder.CommonPrograms, Environment.SpecialFolder.CommonDesktopDirectory })
+        foreach (var folder in new[]
+        {
+            Environment.SpecialFolder.CommonPrograms,
+            Environment.SpecialFolder.CommonDesktopDirectory,
+            Environment.SpecialFolder.Programs,
+            Environment.SpecialFolder.DesktopDirectory,
+        })
         {
             try
             {
@@ -317,16 +444,49 @@ public sealed class InstallEngine
         }
     }
 
-    private static void WriteUninstallEntry(string installDirectory, int fileCount)
+    /// <summary>
+    /// Registers the AppUserModelID for this user. An unpackaged app has no identity of its own, so
+    /// Windows needs this key, and the Start menu shortcut, before it will show a toast from it.
+    /// The app itself only raises the notification.
+    /// </summary>
+    private static void RegisterAppUserModelId()
     {
-        using var key = Registry.LocalMachine.CreateSubKey(InstallerPaths.UninstallKeyPath)
+        using var key = Registry.CurrentUser.CreateSubKey(InstallerPaths.AppUserModelIdKeyPath);
+
+        key?.SetValue("DisplayName", InstallerPaths.ProductName);
+    }
+
+    private static void RemoveAppUserModelId()
+    {
+        try
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(InstallerPaths.AppUserModelIdKeyPath, throwOnMissingSubKey: false);
+        }
+        catch (SecurityException)
+        {
+            // A key that cannot be removed does not fail an uninstall; the folder and shortcuts matter more.
+        }
+    }
+
+    /// <summary>
+    /// Writes the entry that puts the app in Windows settings. The hive follows the scope: HKLM for an
+    /// all-users install, HKCU for one account, which is the entry that account can remove without
+    /// elevation. Everything the entry says is the same in both.
+    /// </summary>
+    private static void WriteUninstallEntry(string installDirectory, int fileCount, InstallOptions options)
+    {
+        var hive = options.Scope == InstallScope.AllUsers ? Registry.LocalMachine : Registry.CurrentUser;
+
+        using var key = hive.CreateSubKey(InstallerPaths.UninstallKeyPath)
             ?? throw new InvalidOperationException("The uninstall key could not be written.");
 
         var executable = InstallerPaths.ExecutablePath(installDirectory);
-        var installer = Path.Combine(installDirectory, "GhNvda.Installer.exe");
+        var installer = InstallerPaths.SetupPath(installDirectory);
 
         key.SetValue("DisplayName", InstallerPaths.ProductName);
-        key.SetValue("DisplayVersion", "0.1.0");
+
+        // The version comes from the build, which takes it from Directory.Build.props: one number, one place.
+        key.SetValue("DisplayVersion", InstallerPaths.ProductVersion);
         key.SetValue("Publisher", InstallerPaths.ProductName);
         key.SetValue("InstallLocation", installDirectory);
         key.SetValue("DisplayIcon", executable);
@@ -336,11 +496,13 @@ public sealed class InstallEngine
         key.SetValue("EstimatedSize", fileCount * 64, RegistryValueKind.DWord);
     }
 
-    private static void RemoveUninstallEntry()
+    private static void RemoveUninstallEntry(InstallOptions options)
     {
+        var hive = options.Scope == InstallScope.AllUsers ? Registry.LocalMachine : Registry.CurrentUser;
+
         try
         {
-            Registry.LocalMachine.DeleteSubKeyTree(InstallerPaths.UninstallKeyPath, throwOnMissingSubKey: false);
+            hive.DeleteSubKeyTree(InstallerPaths.UninstallKeyPath, throwOnMissingSubKey: false);
         }
         catch (SecurityException)
         {
