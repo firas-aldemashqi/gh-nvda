@@ -246,6 +246,10 @@ public sealed class SampleCodeEdits : ICodeEditService
             request.Message,
             SampleData.Now));
     }
+
+    /// <inheritdoc />
+    public Task<CreatedBranch?> CreateBranchAsync(string owner, string name, string branch, string source, CancellationToken ct) =>
+        Task.FromResult<CreatedBranch?>(new CreatedBranch(branch, "9f1c2ab"));
 }
 
 /// <summary>The workflow runs of the sample session.</summary>
@@ -258,6 +262,19 @@ public sealed class SampleActions : IActionService
     /// <inheritdoc />
     public Task<WorkflowRunDetail> GetRunAsync(string owner, string name, long runId, CancellationToken ct) =>
         Task.FromResult(SampleData.RunDetail);
+
+    /// <inheritdoc />
+    public Task<WorkflowDispatchResult?> DispatchWorkflowAsync(
+        string owner,
+        string name,
+        string workflow,
+        string branch,
+        IReadOnlyDictionary<string, string>? inputs,
+        CancellationToken ct) =>
+        Task.FromResult<WorkflowDispatchResult?>(new WorkflowDispatchResult(
+            SampleData.RunDetail.Id,
+            "https://api.github.com/repos/" + owner + "/" + name + "/actions/runs/" + SampleData.RunDetail.Id,
+            "https://github.com/" + owner + "/" + name + "/actions/runs/" + SampleData.RunDetail.Id));
 }
 
 /// <summary>The profiles of the sample session.</summary>
@@ -327,6 +344,21 @@ public sealed class SamplePullRequests : IPullRequestService
         PullRequestMergeMethod method,
         CancellationToken ct) =>
         Task.FromResult(new PullRequestMergeResult(true, "c4a90e2"));
+
+    /// <inheritdoc />
+    public Task<CreatedPullRequest?> CreatePullRequestAsync(
+        string owner,
+        string name,
+        string head,
+        string baseBranch,
+        string title,
+        string body,
+        bool draft,
+        CancellationToken ct) =>
+        Task.FromResult<CreatedPullRequest?>(new CreatedPullRequest(
+            SampleData.PullRequestDetail.Number,
+            "https://github.com/" + owner + "/" + name + "/pull/" + SampleData.PullRequestDetail.Number,
+            draft));
 }
 
 /// <summary>The search of the sample session: the fixed rows, filtered by kind.</summary>

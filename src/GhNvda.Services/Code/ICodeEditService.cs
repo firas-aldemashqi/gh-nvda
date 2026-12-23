@@ -23,6 +23,12 @@ public interface ICodeEditService
     /// Null when GitHub answered without a commit.
     /// </summary>
     Task<FileCommitResult?> CommitAsync(FileCommitRequest request, CancellationToken ct);
+
+    /// <summary>
+    /// Creates a branch from another branch's current commit, through the git refs API. Returns null when
+    /// the source branch could not be read, so a caller never creates a branch on top of nothing.
+    /// </summary>
+    Task<CreatedBranch?> CreateBranchAsync(string owner, string name, string branch, string source, CancellationToken ct);
 }
 
 /// <summary>

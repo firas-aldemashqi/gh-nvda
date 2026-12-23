@@ -1213,7 +1213,7 @@ disagreed. What is specific to this tree:
 - **Two small contract additions**, both in `contracts/CHANGES.md`: the three assistant log ids and
   `LogMessages.AssistantFailed`.
 
-**Numbers from this tree**
+**Numbers from this tree** (the state after that merge; section 32 has the current ones)
 
 - `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true`: 0 warnings, 0 errors.
 - `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 675 passed, 0 failed, 0 skipped.
@@ -1224,3 +1224,104 @@ runtime has never been downloaded, DPAPI has never encrypted a key on Windows, a
 has been read by NVDA. The tests cover the prompt building, the failure classification, the SSE reader, the
 gate's decisions and the review reminder; everything that needs a network, a key or a desktop is compiled
 and unexercised.
+
+## 32. The agent's hands: the tool layer on the merged tree
+
+The assistant could read one file. This section is the layer that lets it act, wired on the merged tree
+rather than on the tree the assistant was built in, so the merge agent holds one tree and not two.
+
+**The runner**
+
+`src/GhNvda.Services/Assistant/AgentToolRunner.cs` takes the app's own services - code, code edits,
+issues, pull requests, actions - and one function that reads the current grants. Every call goes through
+`AgentGate.Decide` first: no grant, no call, and the sentence the user hears names both the action and the
+missing permission. A granted call is carried with the app's token, never the model's, and every call
+leaves a log line whether it ran or was refused.
+
+Five actions are carried, because the app's services carry them:
+
+| Action | Service call |
+| --- | --- |
+| read a file | `ICodeService.GetFileAsync` |
+| write a file and commit it | `ICodeEditService.OpenAsync`, then `CommitAsync` with the blob hash it read |
+| comment on an issue or a pull request | `IIssueService.AddCommentAsync` |
+| read a workflow run | `IActionService.GetRunAsync` |
+| merge a pull request | `IPullRequestService.MergeAsync`, method merge, squash or rebase |
+
+The other three were added last, because the assistant's own brief needs them: a build that cannot be
+started is not a build, and a change that cannot be proposed is not a change.
+
+| Action | Endpoint, read from GitHub's docs on this date |
+| --- | --- |
+| create a branch | `GET /repos/{owner}/{repo}/git/ref/heads/{branch}` for the source commit, then `POST /repos/{owner}/{repo}/git/refs` with `refs/heads/...` and that sha |
+| open a pull request | `POST /repos/{owner}/{repo}/pulls` with `head`, `base`, `title`, `body`, `draft` |
+| trigger a workflow | `POST /repos/{owner}/{repo}/actions/workflows/{workflow_id}/dispatches` with `ref` and optional `inputs` |
+
+Two facts from those pages are load-bearing here. The dispatch endpoint answers 200 with the run it
+started (`workflow_run_id`, `run_url`, `html_url`), not an empty 204, so the sentence names that run and
+carries its address; a reply without a number still counts as started, and the sentence says the number
+has not come back rather than reporting a failure. And a pull request is opened as a draft unless the call
+asks for ready, so nothing notifies a reviewer by accident. `Agent.Tool.NotAvailable` stays in the catalog
+for any action a later build declares and cannot carry; nothing in this build reaches it.
+
+A write is a change to an existing file, never a new one: the blob hash a commit needs comes from reading
+the file first, and a path that is not there comes back as a failure rather than as a create. Creating a
+file is a different decision from changing one, and the app already has the editor screen for it.
+
+**Function calling**
+
+`src/GhNvda.Services/Assistant/AiToolCalling.cs` holds the eight declarations, the one place their
+arguments are read, and the two types the loop passes around (`AiStep`, `AiToolExchange`).
+`IAiToolProvider` is the provider-side capability; `AssistantSession` runs the loop.
+
+- **Gemini** (`GeminiProvider.Tools.cs`): the Interactions endpoint with `tools[]` of
+  `{"type":"function","name","description","parameters"}`, a `function_call` step back with `id`, `name`
+  and `arguments`, and the result returned as a `function_result` step carrying `call_id`. The
+  declarations are re-sent on every round, which the documentation requires. Read from
+  https://ai.google.dev/gemini-api/docs/function-calling.
+- **OpenRouter** (`OpenRouterProvider.Tools.cs`): `tools[]` in the OpenAI shape, `choices[0].message
+  .tool_calls[]` back, and the result returned as a `{"role":"tool","tool_call_id":...}` message after the
+  assistant message that asked. Read from https://openrouter.ai/docs/features/tool-calling.
+- **Copilot** is not a tool provider and stays that way. Its own first-party tools are still refused at
+  both `Permissions.OnRequest` and `Hooks.OnPreToolUse`, and it never reaches this surface, so the GitHub
+  actions stay the app's operations behind the gate rather than the model's tools.
+
+The loop is at most four rounds. Each outcome is appended to the answer's text as its own line, so a
+reader hears what changed inside the same answer instead of a second window appearing. A refusal goes back
+to the model too, so it can explain rather than retry blindly.
+
+**Shared files touched, all additive**
+
+- `Resources/strings.ar.json`: ten keys added (`Agent.Tool.CanDo`, `Agent.Tool.Committed`,
+  `Agent.Tool.Commented`, `Agent.Tool.Merged`, `Agent.Tool.BranchCreated`, `Agent.Tool.PullRequestOpened`,
+  `Agent.Tool.PullRequestOpenedDraft`, `Agent.Tool.WorkflowStarted`, `Agent.Tool.WorkflowStartedUnknown`,
+  `Agent.Change.ReadRun`). Catalog 1294 keys. No existing value changed except `Agent.Tool.CanDo`, which
+  this work added in the first place and now lists the three new actions.
+- `src/GhNvda.Services/Assistant/AgentPermissions.cs`: `AgentToolCall` gained `Number`, `Content`, `RunId`,
+  `Message` and `Title`; the comment sentence and the read-run sentence now use the number and the run.
+- `src/GhNvda.Services/Assistant/AgentToolRunner.cs`: rewritten over the merged tree's services.
+- `src/GhNvda.Services/Assistant/AssistantSession.cs`: `Tools` property and the loop.
+- `src/GhNvda.Services/Assistant/GeminiProvider.cs`, `OpenRouterProvider.cs`: the class line only, to
+  become `partial` and declare `IAiToolProvider`.
+- `src/GhNvda.App/Composition/AppServices.cs`: three lines - the runner over the merged services, and the
+  session pointed at it.
+- New service writes, each in its own file beside the service: `Code/GitHubCodeEditService.Writes.cs`
+  (`CreateBranchAsync`), `Actions/GitHubActionService.Writes.cs` (`DispatchWorkflowAsync`),
+  `PullRequests/GitHubPullRequestService.Writes.cs` (`CreatePullRequestAsync`). The three interfaces gained
+  one method each, and the sample session implements them so the demo screens keep working.
+- Tests: `AgentToolRunnerTests.cs` extended, `AssistantToolLoopTests.cs` new.
+
+**Numbers from this tree**
+
+- `dotnet build GhNvda.sln -warnaserror -p:EnableWindowsTargeting=true`: 0 warnings, 0 errors.
+- `dotnet test GhNvda.sln`: 691 passed, 0 failed, 0 skipped.
+- Catalog: 1294 keys.
+
+**What is still not proven**
+
+The same three things as section 28, plus the two tool round shapes: no Gemini key and no OpenRouter key
+have been used, so the function-call request and its result step have been written from the providers'
+documentation and exercised only against a scripted provider. The three new writes have never reached
+GitHub: the endpoints, their bodies and their replies are the documented ones, and the tests drive them
+through the runner and a fake service, not through the network. Nothing has run on Windows, no NVDA has
+read the sentences, and the Copilot entitlement path is still unexercised.

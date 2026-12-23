@@ -145,7 +145,12 @@ public sealed record AgentToolCall(
     string? Path = null,
     string? Method = null,
     string? Workflow = null,
-    bool TargetIsDefaultBranch = false);
+    bool TargetIsDefaultBranch = false,
+    int? Number = null,
+    string? Content = null,
+    long? RunId = null,
+    string? Message = null,
+    string? Title = null);
 
 /// <summary>
 /// What the gate answered. Two answers, not three: the dialog is where the user gives consent, so a
@@ -256,12 +261,12 @@ public static class AgentText
         return call.Tool switch
         {
             AgentToolKind.ReadFile => Strings.Format(Ar.Agent.Change.Read, path, repository),
-            AgentToolKind.ReadRun => Strings.Format(Ar.Agent.Change.Read, workflow, repository),
+            AgentToolKind.ReadRun => Strings.Format(Ar.Agent.Change.ReadRun, workflow, repository),
             AgentToolKind.WriteFile => Strings.Format(Ar.Agent.Change.WriteFile, path, branch, repository),
             AgentToolKind.CreateBranch => Strings.Format(Ar.Agent.Change.CreateBranch, branch, repository),
             AgentToolKind.Commit => Strings.Format(Ar.Agent.Change.Commit, branch, repository),
             AgentToolKind.OpenPullRequest => Strings.Format(Ar.Agent.Change.OpenPullRequest, source, branch, repository),
-            AgentToolKind.Comment => Strings.Format(Ar.Agent.Change.Comment, path, repository),
+            AgentToolKind.Comment => Strings.Format(Ar.Agent.Change.Comment, Bidi.Isolate((call.Number ?? 0).ToString(System.Globalization.CultureInfo.InvariantCulture)), repository),
             AgentToolKind.TriggerWorkflow => Strings.Format(Ar.Agent.Change.TriggerWorkflow, workflow, branch, repository),
             _ => Strings.Format(Ar.Agent.Change.Merge, source, branch, method, repository),
         };

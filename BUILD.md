@@ -315,11 +315,11 @@ the profile screen with its three entry points. The second merge added the file 
 step and its commit to the branch; writing issues, commenting, editing your own comment, closing and
 reopening; the top-bar search over repositories, issues, pull requests and code; starring, watching,
 following and the starred list; and pull requests with their diffs, review and merge. The Arabic catalog
-holds 1284 keys, generated into `Ar.g.cs` and `ArKeys.g.cs` by `tools/generate-ar.py`; its validator is
+holds 1294 keys, generated into `Ar.g.cs` and `ArKeys.g.cs` by `tools/generate-ar.py`; its validator is
 green, and `StringCatalogTests` proves the catalog and the generated constants agree key for key.
 
 `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true` reports 0 warnings and
-0 errors, and `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj` runs 675 tests, all passing.
+0 errors, and `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj` runs 691 tests, all passing.
 
 What that does not prove: the app has never run on this machine (no Windows desktop), DPAPI has never
 executed, and nothing has been tried against the live GitHub API. NOTES.md section 25 and section 27 list
@@ -333,9 +333,9 @@ the merge decisions and the rest of what is unverified.
 انضافت شاشة تحرير الملف مع خطوة المراجعة والإيداع على الفرع، وكتابة البلاغات والتعليق وتعديل تعليقك وإغلاق
 البلاغ وإعادة فتحه، وحقل البحث بأعلى الشاشة على المستودعات والبلاغات وطلبات الدمج والشيفرة، والنجمة
 والمراقبة والمتابعة وقائمة النجوم، وطلبات الدمج مع فروقاتها ومراجعتها ودمجها.
-كتالوج النصوص فيه 1284 مفتاح، ومولّد من `Resources/strings.ar.json` عبر `tools/generate-ar.py`، وفاحصه
+كتالوج النصوص فيه 1294 مفتاح، ومولّد من `Resources/strings.ar.json` عبر `tools/generate-ar.py`، وفاحصه
 أخضر، واختبارات الكتالوج بتتأكد إنه كل مفتاح بالملف إله ثابت مولّد وبالعكس.
 
-البناء بـ `-warnaserror` بيطلع صفر تحذيرات وصفر أخطاء، والاختبارات 675 كلها ناجحة. بس التطبيق ما اشتغل
+البناء بـ `-warnaserror` بيطلع صفر تحذيرات وصفر أخطاء، والاختبارات 691 كلها ناجحة. بس التطبيق ما اشتغل
 هون (ما في ويندوز)، وDPAPI ما اشتغل، وما انبعت ولا طلب حقيقي على GitHub. القسم 25 والقسم 27 من NOTES.md
 فيهن قرارات الدمج وكل اللي لسا بدو تحقق.

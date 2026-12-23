@@ -217,3 +217,6 @@ public sealed record PullRequestReviewResult(PullRequestReviewState State, strin
 
 /// <summary>What a merge produced: whether GitHub merged it, and the commit it created.</summary>
 public sealed record PullRequestMergeResult(bool Merged, string MergeSha);
+
+/// <summary>What opening a pull request produced: its number, its address, and whether it is a draft.</summary>
+public sealed record CreatedPullRequest(int Number, string HtmlUrl, bool Draft);

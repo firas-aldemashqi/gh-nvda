@@ -1282,5 +1282,15 @@
   "Log.Operation.AssistantChat": "المحادثة مع المساعد",
   "Log.Operation.AssistantKey": "مفتاح المساعد",
   "Log.Operation.AssistantModels": "تحميل نماذج المساعد",
-  "Nav.Assistant": "المساعد"
+  "Nav.Assistant": "المساعد",
+  "Agent.Change.ReadRun": "قراءة سير العمل {0} في المستودع {1}",
+  "Agent.Tool.BranchCreated": "تم إنشاء الفرع {0} من الفرع {1} في المستودع {2}.",
+  "Agent.Tool.CanDo": "قراءة ملف، وكتابة ملف وإيداعه على فرع، وإنشاء فرع، وفتح طلب دمج كمسودة، والتعليق على بلاغ أو طلب دمج، وتشغيل سير عمل وقراءته، ودمج طلب دمج",
+  "Agent.Tool.Commented": "تم التعليق على الرقم {0} في المستودع {1}.",
+  "Agent.Tool.Committed": "تم إيداع الملف {0} على الفرع {1} في المستودع {2}.",
+  "Agent.Tool.Merged": "تم دمج طلب الدمج {0} في المستودع {1}.",
+  "Agent.Tool.PullRequestOpened": "تم فتح طلب الدمج رقم {0} من الفرع {1} إلى الفرع {2} في المستودع {3}.",
+  "Agent.Tool.PullRequestOpenedDraft": "تم فتح طلب الدمج رقم {0} كمسودة من الفرع {1} إلى الفرع {2} في المستودع {3}.",
+  "Agent.Tool.WorkflowStarted": "تم بدء سير العمل {0} على الفرع {1} في المستودع {2}، ورقم التشغيل {3}.",
+  "Agent.Tool.WorkflowStartedUnknown": "تم بدء سير العمل {0} على الفرع {1} في المستودع {2}، ولم يرجع رقم التشغيل."
 }

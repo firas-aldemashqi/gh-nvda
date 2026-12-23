@@ -55,3 +55,6 @@ public sealed record FileCommitResult(
     string Path,
     string Message,
     DateTimeOffset CommittedAt);
+
+/// <summary>What creating a branch produced: its name and the commit it points at.</summary>
+public sealed record CreatedBranch(string Branch, string Sha);

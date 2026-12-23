@@ -100,6 +100,13 @@ public sealed class AssistantSession
     /// </summary>
     public CopilotRuntimeInstaller? CopilotInstaller { get; init; }
 
+    /// <summary>
+    /// The runner that carries out a tool call. When it is set and the provider can ask for a tool, a
+    /// message may take a few rounds: the model asks, the runner judges and runs, the result goes back,
+    /// and the answer follows. Copilot never gets here, because it is not a tool provider.
+    /// </summary>
+    public AgentToolRunner? Tools { get; set; }
+
     /// <summary>The settings the screen edits.</summary>
     public AssistantSettings Settings => _settings.Settings;
 
@@ -342,10 +349,17 @@ public sealed class AssistantSession
 
             try
             {
-                await foreach (var delta in implementation.StreamAsync(request, secret, ct).ConfigureAwait(true))
+                if (Tools is not null && implementation is IAiToolProvider toolProvider)
                 {
-                    builder.Append(delta);
-                    onDelta?.Invoke(delta);
+                    await RunWithToolsAsync(toolProvider, request, secret, builder, onDelta, ct).ConfigureAwait(true);
+                }
+                else
+                {
+                    await foreach (var delta in implementation.StreamAsync(request, secret, ct).ConfigureAwait(true))
+                    {
+                        builder.Append(delta);
+                        onDelta?.Invoke(delta);
+                    }
                 }
             }
             catch (OperationCanceledException)
@@ -423,6 +437,64 @@ public sealed class AssistantSession
         // Every model of this company failed in a way another model might not.
         var last = attempts.Count > 0 ? attempts[^1].Failure : new AiFailure(AiFailureKind.Unknown);
         return await OfferSwitchAsync(provider, last, attempts).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// One message with tools: ask, run what was asked for, send the result back, repeat until the model
+    /// answers in words or the rounds run out. Every call still passes the gate inside the runner, so a
+    /// permission the user did not grant is answered with the sentence naming it, and the model is told
+    /// what happened instead of being left to guess. Each outcome is appended to the answer's text, so
+    /// the reader hears what changed as part of the answer.
+    /// </summary>
+    private async Task RunWithToolsAsync(
+        IAiToolProvider provider,
+        AiRequest request,
+        string? secret,
+        StringBuilder builder,
+        Action<string>? onDelta,
+        CancellationToken ct)
+    {
+        var exchanges = new List<AiToolExchange>();
+
+        for (var round = 0; round < AiTools.MaxRounds; round++)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            var steps = new List<AiStep>();
+
+            await foreach (var step in provider
+                .StreamStepsAsync(new AiToolRequest(request, AiTools.Declarations, exchanges), secret, ct)
+                .ConfigureAwait(true))
+            {
+                steps.Add(step);
+            }
+
+            foreach (var text in steps.Select(step => step.Text).Where(text => !string.IsNullOrEmpty(text)))
+            {
+                builder.Append(text);
+                onDelta?.Invoke(text!);
+            }
+
+            var calls = steps.Where(step => step.Call is not null).ToList();
+
+            if (calls.Count == 0)
+            {
+                return;
+            }
+
+            foreach (var call in calls)
+            {
+                var result = await Tools!.RunAsync(call.Call!, ct).ConfigureAwait(true);
+
+                if (builder.Length > 0)
+                {
+                    builder.Append('\n');
+                }
+
+                builder.Append(result.Sentence);
+                exchanges.Add(new AiToolExchange(call.CallId ?? string.Empty, call.Call!, result, call.ArgumentsJson));
+            }
+        }
     }
 
     /// <summary>

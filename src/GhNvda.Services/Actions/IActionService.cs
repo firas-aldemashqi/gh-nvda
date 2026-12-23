@@ -17,4 +17,17 @@ public interface IActionService
 
     /// <summary>One run with its jobs and steps. A run this account cannot see fails with NotFound.</summary>
     Task<WorkflowRunDetail> GetRunAsync(string owner, string name, long runId, CancellationToken ct);
+
+    /// <summary>
+    /// Starts one workflow run on a branch, through the dispatch endpoint. <paramref name="workflow"/> is
+    /// the workflow's file name or its id. Inputs are the ones the workflow file declares; pass null for
+    /// its defaults. Returns what GitHub said it started.
+    /// </summary>
+    Task<WorkflowDispatchResult?> DispatchWorkflowAsync(
+        string owner,
+        string name,
+        string workflow,
+        string branch,
+        IReadOnlyDictionary<string, string>? inputs,
+        CancellationToken ct);
 }

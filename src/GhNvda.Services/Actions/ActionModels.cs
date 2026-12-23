@@ -43,3 +43,10 @@ public sealed record WorkflowRunDetail(
     DateTimeOffset CreatedAt,
     DateTimeOffset? UpdatedAt,
     IReadOnlyList<WorkflowJob> Jobs);
+
+/// <summary>
+/// What a workflow dispatch answered. GitHub's dispatch endpoint returns the run it started, so the
+/// number is usually there; it is nullable because a response without one must not be read as a failure
+/// when the workflow did start.
+/// </summary>
+public sealed record WorkflowDispatchResult(long? RunId, string? RunUrl, string? HtmlUrl);

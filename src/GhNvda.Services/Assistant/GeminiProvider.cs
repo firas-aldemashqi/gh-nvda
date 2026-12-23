@@ -27,7 +27,7 @@ namespace GhNvda.Services.Assistant;
 /// see; it also means switching model or provider mid-conversation keeps the history.</item>
 /// </list>
 /// </summary>
-public sealed class GeminiProvider : IAiProvider
+public sealed partial class GeminiProvider : IAiProvider, IAiToolProvider
 {
     /// <summary>The API root, including its version.</summary>
     public const string ApiRoot = "https://generativelanguage.googleapis.com/v1beta/";

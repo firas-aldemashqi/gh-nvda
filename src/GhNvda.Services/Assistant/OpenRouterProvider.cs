@@ -18,7 +18,7 @@ namespace GhNvda.Services.Assistant;
 /// The conversation is sent as one rendered user message, the same block Gemini receives, so one
 /// transcript behaves the same way on both providers.
 /// </summary>
-public sealed class OpenRouterProvider : IAiProvider
+public sealed partial class OpenRouterProvider : IAiProvider, IAiToolProvider
 {
     /// <summary>The API root.</summary>
     public const string ApiRoot = "https://openrouter.ai/api/v1/";

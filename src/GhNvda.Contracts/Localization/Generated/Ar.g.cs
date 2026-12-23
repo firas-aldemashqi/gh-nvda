@@ -288,6 +288,7 @@ public static partial class Ar
             public const string Merge = "دمج الفرع {0} في الفرع {1} بطريقة {2} في المستودع {3}";
             public const string OpenPullRequest = "فتح طلب دمج من الفرع {0} إلى الفرع {1} في المستودع {2}";
             public const string Read = "قراءة {0} من المستودع {1}";
+            public const string ReadRun = "قراءة سير العمل {0} في المستودع {1}";
             public const string TriggerWorkflow = "تشغيل سير العمل {0} على الفرع {1} في المستودع {2}";
             public const string WriteFile = "كتابة الملف {0} على الفرع {1} في المستودع {2}";
         }
@@ -355,11 +356,20 @@ public static partial class Ar
 
         public static class Tool
         {
+            public const string BranchCreated = "تم إنشاء الفرع {0} من الفرع {1} في المستودع {2}.";
+            public const string CanDo = "قراءة ملف، وكتابة ملف وإيداعه على فرع، وإنشاء فرع، وفتح طلب دمج كمسودة، والتعليق على بلاغ أو طلب دمج، وتشغيل سير عمل وقراءته، ودمج طلب دمج";
             public const string CanRead = "قراءة ملف من المستودع";
+            public const string Commented = "تم التعليق على الرقم {0} في المستودع {1}.";
+            public const string Committed = "تم إيداع الملف {0} على الفرع {1} في المستودع {2}.";
             public const string Empty = "لم يرجع الإجراء أي نص.";
             public const string Failed = "تعذر تنفيذ الإجراء: {0}.";
+            public const string Merged = "تم دمج طلب الدمج {0} في المستودع {1}.";
             public const string NotAvailable = "لا يستطيع المساعد تنفيذ هذا الإجراء في هذه النسخة: {0}. ما يستطيعه الآن: {1}.";
+            public const string PullRequestOpened = "تم فتح طلب الدمج رقم {0} من الفرع {1} إلى الفرع {2} في المستودع {3}.";
+            public const string PullRequestOpenedDraft = "تم فتح طلب الدمج رقم {0} كمسودة من الفرع {1} إلى الفرع {2} في المستودع {3}.";
             public const string Ran = "تم تنفيذ الإجراء: {0}.";
+            public const string WorkflowStarted = "تم بدء سير العمل {0} على الفرع {1} في المستودع {2}، ورقم التشغيل {3}.";
+            public const string WorkflowStartedUnknown = "تم بدء سير العمل {0} على الفرع {1} في المستودع {2}، ولم يرجع رقم التشغيل.";
         }
     }
 

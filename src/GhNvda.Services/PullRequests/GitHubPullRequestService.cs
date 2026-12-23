@@ -30,7 +30,7 @@ namespace GhNvda.Services.PullRequests;
 /// classified failure, and a reply that says merged=false is thrown too, so no screen can show a
 /// success sentence over a pull request that is still open.
 /// </summary>
-public sealed class GitHubPullRequestService : IPullRequestService
+public sealed partial class GitHubPullRequestService : IPullRequestService
 {
     /// <summary>The largest page GitHub serves for the list.</summary>
     private const int MaxPageSize = 100;

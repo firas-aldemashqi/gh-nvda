@@ -21,7 +21,7 @@ namespace GhNvda.Services.Actions;
 /// while the rows already loaded are fewer than the total GitHub reported, so a last page never turns
 /// into an empty request the user has to make to find out it was the last.
 /// </summary>
-public sealed class GitHubActionService : IActionService
+public sealed partial class GitHubActionService : IActionService
 {
     /// <summary>The largest page these endpoints serve.</summary>
     private const int MaxPageSize = 100;

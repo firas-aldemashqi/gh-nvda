@@ -84,3 +84,29 @@ permission - its name and its sentence - and the question «هل تريد تغي
 restarts the three days. Focus lands on the text field. Dismissing changes no grant. With nothing
 granted the window never appears.
 
+
+## What the assistant does to the repository
+
+The assistant can act on GitHub as well as read, and every action is behind the permission dialog above.
+When it acts, the answer itself carries one line per action, in the order they happened, and the screen
+reads the answer once when it ends. Each line is one sentence:
+
+| Situation | What is read |
+| --- | --- |
+| a file was read | «تم تنفيذ الإجراء: قراءة الملف …» then the file's text |
+| a file was committed | «تم إيداع الملف … على الفرع … في المستودع ….» |
+| a comment was added | «تم التعليق على الرقم … في المستودع ….» |
+| a pull request was merged | «تم دمج طلب الدمج … في المستودع ….» |
+| a branch was created | «تم إنشاء الفرع … من الفرع … في المستودع ….» |
+| a pull request was opened | «تم فتح طلب الدمج رقم … كمسودة من الفرع … إلى الفرع … في المستودع ….»، وبلا كلمة «كمسودة» إذا طُلب صراحة أن يكون جاهزا |
+| a workflow was started | «تم بدء سير العمل … على الفرع … في المستودع …، ورقم التشغيل ….»، ثم عنوان التشغيل |
+| a workflow run was read | «تم تنفيذ الإجراء: قراءة سير العمل … في المستودع …» then its status |
+| the permission is missing | the action and the permission it needed, in one sentence |
+| this build cannot do it | «لا يستطيع المساعد تنفيذ هذا الإجراء في هذه النسخة: …. ما يستطيعه الآن: ….» |
+
+The last two are the ones a reader needs most: a refusal always names the permission, and an action this
+build does not carry says so and says what it can do instead. Every action the assistant declares is
+carried now, so the last row is a guard for a later build rather than a limit of this one.
+
+No tool call opens a window, moves focus or changes the transcript's live region. The transcript still
+announces the start of an answer and its end, never a line at a time.

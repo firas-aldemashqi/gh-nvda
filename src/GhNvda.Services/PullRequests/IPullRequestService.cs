@@ -41,6 +41,20 @@ public interface IPullRequestService
     /// Merges one pull request with the method the caller chose. GitHub refuses a merge that is not
     /// possible, and a refusal is thrown as a classified failure, never returned as a success.
     /// </summary>
+    /// <summary>
+    /// Opens one pull request from <paramref name="head"/> into <paramref name="baseBranch"/>. A draft is
+    /// the default the caller chooses, never a side effect here: the flag is passed explicitly.
+    /// </summary>
+    Task<CreatedPullRequest?> CreatePullRequestAsync(
+        string owner,
+        string name,
+        string head,
+        string baseBranch,
+        string title,
+        string body,
+        bool draft,
+        CancellationToken ct);
+
     Task<PullRequestMergeResult> MergeAsync(
         string owner,
         string name,

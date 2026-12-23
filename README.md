@@ -25,7 +25,7 @@ paging, the download path rules and the install path rules in place.
   fixed sample rows, and `--sample-data --section issues.list` opens one section directly. The status bar
   says the data is sample data on every screen of that session.
 
-Current state: it compiles with zero warnings and 675 tests pass, and the catalog holds 1284 keys. A
+Current state: it compiles with zero warnings and 691 tests pass, and the catalog holds 1294 keys. A
 signed-in account opens its repositories, their issues, their pull requests, their releases, their code
 and their workflow runs from GitHub; it can write an issue, comment on one, edit its own comment, close
 or reopen it; it can edit a file, read the diff of its own edit and commit it to the branch; it can

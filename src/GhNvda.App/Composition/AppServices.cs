@@ -256,7 +256,11 @@ public sealed class AppServices
 
         // The assistant's GitHub actions, behind the permission gate. Nothing reaches it until a provider
         // can ask for a tool and the user has granted what the call needs.
-        var agentTools = new AgentToolRunner(code, logger, () => assistant.Settings.Permissions);
+        var agentTools = new AgentToolRunner(code, edits, issues, pullRequests, actions, logger, () => assistant.Settings.Permissions);
+
+        // The session runs a tool the model asks for through the runner, so a granted action happens and a
+        // refused one is answered with the sentence naming the permission it needed.
+        assistant.Tools = agentTools;
 
         var navigation = new NavigationService();
 

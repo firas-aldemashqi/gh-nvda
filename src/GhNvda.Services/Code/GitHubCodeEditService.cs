@@ -25,7 +25,7 @@ namespace GhNvda.Services.Code;
 ///   reader was shown, so what was reviewed is what is sent;
 ///   it never commits without the blob hash of the version that was read.
 /// </summary>
-public sealed class GitHubCodeEditService : ICodeEditService
+public sealed partial class GitHubCodeEditService : ICodeEditService
 {
     /// <summary>
     /// The largest text this app will send. It is the read-only screen's own limit, so a file can never
