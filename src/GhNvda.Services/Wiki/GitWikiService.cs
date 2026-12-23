@@ -775,6 +775,7 @@ public sealed class GitWikiService : IWikiService
         Mentions(exception, "not found")
         || Mentions(exception, "404")
         || Mentions(exception, "no such file")
+        || Mentions(exception, "cannot find")
         || Mentions(exception, "could not find repository")
         || Mentions(exception, "does not exist");
 

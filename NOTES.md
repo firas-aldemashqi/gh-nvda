@@ -1625,3 +1625,14 @@ own compressed file by at most about 2.5 MB. The user was told to expect 5 to 10
   `IncludeNativeLibrariesForSelfExtract=true`) and it produced a 189,738,866-byte exe, so the native library
   packages; the installer itself was not built here, because `tools/make-release.ps1` needs Windows
   PowerShell and a payload it writes itself.
+
+**The one defect Windows CI found (run 51314984360)**
+
+The two "no wiki" tests built their address as `"file://" + Path.Combine(GetTempPath(), …)`. On Linux that
+is `file:///tmp/…` and libgit2 reads it; on Windows it is `file://C:\Users\…`, which libgit2 rejects with
+"the filename, directory name, or volume label syntax is incorrect" before the service classifies anything,
+so both tests failed there and passed here. Fixed at the source rather than in the assertion: the address is
+now `new Uri(existingEmptyFolder).AbsoluteUri`, which is a real file URL on both platforms, and the folder
+exists and holds no repository, so libgit2 fails the same way everywhere. `IsMissing` also learned
+"cannot find", because Windows words a missing path differently from Linux. The assertions are unchanged:
+a never-initialised wiki and a switched-off wiki are still two different reasons with two different actions.

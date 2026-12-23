@@ -199,10 +199,14 @@ public class WikiServiceTests
     [Fact]
     public async Task AWikiGitHubHasNeverCreatedIsReportedWithTheOneActionThatFixesIt()
     {
+        // A directory that exists and holds no repository: libgit2 fails the same way on every platform,
+        // and the address is built by Uri so it is a real file URL on Windows and on Linux alike.
+        using var nowhere = new TempFolder();
+
         var service = new GitWikiService(
             new StubTokenProvider(),
             new StubGitHubClient(hasWiki: true),
-            (_, _) => NoWikiUrl());
+            (_, _) => new Uri(nowhere.Path).AbsoluteUri);
 
         var failure = await Assert.ThrowsAsync<WikiUnavailableException>(() =>
             service.GetSnapshotAsync("firas", "qalam", "Home", CancellationToken.None));
@@ -214,10 +218,12 @@ public class WikiServiceTests
     [Fact]
     public async Task AWikiSwitchedOffIsReportedAsADifferentCaseWithADifferentAction()
     {
+        using var nowhere = new TempFolder();
+
         var service = new GitWikiService(
             new StubTokenProvider(),
             new StubGitHubClient(hasWiki: false),
-            (_, _) => NoWikiUrl());
+            (_, _) => new Uri(nowhere.Path).AbsoluteUri);
 
         var failure = await Assert.ThrowsAsync<WikiUnavailableException>(() =>
             service.GetSnapshotAsync("firas", "qalam", "Home", CancellationToken.None));
@@ -231,10 +237,6 @@ public class WikiServiceTests
     {
         Assert.Equal("https://github.com/firas/qalam.wiki.git", GitWikiService.DefaultWikiUrl("firas", "qalam"));
     }
-
-    /// <summary>The address of a wiki repository that is not there, in the one form libgit2 reads as a path.</summary>
-    private static string NoWikiUrl() =>
-        "file://" + Path.Combine(Path.GetTempPath(), "ghnvda-no-wiki-" + Guid.NewGuid().ToString("N"));
 
     private static int CountClones()
     {
