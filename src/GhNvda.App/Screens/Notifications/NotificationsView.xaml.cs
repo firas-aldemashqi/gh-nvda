@@ -18,11 +18,17 @@ namespace GhNvda.App.Screens.Notifications;
 /// <summary>
 /// The notification inbox: what arrived, from which repository, of which type, when, and whether it has
 /// been read. Enter opens the thing the notification is about (an issue inside the app, anything else on
-/// GitHub), and the two commands mark one notification or every notification as read.
+/// GitHub).
+///
+/// The seven filters are the ones GitHub's own inbox offers. Four of them are answered by the request
+/// itself, and three (mentions, assigned, review requested) are narrowed by reason as the pages arrive,
+/// because the REST list has no reason parameter. The commands act on one thread: mark read, mark done
+/// (GitHub's archive), and unsubscribe. Marking a thread unread again is the one thing GitHub's API does
+/// not offer, so the button is shown disabled with the reason next to it rather than hidden, and the note
+/// says where it can be done.
 ///
 /// The screen reads through the notification service and shows the states a reader has to be able to tell
-/// apart: the unread inbox, the whole inbox including what was read, an inbox with nothing in it, the
-/// demo session that has no account, and a failure.
+/// apart: each filter, an empty filter, the demo session that has no account, and a failure.
 /// </summary>
 public partial class NotificationsView : UserControl, IScreen, IFocusTarget
 {
@@ -45,6 +51,8 @@ public partial class NotificationsView : UserControl, IScreen, IFocusTarget
         FilterCombo.SelectionChanged += (_, _) => OnFilterChanged();
         MarkOneButton.Click += (_, _) => _ = MarkSelectedReadAsync();
         MarkAllButton.Click += (_, _) => _ = MarkAllReadAsync();
+        DoneButton.Click += (_, _) => _ = MarkSelectedDoneAsync();
+        UnsubscribeButton.Click += (_, _) => _ = UnsubscribeSelectedAsync();
         RefreshButton.Click += (_, _) => _ = ReloadAsync();
         MoreButton.Click += (_, _) => _ = LoadPageAsync(reset: false, CancellationToken.None);
         ToastsCheck.Checked += (_, _) => OnToastsToggled(true);
@@ -74,6 +82,8 @@ public partial class NotificationsView : UserControl, IScreen, IFocusTarget
         [new KeyGesture(Key.Enter)] = Ar.Notify.List.Hint.Open,
         [new KeyGesture(Key.M, ModifierKeys.Control)] = Ar.Notify.MarkOne,
         [new KeyGesture(Key.M, ModifierKeys.Control | ModifierKeys.Shift)] = Ar.Notify.MarkRead,
+        [new KeyGesture(Key.D, ModifierKeys.Control)] = Ar.Notify.Done,
+        [new KeyGesture(Key.U, ModifierKeys.Control)] = Ar.Notify.Unsubscribe,
     };
 
     /// <inheritdoc />
@@ -126,6 +136,7 @@ public partial class NotificationsView : UserControl, IScreen, IFocusTarget
         AutomationProperties.SetHelpText(NotificationList, Ar.Notify.List.Hint.Open);
         AutomationProperties.SetName(StatusPane, Ar.A11y.Landmark.Status);
         AutomationProperties.SetName(FilterCombo, Ar.Notify.List.Filter.Control);
+        AutomationProperties.SetHelpText(FilterCombo, Ar.Notify.List.Filter.Hint);
 
         MarkOneButton.Content = Ar.Notify.MarkOne;
         AutomationProperties.SetName(MarkOneButton, Ar.Notify.MarkOne);
@@ -133,11 +144,26 @@ public partial class NotificationsView : UserControl, IScreen, IFocusTarget
         MarkAllButton.Content = Ar.Notify.MarkRead;
         AutomationProperties.SetName(MarkAllButton, Ar.Notify.MarkRead);
 
+        // GitHub's REST API has no call that marks a thread unread again, so this control is shown off and
+        // disabled with the reason beside it instead of being offered as a button that would fail.
+        MarkUnreadButton.Content = Ar.Notify.MarkUnread;
+        AutomationProperties.SetName(MarkUnreadButton, Ar.Notify.MarkUnread);
+        AutomationProperties.SetHelpText(MarkUnreadButton, Ar.Notify.MarkUnreadNote);
+        MarkUnreadButton.IsEnabled = false;
+
+        DoneButton.Content = Ar.Notify.Done;
+        AutomationProperties.SetName(DoneButton, Ar.Notify.Done);
+
+        UnsubscribeButton.Content = Ar.Notify.Unsubscribe;
+        AutomationProperties.SetName(UnsubscribeButton, Ar.Notify.Unsubscribe);
+
         RefreshButton.Content = Ar.Common.Refresh;
         AutomationProperties.SetName(RefreshButton, Ar.Common.Refresh);
 
         MoreButton.Content = Ar.Notify.List.More;
         AutomationProperties.SetName(MoreButton, Ar.Notify.List.More);
+
+        UnreadNote.Text = Ar.Notify.MarkUnreadNote;
 
         ToastsCheck.Content = Ar.Notify.Settings.Toasts;
         AutomationProperties.SetName(ToastsCheck, Ar.Notify.Settings.Toasts);
@@ -156,7 +182,12 @@ public partial class NotificationsView : UserControl, IScreen, IFocusTarget
     private void FillFilters()
     {
         FilterCombo.Items.Add(new FilterChoice(NotificationFilter.Unread, Ar.Notify.List.Filter.Unread));
+        FilterCombo.Items.Add(new FilterChoice(NotificationFilter.Participating, Ar.Notify.List.Filter.Participating));
+        FilterCombo.Items.Add(new FilterChoice(NotificationFilter.Mentions, Ar.Notify.List.Filter.Mentions));
+        FilterCombo.Items.Add(new FilterChoice(NotificationFilter.Assigned, Ar.Notify.List.Filter.Assigned));
+        FilterCombo.Items.Add(new FilterChoice(NotificationFilter.ReviewRequested, Ar.Notify.List.Filter.ReviewRequested));
         FilterCombo.Items.Add(new FilterChoice(NotificationFilter.All, Ar.Notify.List.Filter.All));
+        FilterCombo.Items.Add(new FilterChoice(NotificationFilter.Done, Ar.Notify.List.Filter.Done));
         FilterCombo.SelectedIndex = 0;
     }
 
@@ -265,8 +296,7 @@ public partial class NotificationsView : UserControl, IScreen, IFocusTarget
     {
         if (_rows.Items.Count == 0)
         {
-            var title = CurrentFilter == NotificationFilter.Unread ? Ar.Empty.Notifications.Title : Ar.Notify.Empty.All.Title;
-            var body = CurrentFilter == NotificationFilter.Unread ? Ar.Empty.Notifications.Body : Ar.Notify.Empty.All.Body;
+            var (title, body) = EmptyState(CurrentFilter);
 
             ShowStatus(title + Environment.NewLine + body);
             AnnouncementRequested?.Invoke(this, new AnnouncementRequest(title, AnnouncementPriority.Polite));
@@ -278,6 +308,19 @@ public partial class NotificationsView : UserControl, IScreen, IFocusTarget
             this,
             new AnnouncementRequest(Strings.Format(Ar.A11y.Announce.Loaded, _rows.Items.Count), AnnouncementPriority.Polite));
     }
+
+    /// <summary>
+    /// What an empty list says, per filter. The unread inbox and the whole inbox already had their own
+    /// sentences; the five filters added here say that nothing matched instead of pretending the inbox is
+    /// empty, which is a different fact.
+    /// </summary>
+    private static (string Title, string Body) EmptyState(NotificationFilter filter) => filter switch
+    {
+        NotificationFilter.Unread => (Ar.Empty.Notifications.Title, Ar.Empty.Notifications.Body),
+        NotificationFilter.All => (Ar.Notify.Empty.All.Title, Ar.Notify.Empty.All.Body),
+        NotificationFilter.Done => (Ar.Notify.Empty.Done.Title, Ar.Notify.Empty.Done.Body),
+        _ => (Ar.Notify.Empty.Filter.Title, Ar.Notify.Empty.Filter.Body),
+    };
 
     private void ReportMore(int added)
     {
@@ -332,6 +375,8 @@ public partial class NotificationsView : UserControl, IScreen, IFocusTarget
         FilterCombo.IsEnabled = false;
         MarkOneButton.IsEnabled = false;
         MarkAllButton.IsEnabled = false;
+        DoneButton.IsEnabled = false;
+        UnsubscribeButton.IsEnabled = false;
         RefreshButton.IsEnabled = false;
         ShowStatus(Ar.App.Demo.SignedOut);
         AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.App.Demo.SignedOut, AnnouncementPriority.Polite));
@@ -492,6 +537,106 @@ public partial class NotificationsView : UserControl, IScreen, IFocusTarget
         }
     }
 
+    /// <summary>
+    /// Marks the selected notification done, which is GitHub's own archive: the thread leaves the inbox
+    /// and is listed only under the Done filter. The row is taken out of this list afterwards, because a
+    /// row that stayed would say the inbox still holds it.
+    /// </summary>
+    private async Task MarkSelectedDoneAsync()
+    {
+        if (_busy || NotificationList.SelectedItem is not NotificationRow row)
+        {
+            return;
+        }
+
+        SetBusy(true);
+
+        try
+        {
+            await _context.Runner
+                .RunAsync(NotificationOperations.Done, token => _context.Notifications.MarkDoneAsync(row.Summary.Id, token), CancellationToken.None)
+                .ConfigureAwait(true);
+
+            _context.Logger.Info(NotificationOperations.Done, LogMessages.MarkedDone, 1);
+
+            var index = NotificationList.Items.IndexOf(row);
+
+            if (index >= 0)
+            {
+                NotificationList.Items.RemoveAt(index);
+            }
+
+            ShowStatus(Ar.Notify.DoneMarked);
+            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Notify.DoneMarked, AnnouncementPriority.Polite));
+        }
+        catch (GitHubException failure)
+        {
+            var message = Strings.Format(Ar.Notify.Error.Done, ErrorText.Body(failure.Error));
+            ShowStatus(message);
+            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(message, AnnouncementPriority.Assertive));
+            ErrorDialog.Show(Window.GetWindow(this), failure.Error);
+        }
+        finally
+        {
+            SetBusy(false);
+            UpdateMarkButtons();
+        }
+    }
+
+    /// <summary>
+    /// Unsubscribes from the selected thread, after a question that names the thread and its repository:
+    /// it stops the notifications for that conversation, which is a change a reader has to agree to.
+    /// </summary>
+    private async Task UnsubscribeSelectedAsync()
+    {
+        if (_busy || NotificationList.SelectedItem is not NotificationRow row)
+        {
+            return;
+        }
+
+        var question = Strings.Format(
+            Ar.Notify.UnsubscribeConfirmBody,
+            Bidi.Isolate(row.Summary.SubjectTitle),
+            Bidi.Isolate(row.Summary.RepositoryFullName));
+
+        var confirmed = ConfirmDialog.Ask(
+            Window.GetWindow(this),
+            Ar.Notify.UnsubscribeConfirm,
+            question,
+            Ar.Notify.Unsubscribe);
+
+        if (!confirmed)
+        {
+            UnsubscribeButton.Focus();
+            return;
+        }
+
+        SetBusy(true);
+
+        try
+        {
+            await _context.Runner
+                .RunAsync(NotificationOperations.Unsubscribe, token => _context.Notifications.UnsubscribeAsync(row.Summary.Id, token), CancellationToken.None)
+                .ConfigureAwait(true);
+
+            _context.Logger.Info(NotificationOperations.Unsubscribe, LogMessages.Unsubscribed, row.Summary.SubjectTitle);
+            ShowStatus(Ar.Notify.Unsubscribed);
+            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Notify.Unsubscribed, AnnouncementPriority.Polite));
+        }
+        catch (GitHubException failure)
+        {
+            var message = Strings.Format(Ar.Notify.Error.Unsubscribe, ErrorText.Body(failure.Error));
+            ShowStatus(message);
+            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(message, AnnouncementPriority.Assertive));
+            ErrorDialog.Show(Window.GetWindow(this), failure.Error);
+        }
+        finally
+        {
+            SetBusy(false);
+            UpdateMarkButtons();
+        }
+    }
+
     private async Task MarkAllReadAsync()
     {
         if (_busy)
@@ -643,6 +788,10 @@ public partial class NotificationsView : UserControl, IScreen, IFocusTarget
         }
     }
 
+    /// <summary>
+    /// Which commands can act on the current selection: read on an unread row, done and unsubscribe on any
+    /// row, and mark-all while anything in the loaded list is unread.
+    /// </summary>
     private void UpdateMarkButtons()
     {
         var selected = NotificationList.SelectedItem as NotificationRow;
@@ -659,6 +808,8 @@ public partial class NotificationsView : UserControl, IScreen, IFocusTarget
 
         MarkOneButton.IsEnabled = !_busy && selected is { IsUnread: true };
         MarkAllButton.IsEnabled = !_busy && hasUnread;
+        DoneButton.IsEnabled = !_busy && selected is not null;
+        UnsubscribeButton.IsEnabled = !_busy && selected is not null;
     }
 
     private void SetBusy(bool busy)
@@ -668,6 +819,8 @@ public partial class NotificationsView : UserControl, IScreen, IFocusTarget
         RefreshButton.IsEnabled = !busy;
         MarkOneButton.IsEnabled = false;
         MarkAllButton.IsEnabled = false;
+        DoneButton.IsEnabled = false;
+        UnsubscribeButton.IsEnabled = false;
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
@@ -694,6 +847,21 @@ public partial class NotificationsView : UserControl, IScreen, IFocusTarget
             {
                 _ = MarkSelectedReadAsync();
             }
+
+            return;
+        }
+
+        if (e.Key == Key.D && control)
+        {
+            e.Handled = true;
+            _ = MarkSelectedDoneAsync();
+            return;
+        }
+
+        if (e.Key == Key.U && control)
+        {
+            e.Handled = true;
+            _ = UnsubscribeSelectedAsync();
         }
     }
 

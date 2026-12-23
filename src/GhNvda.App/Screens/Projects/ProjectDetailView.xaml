@@ -1,0 +1,97 @@
+<UserControl x:Class="GhNvda.App.Screens.Projects.ProjectDetailView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GhNvda.App.Controls"
+             PreviewKeyDown="OnPreviewKeyDown"
+             FlowDirection="RightToLeft"
+             Language="ar-SY">
+    <!--
+        One project, hosted in the detail region: what it is, the fields its board defines, and its items one
+        row at a time with the field values the project sets on each.
+
+        Tab order is the reading order: the metadata, the items list, load more, the status line. Nothing here
+        writes: reading a project needs one scope and changing it needs a wider one the app does not ask for,
+        so no control on this screen could succeed and none is offered.
+    -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled"
+                  Focusable="False">
+        <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock x:Name="HeadingText"
+                       Grid.Row="0"
+                       AutomationProperties.HeadingLevel="Level1"
+                       FontSize="20"
+                       TextWrapping="Wrap" />
+
+            <Border Grid.Row="1" Style="{StaticResource Style.Card}" Margin="0,10,0,0">
+                <controls:ReadOnlyTextPane x:Name="MetadataPane"
+                                           MinHeight="96"
+                                           MaxHeight="180"
+                                           TabIndex="0"
+                                           AutomationProperties.LiveSetting="Polite" />
+            </Border>
+
+            <StackPanel Grid.Row="2" Margin="0,8,0,0" Orientation="Horizontal">
+                <Button x:Name="RefreshButton" Padding="12,6" TabIndex="1" />
+            </StackPanel>
+
+            <TextBlock x:Name="ItemsHeading"
+                       Grid.Row="3"
+                       Margin="0,12,0,6"
+                       Style="{StaticResource Style.SectionHeader}"
+                       AutomationProperties.HeadingLevel="Level2" />
+
+            <ListBox x:Name="ItemList"
+                     Grid.Row="4"
+                     MinHeight="160"
+                     SelectionMode="Single"
+                     ItemContainerStyle="{StaticResource Style.Row}"
+                     ItemTemplate="{StaticResource Template.InfoRow}"
+                     TabIndex="2"
+                     ScrollViewer.CanContentScroll="True"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     VirtualizingPanel.IsVirtualizing="True"
+                     VirtualizingPanel.VirtualizationMode="Recycling"
+                     VirtualizingPanel.ScrollUnit="Item" />
+
+            <Border Grid.Row="5" Style="{StaticResource Style.Card}" Margin="0,8,0,0">
+                <controls:ReadOnlyTextPane x:Name="ItemDetailPane"
+                                           MinHeight="80"
+                                           MaxHeight="150"
+                                           TabIndex="3" />
+            </Border>
+
+            <Button x:Name="MoreButton"
+                    Grid.Row="6"
+                    Margin="0,8,0,0"
+                    Padding="12,6"
+                    HorizontalAlignment="Right"
+                    TabIndex="4"
+                    Visibility="Collapsed" />
+
+            <TextBlock x:Name="HintText"
+                       Grid.Row="7"
+                       Style="{StaticResource Style.Hint}" />
+
+            <controls:ReadOnlyTextPane x:Name="StatusPane"
+                                       Grid.Row="8"
+                                       Margin="0,8,0,0"
+                                       MinHeight="44"
+                                       MaxHeight="90"
+                                       TabIndex="5"
+                                       AutomationProperties.LiveSetting="Polite" />
+        </Grid>
+    </ScrollViewer>
+</UserControl>

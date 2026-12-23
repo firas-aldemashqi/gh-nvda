@@ -1,0 +1,74 @@
+<UserControl x:Class="GhNvda.App.Screens.Discussions.DiscussionListView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GhNvda.App.Controls"
+             PreviewKeyDown="OnPreviewKeyDown"
+             FlowDirection="RightToLeft"
+             Language="ar-SY">
+    <!--
+        The discussions of one repository. Tab order is the reading order: the category filter, the order,
+        refresh, the new-discussion action, the list, load more, the status line.
+        The category list is read from GitHub before the first page, so the filter offers the repository's
+        own categories and never a list the app made up.
+    -->
+    <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Name="TitleText"
+                   AutomationProperties.HeadingLevel="Level1"
+                   FontSize="20"
+                   TextWrapping="Wrap" />
+
+        <TextBlock x:Name="RepositoryLineText"
+                   Grid.Row="1"
+                   Margin="0,4,0,0"
+                   TextWrapping="Wrap" />
+
+        <StackPanel Grid.Row="2" Margin="0,8,0,0" Orientation="Horizontal">
+            <ComboBox x:Name="CategoryCombo" MinWidth="180" Padding="6,4" TabIndex="0" />
+            <ComboBox x:Name="SortCombo" Margin="8,0,0,0" MinWidth="160" Padding="6,4" TabIndex="1" />
+            <Button x:Name="RefreshButton" Margin="8,0,0,0" Padding="12,6" TabIndex="2" />
+            <Button x:Name="NewDiscussionButton" Margin="8,0,0,0" Padding="12,6" TabIndex="3" />
+        </StackPanel>
+
+        <controls:ReadOnlyTextPane x:Name="StatusPane"
+                                   Grid.Row="3"
+                                   Margin="0,8,0,8"
+                                   MinHeight="44"
+                                   MaxHeight="90"
+                                   TabIndex="6"
+                                   AutomationProperties.LiveSetting="Polite" />
+
+        <ListBox x:Name="DiscussionList"
+                 Grid.Row="4"
+                 SelectionMode="Single"
+                 ItemContainerStyle="{StaticResource Style.Row}"
+                 ItemTemplate="{StaticResource Template.InfoRow}"
+                 TabIndex="4"
+                 ScrollViewer.CanContentScroll="True"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 VirtualizingPanel.IsVirtualizing="True"
+                 VirtualizingPanel.VirtualizationMode="Recycling"
+                 VirtualizingPanel.ScrollUnit="Item" />
+
+        <Button x:Name="MoreButton"
+                Grid.Row="5"
+                Margin="0,8,0,0"
+                Padding="12,6"
+                HorizontalAlignment="Right"
+                TabIndex="5"
+                Visibility="Collapsed" />
+
+        <TextBlock x:Name="HintText"
+                   Grid.Row="6"
+                   Style="{StaticResource Style.Hint}" />
+    </Grid>
+</UserControl>

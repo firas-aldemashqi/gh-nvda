@@ -6,12 +6,13 @@
              FlowDirection="RightToLeft"
              Language="ar-SY">
     <!--
-        The tree of one repository at one branch. Tab order is the reading order: up, refresh, the list,
-        then the status line. The list virtualises by item, so a folder with thousands of entries can be
-        arrowed through without the reader losing its place.
+        The tree of one repository at one branch or tag. Tab order is the reading order: up, refresh, the
+        commits button, the branch switch, the list, then the status line. The list virtualises by item,
+        so a folder with thousands of entries can be arrowed through without the reader losing its place.
     -->
     <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
         <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -38,20 +39,32 @@
         <StackPanel Grid.Row="3" Margin="0,8,0,0" Orientation="Horizontal">
             <Button x:Name="UpButton" Padding="12,6" TabIndex="0" />
             <Button x:Name="RefreshButton" Margin="8,0,0,0" Padding="12,6" TabIndex="1" />
+            <Button x:Name="CommitsButton" Margin="8,0,0,0" Padding="12,6" TabIndex="2" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="4" Margin="0,8,0,0" Orientation="Horizontal">
+            <TextBlock x:Name="RefLabelText"
+                       Margin="0,0,8,0"
+                       VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <ComboBox x:Name="RefCombo"
+                      MinWidth="220"
+                      Padding="6,4"
+                      TabIndex="3" />
         </StackPanel>
 
         <controls:ReadOnlyTextPane x:Name="StatusPane"
-                                   Grid.Row="4"
+                                   Grid.Row="5"
                                    Margin="0,8,0,8"
                                    MinHeight="44"
                                    MaxHeight="90"
-                                   TabIndex="3"
+                                   TabIndex="5"
                                    AutomationProperties.LiveSetting="Polite" />
 
         <ListBox x:Name="EntryList"
-                 Grid.Row="5"
+                 Grid.Row="6"
                  SelectionMode="Single"
-                 TabIndex="2"
+                 TabIndex="4"
                  ScrollViewer.CanContentScroll="True"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                  VirtualizingPanel.IsVirtualizing="True"

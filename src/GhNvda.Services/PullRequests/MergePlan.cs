@@ -76,6 +76,14 @@ public sealed record MergePlan(
 /// </summary>
 public static class MergePlanner
 {
+    /// <summary>
+    /// The plan for one pull request with the merge method the reader chose. The blockers are the same
+    /// ones, because a merge method cannot make a refused merge possible: it only decides the shape of the
+    /// commit that a possible merge would create.
+    /// </summary>
+    public static MergePlan PlanFor(PullRequestDetail detail, PullRequestMergeMethod method) =>
+        PlanFor(detail) with { Method = method };
+
     /// <summary>The plan for one pull request. Pure: the same detail always produces the same plan.</summary>
     public static MergePlan PlanFor(PullRequestDetail detail)
     {

@@ -32,6 +32,7 @@
 
         <StackPanel Grid.Row="2" Margin="0,8,0,0" Orientation="Horizontal">
             <Button x:Name="RefreshButton" Padding="12,6" TabIndex="0" />
+            <Button x:Name="NewButton" Margin="8,0,0,0" Padding="12,6" TabIndex="1" />
         </StackPanel>
 
         <controls:ReadOnlyTextPane x:Name="StatusPane"
@@ -39,13 +40,13 @@
                                    Margin="0,8,0,8"
                                    MinHeight="44"
                                    MaxHeight="90"
-                                   TabIndex="3"
+                                   TabIndex="4"
                                    AutomationProperties.LiveSetting="Polite" />
 
         <ListBox x:Name="PullRequestList"
                  Grid.Row="4"
                  SelectionMode="Single"
-                 TabIndex="1"
+                 TabIndex="2"
                  ScrollViewer.CanContentScroll="True"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                  VirtualizingPanel.IsVirtualizing="True"
@@ -57,7 +58,7 @@
                 Margin="0,8,0,0"
                 Padding="12,6"
                 HorizontalAlignment="Right"
-                TabIndex="2"
+                TabIndex="3"
                 Visibility="Collapsed" />
     </Grid>
 </UserControl>

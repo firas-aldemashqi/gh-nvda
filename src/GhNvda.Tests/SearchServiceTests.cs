@@ -355,6 +355,197 @@ public class SearchServiceTests
         Assert.Equal("search/code", GitHubSearchService.PathFor(SearchKind.Code));
     }
 
+    private const string CommitReply = """
+    {"total_count":1,"incomplete_results":false,"items":[
+      {"sha":"bb4cc8d3b2e14b3af5df699876dd4ff3acd00b7f",
+       "commit":{"message":"Create styles.css\n\nbody","author":{"date":"2014-02-04T14:38:36-08:00","name":"The Octocat"},
+                 "committer":{"date":"2014-02-12T15:18:55-08:00","name":"The Octocat"}},
+       "author":{"login":"octocat"},
+       "repository":{"full_name":"octocat/Spoon-Knife","private":false,"default_branch":"master"}}
+    ]}
+    """;
+
+    private const string AccountReply = """
+    {"total_count":2,"incomplete_results":false,"items":[
+      {"login":"octocat","id":1,"type":"User","score":105.5},
+      {"login":"sham-collective","id":2,"type":"Organization","score":3.1}
+    ]}
+    """;
+
+    [Fact]
+    public async Task ACommitSearchMapsTheHashItsTitleItsAuthorAndItsRepository()
+    {
+        var (service, handler) = Create();
+        handler.Reply(HttpStatusCode.OK, CommitReply);
+
+        var page = await service.SearchAsync(new SearchQuery("styles", SearchKind.Commits), CancellationToken.None);
+
+        var hit = Assert.Single(page.Items);
+        Assert.Equal(SearchKind.Commits, hit.Kind);
+        Assert.Equal("octocat", hit.Owner);
+        Assert.Equal("Spoon-Knife", hit.Name);
+        Assert.Equal("bb4cc8d3b2e14b3af5df699876dd4ff3acd00b7f", hit.Sha);
+        Assert.Equal("Create styles.css", hit.Title);
+        Assert.Equal("octocat", hit.AuthorLogin);
+        Assert.Equal("search/commits", GitHubSearchService.PathFor(SearchKind.Commits));
+    }
+
+    [Fact]
+    public async Task AnAccountSearchSaysWhichRowIsAPersonAndWhichIsAnOrganization()
+    {
+        var (service, handler) = Create();
+        handler.Reply(HttpStatusCode.OK, AccountReply);
+
+        var page = await service.SearchAsync(new SearchQuery("sham", SearchKind.Users), CancellationToken.None);
+
+        Assert.Equal(2, page.Items.Count);
+
+        // The kind comes from the reply: a row that said "user" about an organization would be the one
+        // mistake this screen cannot make.
+        Assert.Equal(SearchKind.Users, page.Items[0].Kind);
+        Assert.Equal(SearchKind.Organizations, page.Items[1].Kind);
+        Assert.Equal("sham-collective", page.Items[1].Title);
+        Assert.False(page.Items[1].HasRepository);
+
+        Assert.Equal("search/users", GitHubSearchService.PathFor(SearchKind.Users));
+        Assert.Equal("search/users", GitHubSearchService.PathFor(SearchKind.Organizations));
+    }
+
+    [Fact]
+    public async Task EachAccountKindAsksForItsOwnKindOfAccount()
+    {
+        var (users, usersHandler) = Create();
+        usersHandler.Reply(HttpStatusCode.OK, AccountReply);
+        await users.SearchAsync(new SearchQuery("sham", SearchKind.Users), CancellationToken.None);
+
+        var (organizations, organizationsHandler) = Create();
+        organizationsHandler.Reply(HttpStatusCode.OK, AccountReply);
+        await organizations.SearchAsync(new SearchQuery("sham", SearchKind.Organizations), CancellationToken.None);
+
+        Assert.Contains("type:user", Query(usersHandler.Requests[0]), StringComparison.Ordinal);
+        Assert.Contains("type:org", Query(organizationsHandler.Requests[0]), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OnlyTheQualifiersAKindDocumentsReachTheQuery()
+    {
+        var filters = new SearchQualifiers(
+            Repository: "octocat/hello-world",
+            User: "octocat",
+            Organization: "github",
+            Language: "csharp",
+            State: "open",
+            Author: "firas",
+            Label: "bug");
+
+        // Issue search documents all seven.
+        var issues = GitHubSearchService.ComposeQuery("crash", SearchKind.Issues, filters);
+
+        Assert.Contains("is:issue", issues, StringComparison.Ordinal);
+        Assert.Contains("repo:octocat/hello-world", issues, StringComparison.Ordinal);
+        Assert.Contains("user:octocat", issues, StringComparison.Ordinal);
+        Assert.Contains("org:github", issues, StringComparison.Ordinal);
+        Assert.Contains("language:csharp", issues, StringComparison.Ordinal);
+        Assert.Contains("state:open", issues, StringComparison.Ordinal);
+        Assert.Contains("author:firas", issues, StringComparison.Ordinal);
+        Assert.Contains("label:bug", issues, StringComparison.Ordinal);
+
+        // Code search documents no state, no author and no label.
+        var code = GitHubSearchService.ComposeQuery("crash", SearchKind.Code, filters);
+
+        Assert.DoesNotContain("state:", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("author:", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("label:", code, StringComparison.Ordinal);
+        Assert.Contains("language:csharp", code, StringComparison.Ordinal);
+
+        // Commit search documents the author but neither the state nor the label.
+        var commits = GitHubSearchService.ComposeQuery("crash", SearchKind.Commits, filters);
+
+        Assert.Contains("author:firas", commits, StringComparison.Ordinal);
+        Assert.DoesNotContain("state:", commits, StringComparison.Ordinal);
+        Assert.DoesNotContain("label:", commits, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AQualifierAKindCannotUseIsNamedRatherThanDroppedSilently()
+    {
+        var filters = new SearchQualifiers(Label: "bug", Author: "firas", Language: "csharp");
+
+        var ignored = filters.IgnoredBy(SearchKind.Code);
+
+        Assert.Equal(new[] { SearchQualifier.Author, SearchQualifier.Label }, ignored);
+
+        // Nothing is named when the kind can use everything that was filled in.
+        Assert.Empty(filters.IgnoredBy(SearchKind.Issues));
+    }
+
+    [Fact]
+    public void AValueWithASpaceIsQuotedAndAQuoteOfItsOwnIsRemoved()
+    {
+        var spaced = GitHubSearchService.ComposeQuery(
+            "crash",
+            SearchKind.Issues,
+            new SearchQualifiers(Label: "help wanted"));
+
+        Assert.Contains("label:\"help wanted\"", spaced, StringComparison.Ordinal);
+
+        var quoted = GitHubSearchService.ComposeQuery(
+            "crash",
+            SearchKind.Issues,
+            new SearchQualifiers(Label: "say \"hi\""));
+
+        Assert.Contains("label:\"say hi\"", quoted, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AMergedPullRequestIsIsMergedAndNotAState()
+    {
+        var merged = GitHubSearchService.ComposeQuery(
+            "fix",
+            SearchKind.PullRequests,
+            new SearchQualifiers(State: "merged"));
+
+        Assert.Contains("is:merged", merged, StringComparison.Ordinal);
+        Assert.DoesNotContain("state:merged", merged, StringComparison.Ordinal);
+
+        var open = GitHubSearchService.ComposeQuery(
+            "fix",
+            SearchKind.PullRequests,
+            new SearchQualifiers(State: "open"));
+
+        Assert.Contains("state:open", open, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AQualifierAloneCanCarryASearchExceptInCode()
+    {
+        var filters = new SearchQualifiers(Organization: "github");
+
+        // An organization's repositories are a search with no words: that is how an organization row opens.
+        Assert.True(SearchQueryRules.CanRun(string.Empty, SearchKind.Repositories, filters));
+        Assert.Equal("org:github", GitHubSearchService.ComposeQuery(string.Empty, SearchKind.Repositories, filters));
+
+        // GitHub refuses a code search with no term, so the app refuses it before spending a request.
+        Assert.False(SearchQueryRules.CanRun(string.Empty, SearchKind.Code, filters));
+        Assert.Throws<ArgumentException>(() =>
+            GitHubSearchService.ComposeQuery(string.Empty, SearchKind.Code, filters));
+
+        // Nothing to send at all is still nothing to send.
+        Assert.False(SearchQueryRules.CanRun("   ", SearchKind.Issues, SearchQualifiers.None));
+        Assert.Throws<ArgumentException>(() =>
+            GitHubSearchService.ComposeQuery("   ", SearchKind.Issues, SearchQualifiers.None));
+    }
+
+    [Fact]
+    public void TheQualifiersTravelWithTheSearchSoAPageCannotLandUnderAnotherOne()
+    {
+        var shown = new ShownSearch("crash", SearchKind.Issues, "label:bug");
+
+        Assert.True(shown.Matches("crash", SearchKind.Issues, "label:bug"));
+        Assert.False(shown.Matches("crash", SearchKind.Issues, "label:crash"));
+        Assert.False(shown.Matches("crash", SearchKind.Issues));
+    }
+
     /// <summary>The query string with its escapes undone, so a test can read the words that were sent.</summary>
     private static string Query(StubRequest request) => Uri.UnescapeDataString(request.Uri.Query);
 

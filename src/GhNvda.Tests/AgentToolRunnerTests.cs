@@ -322,6 +322,21 @@ public class AgentToolRunnerTests
 
         public Task<CommitDetail?> GetCommitAsync(string owner, string name, string sha, CancellationToken ct) =>
             Task.FromResult<CommitDetail?>(null);
+
+        public Task<RefList?> GetRefsAsync(string owner, string name, CancellationToken ct) =>
+            Task.FromResult<RefList?>(null);
+
+        public Task<PagedResult<CommitSummary>> GetCommitsAsync(
+            string owner,
+            string name,
+            string branch,
+            string? path,
+            PagedRequest request,
+            CancellationToken ct) =>
+            Task.FromResult(PagedResult<CommitSummary>.Empty);
+
+        public Task<BlameFile?> GetBlameAsync(string owner, string name, string branch, string path, CancellationToken ct) =>
+            Task.FromResult<BlameFile?>(null);
     }
 
     private sealed class FakeEditService : ICodeEditService
@@ -386,6 +401,18 @@ public class AgentToolRunnerTests
             throw new NotSupportedException();
 
         public Task SetIssueStateAsync(string owner, string name, int number, IssueState state, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<UpdatedIssue> UpdateIssueAsync(string owner, string name, int number, IssueEditDraft draft, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<PagedResult<SubIssueSummary>> GetSubIssuesAsync(string owner, string name, int number, PagedRequest request, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task AddSubIssueAsync(string owner, string name, int number, int subIssueNumber, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task RemoveSubIssueAsync(string owner, string name, int number, int subIssueNumber, CancellationToken ct) =>
             throw new NotSupportedException();
     }
 
@@ -453,6 +480,18 @@ public class AgentToolRunnerTests
                 new WorkflowDispatchResult(RunId, "https://api.github.com/repos/owner/name/actions/runs/99", "https://github.com/owner/name/actions/runs/99"));
         }
         public Task<PagedResult<WorkflowRunSummary>> GetRunsAsync(string owner, string name, PagedRequest request, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task<PagedResult<WorkflowArtifact>> GetArtifactsAsync(string owner, string name, long runId, PagedRequest request, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task ReRunAsync(string owner, string name, long runId, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task ReRunFailedJobsAsync(string owner, string name, long runId, CancellationToken ct) =>
+            throw new NotSupportedException();
+
+        public Task CancelRunAsync(string owner, string name, long runId, CancellationToken ct) =>
             throw new NotSupportedException();
 
         public Task<WorkflowRunDetail> GetRunAsync(string owner, string name, long runId, CancellationToken ct) =>

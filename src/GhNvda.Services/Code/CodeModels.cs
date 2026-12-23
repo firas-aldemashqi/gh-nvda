@@ -137,3 +137,78 @@ public sealed record CommitDetail(
     int Additions,
     int Deletions,
     IReadOnlyList<ChangedFile> Files);
+
+/// <summary>What a ref of a repository is: a branch, which moves, or a tag, which does not.</summary>
+public enum CodeRefKind
+{
+    /// <summary>A branch: a line of work that new commits move forward.</summary>
+    Branch,
+
+    /// <summary>A tag: a name fixed on one commit, usually a release.</summary>
+    Tag,
+}
+
+/// <summary>
+/// One branch or one tag of a repository. <see cref="Name"/> is GitHub's own name for it, exactly as it
+/// is written there, so it is never translated, shortened or reordered.
+/// </summary>
+public sealed record CodeRef(string Name, CodeRefKind Kind);
+
+/// <summary>
+/// Every branch and tag of one repository, in the order GitHub lists them, with the one flag that keeps
+/// the screen honest: a repository with more refs than the app reads says so instead of showing a short
+/// list as if it were the whole one.
+/// </summary>
+public sealed record RefList(string RepositoryFullName, IReadOnlyList<CodeRef> Refs, bool Truncated)
+{
+    /// <summary>True when the repository has neither a branch nor a tag to offer.</summary>
+    public bool IsEmpty => Refs.Count == 0;
+
+    /// <summary>How many of the refs are branches.</summary>
+    public int BranchCount
+    {
+        get
+        {
+            var count = 0;
+
+            foreach (var reference in Refs)
+            {
+                if (reference.Kind == CodeRefKind.Branch)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+    }
+
+    /// <summary>How many of the refs are tags.</summary>
+    public int TagCount => Refs.Count - BranchCount;
+}
+
+/// <summary>
+/// One line of a file, with the commit that last changed it. <see cref="Text"/> is the line's own text,
+/// exactly as it is in the file: code is GitHub's data and is never translated or reordered.
+/// </summary>
+public sealed record BlameLine(
+    int Number,
+    string Sha,
+    string Title,
+    string AuthorLogin,
+    DateTimeOffset CommittedAt,
+    string Text);
+
+/// <summary>
+/// One file's blame at one ref: every line of it, each with the commit that last touched it.
+/// <see cref="State"/> says whether the app could read the file at all, so a binary or oversized file is
+/// described by one Arabic sentence instead of being shown as a page of empty lines.
+/// </summary>
+public sealed record BlameFile(
+    string RepositoryFullName,
+    string Branch,
+    string Path,
+    CodeFileState State,
+    long ByteSize,
+    int LineCount,
+    IReadOnlyList<BlameLine> Lines);

@@ -2,7 +2,18 @@ using GhNvda.Contracts.Models;
 
 namespace GhNvda.Services.Notifications;
 
-/// <summary>Which notifications the list asks GitHub for.</summary>
+/// <summary>
+/// Which notifications the list asks GitHub for.
+///
+/// Three of these are answered by GitHub itself: <see cref="Unread"/> is its own default inbox,
+/// <see cref="All"/> asks for read and unread together with <c>all=true</c>, <see cref="Participating"/>
+/// asks with <c>participating=true</c>, and <see cref="Done"/> asks for the ones marked done with
+/// <c>all=true&amp;is_done=true</c>. The other three are the reason filters GitHub's own inbox offers and
+/// its REST endpoint does not: a mention, an assignment and a review request are each a
+/// <c>reason</c> value on a thread, so those pages are narrowed by
+/// <see cref="NotificationFilters.Matches"/> as they arrive.
+/// https://docs.github.com/en/rest/activity/notifications#list-notifications-for-the-authenticated-user
+/// </summary>
 public enum NotificationFilter
 {
     /// <summary>Only the ones the account has not read: GitHub's own default inbox.</summary>
@@ -10,6 +21,21 @@ public enum NotificationFilter
 
     /// <summary>Read and unread together, so the read ones can be looked at again.</summary>
     All,
+
+    /// <summary>Only the threads the account takes part in or was mentioned in.</summary>
+    Participating,
+
+    /// <summary>The threads that mention the account, by <c>@login</c> or through a team.</summary>
+    Mentions,
+
+    /// <summary>The threads the account was assigned to.</summary>
+    Assigned,
+
+    /// <summary>The pull requests the account was asked to review.</summary>
+    ReviewRequested,
+
+    /// <summary>The threads marked done: GitHub's archive, which its own inbox calls Done.</summary>
+    Done,
 }
 
 /// <summary>One page of the notification list: which filter, and which page.</summary>
@@ -37,4 +63,19 @@ public interface INotificationService
 
     /// <summary>Marks every notification as read, which is what GitHub's "mark all" does.</summary>
     Task MarkAllReadAsync(CancellationToken ct);
+
+    /// <summary>
+    /// Marks one notification as done, which is GitHub's own "Done" in the notification inbox: the
+    /// thread leaves the inbox and is listed only under <see cref="NotificationFilter.Done"/>.
+    /// https://docs.github.com/en/rest/activity/notifications#mark-a-thread-as-done
+    /// </summary>
+    Task MarkDoneAsync(string id, CancellationToken ct);
+
+    /// <summary>
+    /// Stops the account receiving notifications for one thread: GitHub's "unsubscribe", which is a
+    /// deleted thread subscription. A mention or a new comment subscribes the account again, which is
+    /// GitHub's own rule and what the screen says.
+    /// https://docs.github.com/en/rest/activity/notifications#delete-a-thread-subscription
+    /// </summary>
+    Task UnsubscribeAsync(string id, CancellationToken ct);
 }

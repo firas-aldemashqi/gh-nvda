@@ -3,6 +3,8 @@ using GhNvda.Services.Actions;
 using GhNvda.Services.Code;
 using GhNvda.Services.Issues;
 using GhNvda.Services.Notifications;
+using GhNvda.Services.Organizations;
+using GhNvda.Services.Security;
 using GhNvda.Services.Profiles;
 using GhNvda.Services.PullRequests;
 using GhNvda.Services.Releases;
@@ -127,7 +129,10 @@ public static class SampleData
                 new ReleaseAsset("GhNvda-0.2.4-setup.exe", 74_303_488, 212, "https://api.github.com/repos/firas/qalam/releases/assets/1"),
                 new ReleaseAsset("GhNvda-0.2.4-portable.zip", 58_720_256, 96, "https://api.github.com/repos/firas/qalam/releases/assets/2"),
             },
-            2),
+            2)
+        {
+            Id = 5001,
+        },
         new ReleaseInfo(
             "v0.2.3",
             "الإصدار 0.2.3",
@@ -142,7 +147,10 @@ public static class SampleData
             {
                 new ReleaseAsset("GhNvda-0.2.3-setup.exe", 73_400_320, 41, "https://api.github.com/repos/firas/qalam/releases/assets/3"),
             },
-            1),
+            1)
+        {
+            Id = 5002,
+        },
     };
 
     /// <summary>The tags of the sample repository.</summary>
@@ -232,6 +240,38 @@ public static class SampleData
                 }),
         });
 
+    /// <summary>
+    /// The artifacts the newest sample run left behind: two still alive and one whose life has ended, so
+    /// the run screen shows both the row a reader can download and the row that says it cannot be.
+    /// </summary>
+    public static IReadOnlyList<WorkflowArtifact> Artifacts { get; } = new[]
+    {
+        new WorkflowArtifact(
+            8001,
+            "screenshots",
+            3145728,
+            false,
+            Now.AddHours(-6),
+            Now.AddDays(24),
+            "https://api.github.com/repos/firas/qalam/actions/artifacts/8001/zip"),
+        new WorkflowArtifact(
+            8002,
+            "build-output",
+            12582912,
+            false,
+            Now.AddHours(-6),
+            Now.AddDays(24),
+            "https://api.github.com/repos/firas/qalam/actions/artifacts/8002/zip"),
+        new WorkflowArtifact(
+            7990,
+            "logs-archive",
+            655360,
+            true,
+            Now.AddDays(-40),
+            Now.AddDays(-10),
+            "https://api.github.com/repos/firas/qalam/actions/artifacts/7990/zip"),
+    };
+
     /// <summary>The signed-in account's own profile, with counts.</summary>
     public static UserProfile Profile { get; } = new(
         Viewer,
@@ -253,6 +293,60 @@ public static class SampleData
         new PullRequestSummary(31, "ترجمة رسائل الخطأ إلى العربية", PullRequestState.Merged, false, Viewer, Now.AddDays(-4), 5, "arabic-errors", "main", ReviewDecision.Approved),
         new PullRequestSummary(30, "تجربة تفاف النص", PullRequestState.Closed, true, "omar", Now.AddDays(-8), 1, "wrap-experiment", "main", ReviewDecision.None),
     };
+
+    /// <summary>The branches the new-pull-request form offers in the sample session.</summary>
+    public static IReadOnlyList<PullRequestBranch> Branches { get; } = new[]
+    {
+        new PullRequestBranch("main", "9f2c1ab", true),
+        new PullRequestBranch("shortcut-docs", "5b3d7c1", false),
+        new PullRequestBranch("shortcut-last-file", "41d7e60", false),
+    };
+
+    /// <summary>The review conversations of the sample pull request: one open, one resolved.</summary>
+    public static IReadOnlyList<PullRequestReviewThread> ReviewThreads { get; } = new[]
+    {
+        new PullRequestReviewThread(
+            "thread-1",
+            false,
+            false,
+            "src/GhNvda.App/Screens/Code/CodeFileView.xaml.cs",
+            73,
+            new[]
+            {
+                new PullRequestThreadComment(
+                    "omar",
+                    Now.AddHours(-3),
+                    "الاختصار يعمل، لكن اذكر وجوده في التوثيق أيضًا.",
+                    "src/GhNvda.App/Screens/Code/CodeFileView.xaml.cs",
+                    73),
+            }),
+        new PullRequestReviewThread(
+            "thread-2",
+            true,
+            false,
+            "docs/uia-tree-code.md",
+            41,
+            new[]
+            {
+                new PullRequestThreadComment(
+                    Viewer,
+                    Now.AddHours(-2),
+                    "أضفت السطر إلى ملف شجرة إمكانية الوصول.",
+                    "docs/uia-tree-code.md",
+                    41),
+            }),
+    };
+
+    /// <summary>Who the sample pull request asks for a review.</summary>
+    public static IReadOnlyList<PullRequestReviewer> RequestedReviewers { get; } = new[]
+    {
+        PullRequestReviewer.User("omar"),
+    };
+
+    /// <summary>Who could be asked for a review in the sample repository.</summary>
+    public static PullRequestReviewerCandidates ReviewerCandidates { get; } = new(
+        new[] { "salma", "omar" },
+        new[] { "core" });
 
     /// <summary>One pull request in full: conversation, reviews, commits and a diff to read.</summary>
     public static PullRequestDetail PullRequestDetail { get; } = new(
@@ -304,7 +398,11 @@ public static class SampleData
                 6,
                 1,
                 "@@ -12,3 +12,8 @@\n  Tab order: metadata, content, buttons.\n+\n+`Ctrl+Shift+E` opens the last file that was read, and its name is announced.\n"),
-        });
+        })
+    {
+        Threads = ReviewThreads,
+        RequestedReviewers = RequestedReviewers,
+    };
 
     /// <summary>The starred repositories the starred list shows.</summary>
     public static IReadOnlyList<StarredRepository> Starred { get; } = new[]
@@ -329,10 +427,143 @@ public static class SampleData
     /// <summary>The follow state of the account the repository screen shows.</summary>
     public static UserEngagement Follow { get; } = new("salma", false, 41, 12);
 
+    /// <summary>The sub-issues of the sample issue, one open and one closed.</summary>
+    public static IReadOnlyList<SubIssueSummary> SubIssues { get; } = new[]
+    {
+        new SubIssueSummary(36, "التفاف النص عند علامات الترقيم العربية", IssueState.Open, "https://github.com/firas/qalam/issues/36"),
+        new SubIssueSummary(37, "اختبار التفاف السطر مع الخط المكبّر", IssueState.Closed, "https://github.com/firas/qalam/issues/37"),
+    };
+
+    /// <summary>The organizations the sample account belongs to.</summary>
+    public static IReadOnlyList<OrganizationSummary> Organizations { get; } = new[]
+    {
+        new OrganizationSummary(301, "sham-collective", "مجموعة تبني أدوات عربية مفتوحة المصدر."),
+        new OrganizationSummary(302, "arabic-tools", "أدوات صغيرة لمعالجة النص العربي."),
+        new OrganizationSummary(303, "nvda-addons", "إضافات قارئ الشاشة NVDA."),
+    };
+
+    /// <summary>One organization in full, with the counts GitHub reports for it.</summary>
+    public static OrganizationDetail OrganizationDetail { get; } = new(
+        "sham-collective",
+        "المجموعة الشامية",
+        "مجموعة تبني أدوات عربية مفتوحة المصدر، وتترجم توثيقها إلى العربية.",
+        "https://sham-collective.example",
+        "دمشق",
+        12,
+        7,
+        Now.AddDays(-900),
+        true);
+
+    /// <summary>The three security alert lists of the sample repository.</summary>
+    public static IReadOnlyList<SecurityAlert> DependabotAlerts { get; } = new[]
+    {
+        new SecurityAlert(
+            SecurityAlertKind.Dependabot,
+            4,
+            "ثغرة في قراءة الملفات المضغوطة تسمح بالكتابة خارج المجلد",
+            "sharpzip، nuget، src/GhNvda.Services/GhNvda.Services.csproj",
+            "high",
+            SecurityAlertState.Open,
+            Now.AddDays(-2),
+            "https://github.com/firas/qalam/security/dependabot/4"),
+        new SecurityAlert(
+            SecurityAlertKind.Dependabot,
+            2,
+            "تسريب معلومات في مكتبة تحليل التاريخ",
+            "datelib، npm، src/GhNvda.App/package.json",
+            "medium",
+            SecurityAlertState.Fixed,
+            Now.AddDays(-30),
+            "https://github.com/firas/qalam/security/dependabot/2"),
+    };
+
+    /// <summary>The code scanning alerts of the sample repository.</summary>
+    public static IReadOnlyList<SecurityAlert> CodeScanningAlerts { get; } = new[]
+    {
+        new SecurityAlert(
+            SecurityAlertKind.CodeScanning,
+            7,
+            "كتابة ملف اعتمادًا على مدخل من المستخدم",
+            "cs/path-injection، src/GhNvda.Services/Releases/DownloadPaths.cs، 42، CodeQL",
+            "high",
+            SecurityAlertState.Open,
+            Now.AddDays(-1),
+            "https://github.com/firas/qalam/security/code-scanning/7"),
+    };
+
+    /// <summary>The secret scanning alerts of the sample repository.</summary>
+    public static IReadOnlyList<SecurityAlert> SecretScanningAlerts { get; } = new[]
+    {
+        new SecurityAlert(
+            SecurityAlertKind.SecretScanning,
+            3,
+            "مفتاح GitHub",
+            "github_personal_access_token",
+            string.Empty,
+            SecurityAlertState.Open,
+            Now.AddHours(-9),
+            "https://github.com/firas/qalam/security/secret-scanning/3"),
+    };
+
     /// <summary>The labels and assignees the new-issue form offers.</summary>
     public static IssueComposerOptions ComposerOptions { get; } = new(
         new[] { "خلل", "تحسين", "توثيق", "إتاحة", "سؤال" },
         new[] { Viewer, "salma", "omar" });
+
+    /// <summary>The branches and tags the sample session's tree can be switched to.</summary>
+    public static RefList Refs { get; } = new(
+        RepositoryOwner + "/" + RepositoryName,
+        new[]
+        {
+            new CodeRef("main", CodeRefKind.Branch),
+            new CodeRef("arabic-errors", CodeRefKind.Branch),
+            new CodeRef("wrap-experiment", CodeRefKind.Branch),
+            new CodeRef("v0.2.4", CodeRefKind.Tag),
+            new CodeRef("v0.2.3", CodeRefKind.Tag),
+        },
+        Truncated: false);
+
+    /// <summary>The commits of the sample repository, newest first, so the list and a file's history have rows.</summary>
+    public static IReadOnlyList<CommitSummary> Commits { get; } = new[]
+    {
+        new CommitSummary("9f1c2ab", "إصلاح التفاف النص في المحرر", Viewer, Now.AddDays(-3)),
+        new CommitSummary("41d7e60", "ترجمة رسائل الخطأ إلى العربية\n\nغيّرت كل رسالة ظهرت في الشاشات، وأضفت اختبارًا لكل واحدة.", "salma", Now.AddDays(-4)),
+        new CommitSummary("b0c93f1", "سطر في التوثيق يشرح اختصار فتح الملف الأخير", "omar", Now.AddDays(-5)),
+        new CommitSummary("c7a41e2", "قراءة رقم السطر والعمود عند تحريك المؤشر", Viewer, Now.AddDays(-7)),
+        new CommitSummary("2d9f0b4", "حفظ الملف بترميز UTF-8 دائمًا", Viewer, Now.AddDays(-9)),
+    };
+
+    /// <summary>
+    /// The blame of the sample file: its own lines, each with the commit that last changed it, so the
+    /// blame screen has rows that read like the real thing.
+    /// </summary>
+    public static IReadOnlyList<BlameLine> BlameLines { get; } = BuildBlame();
+
+    private static IReadOnlyList<BlameLine> BuildBlame()
+    {
+        var lines = new List<BlameLine>();
+        var text = ReadmeText.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+
+        for (var index = 0; index < text.Length; index++)
+        {
+            if (text[index].Length == 0)
+            {
+                continue;
+            }
+
+            var commit = Commits[index % Commits.Count];
+
+            lines.Add(new BlameLine(
+                index + 1,
+                commit.Sha,
+                commit.Title,
+                commit.AuthorLogin,
+                commit.CommittedAt,
+                text[index]));
+        }
+
+        return lines;
+    }
 
     /// <summary>One search result of each kind, filtered by the words the reader typed.</summary>
     public static IReadOnlyList<SearchHit> SearchHits { get; } = new[]
@@ -346,5 +577,11 @@ public static class SampleData
         new SearchHit(SearchKind.PullRequests, RepositoryOwner, RepositoryName, "دعم القراءة بصوت أعلى عند فتح ملف", 32, AuthorLogin: Viewer, UpdatedAt: Now.AddDays(-2), CommentCount: 2),
         new SearchHit(SearchKind.Code, RepositoryOwner, RepositoryName, "README.md", Path: "README.md", UpdatedAt: Now.AddDays(-3), DefaultBranch: "main"),
         new SearchHit(SearchKind.Code, RepositoryOwner, RepositoryName, "CodeFileView.xaml.cs", Path: "src/GhNvda.App/Screens/Code/CodeFileView.xaml.cs", UpdatedAt: Now.AddHours(-5), DefaultBranch: "main"),
+        new SearchHit(SearchKind.Commits, RepositoryOwner, RepositoryName, "إصلاح التفاف النص في المحرر", AuthorLogin: Viewer, UpdatedAt: Now.AddDays(-3), Sha: "9f1c2ab"),
+        new SearchHit(SearchKind.Commits, RepositoryOwner, RepositoryName, "ترجمة رسائل الخطأ إلى العربية", AuthorLogin: "salma", UpdatedAt: Now.AddDays(-4), Sha: "41d7e60"),
+        new SearchHit(SearchKind.Users, string.Empty, string.Empty, Viewer, AuthorLogin: Viewer),
+        new SearchHit(SearchKind.Users, string.Empty, string.Empty, "salma", AuthorLogin: "salma"),
+        new SearchHit(SearchKind.Organizations, string.Empty, string.Empty, "sham-collective", AuthorLogin: "sham-collective"),
+        new SearchHit(SearchKind.Organizations, string.Empty, string.Empty, "arabic-nvda", AuthorLogin: "arabic-nvda"),
     };
 }

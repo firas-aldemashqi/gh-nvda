@@ -16,4 +16,13 @@ public static class CodeOperations
 
     /// <summary>Loading one commit with its diff.</summary>
     public const string Commit = LogOperations.Commit;
+
+    /// <summary>Loading the branches and tags the tree can be switched to.</summary>
+    public const string Refs = LogOperations.CodeRefs;
+
+    /// <summary>Loading one page of commits, of a branch or of one file's history.</summary>
+    public const string Commits = LogOperations.CodeCommits;
+
+    /// <summary>Loading one file's blame.</summary>
+    public const string Blame = LogOperations.CodeBlame;
 }

@@ -30,6 +30,7 @@ public partial class IssueComposeView : UserControl, IScreen
 {
     private readonly ScreenContext _context;
     private readonly IssueComposeParameter _repository;
+    private readonly List<IssueAttachment> _attachments = new();
     private bool _busy;
 
     /// <summary>Creates the form for one repository.</summary>
@@ -62,6 +63,25 @@ public partial class IssueComposeView : UserControl, IScreen
         CreateButton.Content = Ar.Issue.Compose.Create;
         AutomationProperties.SetName(CreateButton, Ar.Issue.Compose.Create);
 
+        PreviewButton.Content = Ar.Issue.Preview.Show;
+        AutomationProperties.SetName(PreviewButton, Ar.Issue.Preview.Show);
+        AutomationProperties.SetHelpText(PreviewButton, Ar.Issue.Preview.Hint);
+
+        PreviewHeading.Text = Ar.Issue.Preview.Title;
+        AutomationProperties.SetName(PreviewPane, Ar.Issue.Preview.Title);
+
+        AttachHeading.Text = Ar.Issue.Attach.Title;
+        AttachHint.Text = Ar.Issue.Attach.Hint;
+        AutomationProperties.SetName(AttachList, Ar.Issue.Attach.List);
+
+        AddAttachmentButton.Content = Ar.Issue.Attach.Add;
+        AutomationProperties.SetName(AddAttachmentButton, Ar.Issue.Attach.Add);
+
+        RemoveAttachmentButton.Content = Ar.Issue.Attach.Remove;
+        AutomationProperties.SetName(RemoveAttachmentButton, Ar.Issue.Attach.Remove);
+
+        AttachNote.Text = Ar.Issue.Attach.NoUpload;
+
         HintText.Text = Ar.Issue.Compose.Hint.Form;
         AutomationProperties.SetName(StatusPane, Ar.A11y.Landmark.Status);
 
@@ -71,6 +91,12 @@ public partial class IssueComposeView : UserControl, IScreen
         AssigneeCombo.SelectedIndex = 0;
 
         CreateButton.Click += (_, _) => _ = CreateAsync();
+        PreviewButton.Click += (_, _) => ShowPreview();
+        AddAttachmentButton.Click += (_, _) => AddAttachment();
+        RemoveAttachmentButton.Click += (_, _) => RemoveAttachment();
+        AttachList.SelectionChanged += (_, _) => UpdateAttachmentButtons();
+
+        UpdateAttachmentButtons();
     }
 
     /// <inheritdoc />
@@ -286,7 +312,11 @@ public partial class IssueComposeView : UserControl, IScreen
 
         var assignee = AssigneeCombo.SelectedIndex > 0 ? AssigneeCombo.SelectedItem as string : null;
 
-        return new NewIssueDraft(TitleBox.Text, BodyBox.Text, labels, assignee);
+        // The attachment list becomes the last section of the description, so what is posted is exactly
+        // what the form shows. With no attachment the text is sent untouched.
+        var body = IssueAttachments.AppendToBody(BodyBox.Text, _attachments);
+
+        return new NewIssueDraft(TitleBox.Text, body, labels, assignee);
     }
 
     private void SetFormEnabled(bool enabled)
@@ -296,6 +326,90 @@ public partial class IssueComposeView : UserControl, IScreen
         LabelList.IsEnabled = enabled;
         AssigneeCombo.IsEnabled = enabled;
         CreateButton.IsEnabled = enabled;
+        PreviewButton.IsEnabled = enabled;
+        AddAttachmentButton.IsEnabled = enabled;
+        RemoveAttachmentButton.IsEnabled = enabled && AttachList.SelectedItem is AttachmentRow;
+    }
+
+    /// <summary>The description as the reader will hear it, with every formatting mark said in words.</summary>
+    private void ShowPreview()
+    {
+        if (MarkdownPreview.IsEmpty(BodyBox.Text))
+        {
+            PreviewPane.SetReadableText(Ar.Issue.Preview.Empty);
+            ShowStatus(Ar.Issue.Preview.Empty);
+            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Issue.Preview.Empty, AnnouncementPriority.Polite));
+            return;
+        }
+
+        PreviewPane.SetReadableText(MarkdownPreview.RenderText(BodyBox.Text));
+        ShowStatus(Ar.Issue.Preview.Hint);
+        AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Issue.Preview.Hint, AnnouncementPriority.Polite));
+    }
+
+    /// <summary>
+    /// Adds one file to the description's attachment list. The file is checked for existence and for the
+    /// size GitHub allows; the address is asked for separately, because GitHub's API cannot upload it and
+    /// the app will not pretend otherwise.
+    /// </summary>
+    private void AddAttachment()
+    {
+        var path = InputDialog.Ask(
+            Window.GetWindow(this),
+            Ar.Issue.Attach.Add,
+            Ar.Issue.Attach.PickPrompt,
+            string.Empty);
+
+        if (path is null)
+        {
+            AddAttachmentButton.Focus();
+            return;
+        }
+
+        var address = InputDialog.Ask(
+            Window.GetWindow(this),
+            Ar.Issue.Attach.Address,
+            Ar.Issue.Attach.AddressPrompt,
+            string.Empty);
+
+        if (!IssueAttachments.TryAdd(path, address, out var attachment, out var problem) || attachment is null)
+        {
+            var message = IssueEditText.AttachmentProblem(problem, path);
+            ShowStatus(message);
+            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(message, AnnouncementPriority.Assertive));
+            AddAttachmentButton.Focus();
+            return;
+        }
+
+        _attachments.Add(attachment);
+        AttachList.Items.Add(new AttachmentRow(attachment));
+        UpdateAttachmentButtons();
+
+        var added = Strings.Format(Ar.Issue.Attach.Added, Bidi.Isolate(attachment.FileName));
+        ShowStatus(attachment.HasUrl ? added : added + Environment.NewLine + Ar.Issue.Attach.NoUpload);
+        AnnouncementRequested?.Invoke(this, new AnnouncementRequest(added, AnnouncementPriority.Polite));
+    }
+
+    private void RemoveAttachment()
+    {
+        if (AttachList.SelectedItem is not AttachmentRow row)
+        {
+            return;
+        }
+
+        _attachments.Remove(row.Attachment);
+        AttachList.Items.Remove(row);
+        UpdateAttachmentButtons();
+
+        var removed = Strings.Format(Ar.Issue.Attach.Removed, Bidi.Isolate(row.Attachment.FileName));
+        ShowStatus(removed);
+        AnnouncementRequested?.Invoke(this, new AnnouncementRequest(removed, AnnouncementPriority.Polite));
+    }
+
+    private void UpdateAttachmentButtons()
+    {
+        RemoveAttachmentButton.IsEnabled = !_busy && AttachList.SelectedItem is AttachmentRow;
+        AddAttachmentButton.IsEnabled = !_busy;
     }
 
     private void ShowDemoState()
@@ -313,4 +427,29 @@ public partial class IssueComposeView : UserControl, IScreen
     }
 
     private void ShowStatus(string text) => StatusPane.SetReadableText(text);
+
+    /// <summary>One attachment row: its file name, its size and whether it already has an address.</summary>
+    private sealed class AttachmentRow
+    {
+        public AttachmentRow(IssueAttachment attachment)
+        {
+            Attachment = attachment;
+            Spoken = IssueEditText.DescribeAttachment(attachment);
+            Title = Bidi.Isolate(attachment.FileName);
+            Metadata = attachment.HasUrl ? Bidi.Isolate(attachment.Url!) : Ar.Issue.Attach.Item.NotLinked;
+            Badges = Array.Empty<string>();
+        }
+
+        public IssueAttachment Attachment { get; }
+
+        public string Title { get; }
+
+        public string Metadata { get; }
+
+        public IReadOnlyList<string> Badges { get; }
+
+        public string Spoken { get; }
+
+        public override string ToString() => Spoken;
+    }
 }

@@ -22,4 +22,19 @@ public static class PullRequestOperations
 
     /// <summary>Merging a pull request.</summary>
     public const string Merge = LogOperations.PullRequestMerge;
+
+    /// <summary>Reading the branches a pull request can be opened from and into.</summary>
+    public const string Branches = LogOperations.PullRequestBranches;
+
+    /// <summary>Opening one pull request.</summary>
+    public const string Create = LogOperations.PullRequestCreate;
+
+    /// <summary>Adding one comment on one line of a pull request's diff, including a suggestion.</summary>
+    public const string LineComment = LogOperations.PullRequestLineComment;
+
+    /// <summary>Resolving or unresolving one review conversation.</summary>
+    public const string Thread = LogOperations.PullRequestThread;
+
+    /// <summary>Reading who can review, and asking one of them for a review.</summary>
+    public const string Reviewers = LogOperations.PullRequestReviewers;
 }

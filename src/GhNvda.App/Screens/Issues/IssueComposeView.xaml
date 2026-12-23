@@ -5,10 +5,11 @@
              FlowDirection="RightToLeft"
              Language="ar-SY">
     <!--
-        The new-issue form. Tab order is the reading order: title, description, the labels, the assignee,
-        the create action, the status line. Nothing here writes on its own: the form sends only when the
-        create button is chosen and the confirmation question is answered, and Enter inside a field adds
-        a line instead of submitting.
+        The new-issue form. Tab order is the reading order: title, description, the preview action, the
+        preview itself, the labels, the assignee, the attachments, the two attachment actions, the create
+        action, the status line. Nothing here writes on its own: the form sends only when the create button
+        is chosen and the confirmation question is answered, and Enter inside a field adds a line instead
+        of submitting.
         The content sits in a scroll viewer so a small window still reaches the create button; focus moving
         to a control brings it into view.
     -->
@@ -17,6 +18,14 @@
                   Focusable="False">
         <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -77,8 +86,30 @@
                      HorizontalScrollBarVisibility="Disabled"
                      VerticalContentAlignment="Top" />
 
+            <Button x:Name="PreviewButton"
+                    Grid.Row="6"
+                    Margin="0,8,0,0"
+                    Padding="14,6"
+                    HorizontalAlignment="Right"
+                    TabIndex="2" />
+
+            <TextBlock x:Name="PreviewHeading"
+                       Grid.Row="7"
+                       Margin="0,12,0,4"
+                       FontSize="16"
+                       FontWeight="SemiBold"
+                       TextWrapping="Wrap"
+                       AutomationProperties.HeadingLevel="Level2" />
+
+            <Border Grid.Row="8" Style="{StaticResource Style.Card}">
+                <controls:ReadOnlyTextPane x:Name="PreviewPane"
+                                           MinHeight="130"
+                                           TabIndex="3"
+                                           AutomationProperties.LiveSetting="Polite" />
+            </Border>
+
             <TextBlock x:Name="LabelsLabel"
-                       Grid.Row="6"
+                       Grid.Row="9"
                        Margin="0,12,0,4"
                        FontSize="16"
                        FontWeight="SemiBold"
@@ -86,11 +117,11 @@
                        AutomationProperties.HeadingLevel="Level2" />
 
             <ListBox x:Name="LabelList"
-                     Grid.Row="7"
+                     Grid.Row="10"
                      MinHeight="110"
                      MaxHeight="180"
                      SelectionMode="Multiple"
-                     TabIndex="2"
+                     TabIndex="4"
                      ScrollViewer.CanContentScroll="True"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      VirtualizingPanel.IsVirtualizing="True"
@@ -98,7 +129,7 @@
                      VirtualizingPanel.ScrollUnit="Item" />
 
             <TextBlock x:Name="AssigneeLabel"
-                       Grid.Row="8"
+                       Grid.Row="11"
                        Margin="0,12,0,4"
                        FontSize="16"
                        FontWeight="SemiBold"
@@ -106,31 +137,68 @@
                        AutomationProperties.HeadingLevel="Level2" />
 
             <ComboBox x:Name="AssigneeCombo"
-                      Grid.Row="9"
+                      Grid.Row="12"
                       MinWidth="220"
                       Padding="6,4"
                       HorizontalAlignment="Right"
-                      TabIndex="3" />
+                      TabIndex="5" />
+
+            <TextBlock x:Name="AttachHeading"
+                       Grid.Row="13"
+                       Margin="0,12,0,4"
+                       FontSize="16"
+                       FontWeight="SemiBold"
+                       TextWrapping="Wrap"
+                       AutomationProperties.HeadingLevel="Level2" />
+
+            <TextBlock x:Name="AttachHint"
+                       Grid.Row="14"
+                       Style="{StaticResource Style.Hint}" />
+
+            <ListBox x:Name="AttachList"
+                     Grid.Row="15"
+                     MinHeight="90"
+                     MaxHeight="150"
+                     SelectionMode="Single"
+                     TabIndex="6"
+                     ScrollViewer.CanContentScroll="True"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     VirtualizingPanel.IsVirtualizing="True"
+                     VirtualizingPanel.VirtualizationMode="Recycling"
+                     VirtualizingPanel.ScrollUnit="Item" />
+
+            <StackPanel Grid.Row="16"
+                        Margin="0,8,0,0"
+                        Orientation="Horizontal">
+                <Button x:Name="AddAttachmentButton" Padding="12,6" TabIndex="7" />
+                <Button x:Name="RemoveAttachmentButton" Margin="8,0,0,0" Padding="12,6" TabIndex="8" />
+            </StackPanel>
+
+            <TextBlock x:Name="AttachNote"
+                       Grid.Row="17"
+                       Margin="0,6,0,0"
+                       TextWrapping="Wrap"
+                       Foreground="Gray" />
 
             <Button x:Name="CreateButton"
-                    Grid.Row="10"
+                    Grid.Row="18"
                     Margin="0,14,0,0"
                     Padding="14,6"
                     HorizontalAlignment="Right"
-                    TabIndex="4" />
+                    TabIndex="9" />
 
             <TextBlock x:Name="HintText"
-                       Grid.Row="11"
+                       Grid.Row="19"
                        Margin="0,8,0,0"
                        TextWrapping="Wrap"
                        Foreground="Gray" />
 
             <controls:ReadOnlyTextPane x:Name="StatusPane"
-                                       Grid.Row="12"
+                                       Grid.Row="20"
                                        Margin="0,8,0,0"
                                        MinHeight="44"
                                        MaxHeight="90"
-                                       TabIndex="5"
+                                       TabIndex="10"
                                        AutomationProperties.LiveSetting="Polite" />
         </Grid>
     </ScrollViewer>

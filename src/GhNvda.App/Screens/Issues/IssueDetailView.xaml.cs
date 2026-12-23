@@ -10,6 +10,7 @@ using GhNvda.Contracts.Localization;
 using GhNvda.Contracts.Models;
 using GhNvda.Contracts.Navigation;
 using GhNvda.Services.Issues;
+using GhNvda.Services.Paging;
 using GhNvda.Services.Profiles;
 
 namespace GhNvda.App.Screens.Issues;
@@ -36,8 +37,10 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
 {
     private readonly ScreenContext _context;
     private readonly IssueDetailParameter _issue;
+    private readonly PagingState<SubIssueSummary> _subIssues = new();
     private IssueDetail? _detail;
     private bool _busy;
+    private bool _subIssuesAvailable;
     private int? _editingIndex;
 
     /// <summary>Creates the screen for one issue.</summary>
@@ -84,7 +87,33 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
         SendCommentButton.Content = Ar.Issue.View.Comment.Send;
         AutomationProperties.SetName(SendCommentButton, Ar.Issue.View.Comment.Send);
 
+        EditIssueButton.Content = Ar.Issue.Edit.Open;
+        AutomationProperties.SetName(EditIssueButton, Ar.Issue.Edit.Open);
+        AutomationProperties.SetHelpText(EditIssueButton, Ar.Issue.Edit.Hint.Form);
+
+        SubIssuesHeading.Text = Ar.Issue.Sub.Title;
+        AutomationProperties.SetName(SubIssueList, Ar.Issue.Sub.Title);
+        AutomationProperties.SetHelpText(SubIssueList, Ar.Issue.Sub.Hint);
+
+        AddSubIssueButton.Content = Ar.Issue.Sub.Add;
+        AutomationProperties.SetName(AddSubIssueButton, Ar.Issue.Sub.Add);
+
+        RemoveSubIssueButton.Content = Ar.Issue.Sub.Remove;
+        AutomationProperties.SetName(RemoveSubIssueButton, Ar.Issue.Sub.Remove);
+
+        MoreSubIssuesButton.Content = Ar.Issue.Sub.More;
+        AutomationProperties.SetName(MoreSubIssuesButton, Ar.Issue.Sub.More);
+        MoreSubIssuesButton.Visibility = Visibility.Collapsed;
+
+        SubIssuesHint.Text = Ar.Issue.Sub.Hint;
+
         HintText.Text = Ar.Issue.View.Hint.Write + Environment.NewLine + Ar.Issue.View.Hint.EditOwn;
+
+        EditIssueButton.Click += (_, _) => OpenEdit();
+        AddSubIssueButton.Click += (_, _) => _ = AddSubIssueAsync();
+        RemoveSubIssueButton.Click += (_, _) => _ = RemoveSubIssueAsync();
+        MoreSubIssuesButton.Click += (_, _) => _ = LoadSubIssuesAsync(reset: false, CancellationToken.None);
+        SubIssueList.SelectionChanged += (_, _) => UpdateSubIssueButtons();
 
         CommentList.SelectionChanged += OnCommentSelected;
         EditCommentButton.Click += (_, _) => BeginEdit();
@@ -143,6 +172,9 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
 
             case "newComment":
                 return NewCommentBox.Focus();
+
+            case "subIssues":
+                return SubIssueList.Focus();
         }
 
         if (string.IsNullOrEmpty(elementId) || !elementId.StartsWith("comment:", StringComparison.Ordinal))
@@ -204,6 +236,7 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
             }
 
             Fill(detail, selectComment);
+            await LoadSubIssuesAsync(reset: true, ct).ConfigureAwait(true);
 
             if (announce)
             {
@@ -609,8 +642,10 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
         SaveEditButton.IsEnabled = enabled;
         CancelEditButton.IsEnabled = enabled;
         EditCommentButton.IsEnabled = enabled;
+        EditIssueButton.IsEnabled = enabled && _detail is { ViewerCanUpdate: true };
         ApplyStateButton();
         UpdateEditButton();
+        UpdateSubIssueButtons();
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
@@ -626,7 +661,269 @@ public partial class IssueDetailView : UserControl, IScreen, IFocusTarget
         }
     }
 
+    /// <summary>
+    /// Opens the issue's edit screen. Editing is offered only where GitHub says this account may change the
+    /// issue, so the button never leads to a form that would fail on save.
+    /// </summary>
+    private void OpenEdit()
+    {
+        if (_detail is null || !_detail.ViewerCanUpdate)
+        {
+            return;
+        }
+
+        var entry = new NavigationEntry(
+            ScreenIds.IssueEdit,
+            ShellRegionId.Detail,
+            Ar.Issue.Edit.Title,
+            new IssueEditParameter(_issue.Owner, _issue.Name, _detail.Number));
+
+        _ = _context.Navigate(entry);
+    }
+
+    /// <summary>
+    /// Reads one page of the issue's sub-issues. A repository without the feature, or an account without
+    /// permission to see it, answers 404 or 403: the section then says so and offers no action, instead of
+    /// showing an empty list that looks like "no sub-issues".
+    /// </summary>
+    private async Task LoadSubIssuesAsync(bool reset, CancellationToken ct)
+    {
+        if (_detail is null)
+        {
+            return;
+        }
+
+        if (reset)
+        {
+            _subIssues.Reset();
+            SubIssueList.Items.Clear();
+        }
+
+        try
+        {
+            var request = reset || _subIssues.NextCursor is null
+                ? PagedRequest.First
+                : new PagedRequest(PagedRequest.First.PageSize, _subIssues.NextCursor);
+
+            var page = await _context.Runner
+                .RunAsync(
+                    IssueOperations.Detail,
+                    token => _context.Issues.GetSubIssuesAsync(_issue.Owner, _issue.Name, _detail!.Number, request, token),
+                    ct)
+                .ConfigureAwait(true);
+
+            _subIssuesAvailable = true;
+            _subIssues.Append(page);
+
+            foreach (var subIssue in page.Items)
+            {
+                SubIssueList.Items.Add(new SubIssueRow(subIssue));
+            }
+
+            if (_subIssues.Items.Count == 0)
+            {
+                SubIssuesHint.Text = Ar.Issue.Sub.Empty;
+            }
+
+            MoreSubIssuesButton.Visibility = _subIssues.HasMore ? Visibility.Visible : Visibility.Collapsed;
+        }
+        catch (GitHubException failure) when (failure.Error.Kind is GitHubErrorKind.NotFound or GitHubErrorKind.Permission)
+        {
+            _subIssuesAvailable = false;
+            _subIssues.Reset();
+            SubIssueList.Items.Clear();
+            MoreSubIssuesButton.Visibility = Visibility.Collapsed;
+            SubIssuesHint.Text = Ar.Issue.Sub.Unavailable;
+        }
+        catch (GitHubException failure) when (failure.Error.Kind == GitHubErrorKind.NotImplemented)
+        {
+            _subIssuesAvailable = false;
+            SubIssuesHint.Text = Ar.Error.NotImplemented.Body;
+        }
+        catch (GitHubException failure)
+        {
+            _subIssuesAvailable = false;
+            SubIssuesHint.Text = ErrorText.Body(failure.Error);
+        }
+        catch (OperationCanceledException)
+        {
+            SubIssuesHint.Text = Ar.Device.Cancelled;
+        }
+        finally
+        {
+            UpdateSubIssueButtons();
+        }
+    }
+
+    private void UpdateSubIssueButtons()
+    {
+        var canWrite = !_busy && _detail is { ViewerCanUpdate: true } && _subIssuesAvailable;
+
+        AddSubIssueButton.IsEnabled = canWrite;
+        RemoveSubIssueButton.IsEnabled = canWrite && SubIssueList.SelectedItem is SubIssueRow;
+    }
+
+    /// <summary>
+    /// Adds one existing issue as a sub-issue, after asking for its number and confirming the change. The
+    /// number is the only thing the reader types; the id GitHub's endpoint takes is looked up by the
+    /// service, so nothing here builds an id from a pattern.
+    /// </summary>
+    private async Task AddSubIssueAsync()
+    {
+        if (_busy || _detail is null || !_detail.ViewerCanUpdate || !_subIssuesAvailable)
+        {
+            return;
+        }
+
+        var answer = InputDialog.Ask(
+            Window.GetWindow(this),
+            Ar.Issue.Sub.Add,
+            Ar.Issue.Sub.NumberPrompt,
+            string.Empty);
+
+        if (answer is null)
+        {
+            AddSubIssueButton.Focus();
+            return;
+        }
+
+        if (!int.TryParse(answer.Trim(), System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var subIssueNumber)
+            || subIssueNumber <= 0)
+        {
+            ShowStatus(Ar.Issue.Sub.InvalidNumber);
+            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Issue.Sub.InvalidNumber, AnnouncementPriority.Assertive));
+            AddSubIssueButton.Focus();
+            return;
+        }
+
+        if (subIssueNumber == _detail.Number)
+        {
+            ShowStatus(Ar.Issue.Sub.Self);
+            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Issue.Sub.Self, AnnouncementPriority.Assertive));
+            AddSubIssueButton.Focus();
+            return;
+        }
+
+        var parentNumber = _detail.Number;
+
+        var confirmed = ConfirmDialog.Ask(
+            Window.GetWindow(this),
+            Ar.Issue.Sub.ConfirmAdd,
+            IssueEditText.ConfirmAdd(subIssueNumber, parentNumber, _issue.FullName),
+            Ar.Issue.Sub.Add);
+
+        if (!confirmed)
+        {
+            AddSubIssueButton.Focus();
+            return;
+        }
+
+        await WriteSubIssueAsync(
+            token => _context.Issues.AddSubIssueAsync(_issue.Owner, _issue.Name, parentNumber, subIssueNumber, token),
+            IssueEditText.SubIssueAdded(subIssueNumber, parentNumber, _issue.FullName),
+            IssueEditText.SubIssueAddFailed).ConfigureAwait(true);
+    }
+
+    /// <summary>Removes the selected sub-issue from this issue, after a question that names both numbers.</summary>
+    private async Task RemoveSubIssueAsync()
+    {
+        if (_busy || _detail is null || !_detail.ViewerCanUpdate || !_subIssuesAvailable)
+        {
+            return;
+        }
+
+        if (SubIssueList.SelectedItem is not SubIssueRow row)
+        {
+            return;
+        }
+
+        var parentNumber = _detail.Number;
+        var subIssueNumber = row.SubIssue.Number;
+
+        var confirmed = ConfirmDialog.Ask(
+            Window.GetWindow(this),
+            Ar.Issue.Sub.ConfirmRemove,
+            IssueEditText.ConfirmRemove(subIssueNumber, parentNumber, _issue.FullName),
+            Ar.Issue.Sub.Remove);
+
+        if (!confirmed)
+        {
+            RemoveSubIssueButton.Focus();
+            return;
+        }
+
+        await WriteSubIssueAsync(
+            token => _context.Issues.RemoveSubIssueAsync(_issue.Owner, _issue.Name, parentNumber, subIssueNumber, token),
+            IssueEditText.SubIssueRemoved(subIssueNumber, parentNumber, _issue.FullName),
+            IssueEditText.SubIssueRemoveFailed).ConfigureAwait(true);
+    }
+
+    /// <summary>
+    /// Runs one sub-issue write the same way the other writes run: the sentence, then a re-read of the
+    /// list so what is on screen is what GitHub holds; a failure says nothing changed and shows the reason.
+    /// </summary>
+    private async Task WriteSubIssueAsync(
+        Func<CancellationToken, Task> write,
+        string success,
+        Func<GitHubError, string> failure)
+    {
+        _busy = true;
+        SetWritesEnabled();
+        ShowStatus(Ar.Issue.Write.Sending);
+
+        try
+        {
+            await _context.Runner.RunAsync(IssueOperations.SubIssue, write, CancellationToken.None).ConfigureAwait(true);
+            _context.Logger.Info(IssueOperations.SubIssue, LogMessages.SubIssueChanged, success);
+
+            await LoadSubIssuesAsync(reset: true, CancellationToken.None).ConfigureAwait(true);
+            ShowStatus(success);
+            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(success, AnnouncementPriority.Assertive));
+        }
+        catch (GitHubException failureError)
+        {
+            var message = failure(failureError.Error);
+            ShowStatus(message);
+            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(message, AnnouncementPriority.Assertive));
+            ErrorDialog.Show(Window.GetWindow(this), failureError.Error);
+        }
+        catch (OperationCanceledException)
+        {
+            ShowStatus(Ar.Device.Cancelled);
+        }
+        finally
+        {
+            _busy = false;
+            SetWritesEnabled();
+        }
+    }
+
     private void ShowStatus(string text) => StatusPane.SetReadableText(text);
+
+    /// <summary>One sub-issue row: its number, title and state as the accessible name, its state shown below.</summary>
+    private sealed class SubIssueRow
+    {
+        public SubIssueRow(SubIssueSummary subIssue)
+        {
+            SubIssue = subIssue;
+            Spoken = IssueEditText.DescribeSubIssue(subIssue);
+            Title = Bidi.Isolate(NumberText.Format(subIssue.Number) + " · " + subIssue.Title);
+            Metadata = IssueText.StateName(subIssue.State, null);
+            Badges = Array.Empty<string>();
+        }
+
+        public SubIssueSummary SubIssue { get; }
+
+        public string Title { get; }
+
+        public string Metadata { get; }
+
+        public IReadOnlyList<string> Badges { get; }
+
+        public string Spoken { get; }
+
+        public override string ToString() => Spoken;
+    }
 
     /// <summary>One comment row: its header as the accessible name, its body shown in the pane below.</summary>
     private sealed class CommentRow

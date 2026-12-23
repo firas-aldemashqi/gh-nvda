@@ -14,6 +14,14 @@ public static class GitHubEndpoints
     public const string ApiBaseUrl = "https://api.github.com/";
 
     /// <summary>
+    /// The uploads root, which is a different host from the API on purpose: a release asset is posted to
+    /// uploads.github.com and nowhere else, and a file posted to the API host is a 404 that reads like a
+    /// permission problem. The path after it is the release's own upload address.
+    /// https://docs.github.com/en/rest/releases/assets#upload-a-release-asset
+    /// </summary>
+    public const string UploadsBaseUrl = "https://uploads.github.com/";
+
+    /// <summary>
     /// The one GraphQL endpoint on GitHub.com; the operation travels in the POST body.
     /// https://docs.github.com/en/graphql/guides/forming-calls-with-graphql#the-graphql-endpoint
     /// </summary>

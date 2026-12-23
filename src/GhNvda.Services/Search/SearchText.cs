@@ -1,5 +1,6 @@
 using GhNvda.Contracts.Formatting;
 using GhNvda.Contracts.Localization;
+using GhNvda.Services.Code;
 
 namespace GhNvda.Services.Search;
 
@@ -38,6 +39,18 @@ public static class SearchText
                 Ar.Search.Row.Code,
                 Bidi.Isolate(hit.Path ?? hit.Title),
                 Where(hit)),
+
+            SearchKind.Commits => Strings.Format(
+                Ar.Search.Row.Commit,
+                CodeText.ShortSha(hit.Sha ?? string.Empty),
+                Where(hit),
+                Bidi.Isolate(hit.Title)),
+
+            // An account is its own row: it names no repository, so it is the login and what the account
+            // is, and nothing is invented about where it lives.
+            SearchKind.Users => Strings.Format(Ar.Search.Row.User, Bidi.Isolate(hit.Title)),
+
+            SearchKind.Organizations => Strings.Format(Ar.Search.Row.Organization, Bidi.Isolate(hit.Title)),
 
             // A repository row is the same sentence the repository list uses, because it is the same
             // fact: the name, the visibility and when it last changed.
@@ -85,8 +98,45 @@ public static class SearchText
         SearchKind.Issues => Ar.Search.Kind.Issues,
         SearchKind.PullRequests => Ar.Search.Kind.PullRequests,
         SearchKind.Code => Ar.Search.Kind.Code,
+        SearchKind.Commits => Ar.Search.Kind.Commits,
+        SearchKind.Users => Ar.Search.Kind.Users,
+        SearchKind.Organizations => Ar.Search.Kind.Organizations,
         _ => Ar.Search.Kind.Repositories,
     };
+
+    /// <summary>The Arabic name of one qualifier, as its field is labelled.</summary>
+    public static string QualifierName(SearchQualifier qualifier) => qualifier switch
+    {
+        SearchQualifier.Repository => Ar.Search.Qualifier.Repository,
+        SearchQualifier.User => Ar.Search.Qualifier.User,
+        SearchQualifier.Organization => Ar.Search.Qualifier.Organization,
+        SearchQualifier.Language => Ar.Search.Qualifier.Language,
+        SearchQualifier.State => Ar.Search.Qualifier.State,
+        SearchQualifier.Author => Ar.Search.Qualifier.Author,
+        _ => Ar.Search.Qualifier.Label,
+    };
+
+    /// <summary>
+    /// The sentence that says which qualifiers this kind left out, in the order the screen lists them, so
+    /// a search that ignored something never reads as a search that used it.
+    /// </summary>
+    public static string IgnoredQualifiersLine(IReadOnlyList<SearchQualifier> ignored)
+    {
+        ArgumentNullException.ThrowIfNull(ignored);
+
+        var names = new List<string>();
+
+        foreach (var qualifier in ignored)
+        {
+            names.Add(QualifierName(qualifier));
+        }
+
+        // The names are Arabic labels, so they are joined as they are: an isolate here would force a
+        // left-to-right direction on words that already read right to left.
+        return Strings.Format(
+            Ar.Search.Status.QualifiersIgnored,
+            string.Join(Ar.Common.List.Separator + " ", names));
+    }
 
     /// <summary>
     /// The element id a screen restores focus to for this row. It carries the kind and the one field
@@ -100,6 +150,9 @@ public static class SearchText
         {
             SearchKind.Issues or SearchKind.PullRequests => "issue:" + NumberText.Format(hit.Number ?? 0),
             SearchKind.Code => "file:" + (hit.Path ?? string.Empty),
+            SearchKind.Commits => "commit:" + (hit.Sha ?? string.Empty),
+            SearchKind.Users => "user:" + hit.Title,
+            SearchKind.Organizations => "org:" + hit.Title,
             _ => "repo:" + hit.FullName,
         };
 
@@ -112,6 +165,9 @@ public static class SearchText
         SearchKind.Issues => "issues",
         SearchKind.PullRequests => "pullRequests",
         SearchKind.Code => "code",
+        SearchKind.Commits => "commits",
+        SearchKind.Users => "users",
+        SearchKind.Organizations => "organizations",
         _ => "repositories",
     };
 }

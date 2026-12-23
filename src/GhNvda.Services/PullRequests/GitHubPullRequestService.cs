@@ -39,6 +39,16 @@ public sealed partial class GitHubPullRequestService : IPullRequestService
     private const int DetailPageSize = 100;
 
     /// <summary>
+    /// How many review conversations, and how many comments of each, one detail request asks for. A pull
+    /// request with more conversations than this still reads: the rest are on GitHub, and the screen says
+    /// how many it read rather than pretending the list is whole.
+    /// </summary>
+    private const int ThreadPageSize = 100;
+
+    /// <summary>How many comments of one review conversation the detail request reads.</summary>
+    private const int ThreadCommentPageSize = 50;
+
+    /// <summary>
     /// How many file pages one pull request will read: five hundred changed files. Past that the diff
     /// pane would be unusable long before the request ended.
     /// </summary>
@@ -70,7 +80,7 @@ query RepositoryPullRequests($owner: String!, $name: String!, $first: Int!, $aft
 }";
 
     private const string DetailQuery = @"
-query RepositoryPullRequest($owner: String!, $name: String!, $number: Int!, $first: Int!) {
+query RepositoryPullRequest($owner: String!, $name: String!, $number: Int!, $first: Int!, $threadFirst: Int!, $commentFirst: Int!) {
   repository(owner: $owner, name: $name) {
     viewerDefaultMergeMethod
     pullRequest(number: $number) {
@@ -113,6 +123,28 @@ query RepositoryPullRequest($owner: String!, $name: String!, $number: Int!, $fir
       }
       lastCommit: commits(last: 1) {
         nodes { commit { statusCheckRollup { state } } }
+      }
+      reviewThreads(first: $threadFirst) {
+        totalCount
+        nodes {
+          id
+          isResolved
+          isOutdated
+          path
+          line
+          comments(first: $commentFirst) {
+            nodes { author { login } body createdAt path line }
+          }
+        }
+      }
+      reviewRequests(first: $threadFirst) {
+        totalCount
+        nodes {
+          requestedReviewer {
+            ... on User { login }
+            ... on Team { name slug }
+          }
+        }
       }
     }
   }
@@ -199,6 +231,8 @@ query RepositoryPullRequest($owner: String!, $name: String!, $number: Int!, $fir
             ["name"] = name,
             ["number"] = number,
             ["first"] = DetailPageSize,
+            ["threadFirst"] = ThreadPageSize,
+            ["commentFirst"] = ThreadCommentPageSize,
         };
 
         var data = await _client
@@ -214,7 +248,7 @@ query RepositoryPullRequest($owner: String!, $name: String!, $number: Int!, $fir
 
         var files = await GetFilesAsync(owner, name, number, ct).ConfigureAwait(false);
 
-        return new PullRequestDetail(
+        var detail = new PullRequestDetail(
             owner + "/" + name,
             node.Number,
             node.Title ?? string.Empty,
@@ -238,7 +272,13 @@ query RepositoryPullRequest($owner: String!, $name: String!, $number: Int!, $fir
             Comments(node.Comments?.Nodes),
             Reviews(node.Reviews?.Nodes),
             Commits(node.Commits?.Nodes),
-            files);
+            files)
+        {
+            Threads = Threads(node.ReviewThreads?.Nodes),
+            RequestedReviewers = RequestedReviewers(node.ReviewRequests?.Nodes),
+        };
+
+        return detail;
     }
 
     /// <inheritdoc />
@@ -415,6 +455,80 @@ query RepositoryPullRequest($owner: String!, $name: String!, $number: Int!, $fir
         }
 
         return commits;
+    }
+
+    /// <summary>
+    /// The review conversations, each with its comments and its resolved state. A thread GitHub reports
+    /// without an id is dropped: nothing could be done with it, and a row that cannot be resolved would
+    /// read as a broken button.
+    /// </summary>
+    private static IReadOnlyList<PullRequestReviewThread> Threads(List<ReviewThreadNode>? nodes)
+    {
+        var threads = new List<PullRequestReviewThread>();
+
+        foreach (var node in nodes ?? new List<ReviewThreadNode>())
+        {
+            if (string.IsNullOrEmpty(node.Id))
+            {
+                continue;
+            }
+
+            var comments = new List<PullRequestThreadComment>();
+
+            foreach (var comment in node.Comments?.Nodes ?? new List<ThreadCommentNode>())
+            {
+                comments.Add(new PullRequestThreadComment(
+                    comment.Author?.Login ?? string.Empty,
+                    comment.CreatedAt,
+                    comment.Body ?? string.Empty,
+                    comment.Path ?? node.Path ?? string.Empty,
+                    comment.Line ?? node.Line ?? 0));
+            }
+
+            threads.Add(new PullRequestReviewThread(
+                node.Id!,
+                node.IsResolved,
+                node.IsOutdated,
+                node.Path ?? string.Empty,
+                node.Line ?? 0,
+                comments));
+        }
+
+        return threads;
+    }
+
+    /// <summary>
+    /// Who GitHub asks for a review. A user carries a login and a team a slug, which is the same split the
+    /// request endpoint takes back; a team with no slug falls back to its name so the row is still readable.
+    /// </summary>
+    private static IReadOnlyList<PullRequestReviewer> RequestedReviewers(List<ReviewRequestNode>? nodes)
+    {
+        var reviewers = new List<PullRequestReviewer>();
+
+        foreach (var node in nodes ?? new List<ReviewRequestNode>())
+        {
+            var reviewer = node.RequestedReviewer;
+
+            if (reviewer is null)
+            {
+                continue;
+            }
+
+            if (!string.IsNullOrEmpty(reviewer.Login))
+            {
+                reviewers.Add(PullRequestReviewer.User(reviewer.Login!));
+            }
+            else if (!string.IsNullOrEmpty(reviewer.Slug))
+            {
+                reviewers.Add(PullRequestReviewer.Team(reviewer.Slug!));
+            }
+            else if (!string.IsNullOrEmpty(reviewer.Name))
+            {
+                reviewers.Add(PullRequestReviewer.Team(reviewer.Name!));
+            }
+        }
+
+        return reviewers;
     }
 
     /// <summary>
@@ -633,6 +747,12 @@ query RepositoryPullRequest($owner: String!, $name: String!, $number: Int!, $fir
 
         /// <summary>The aliased last commit, read only for the combined check state.</summary>
         public LastCommitConnection? LastCommit { get; set; }
+
+        /// <summary>The review conversations, with whether each is resolved.</summary>
+        public ReviewThreadConnection? ReviewThreads { get; set; }
+
+        /// <summary>Who GitHub asks for a review right now.</summary>
+        public ReviewRequestConnection? ReviewRequests { get; set; }
     }
 
     /// <summary>A GitHub account, read only for its login.</summary>
@@ -780,5 +900,81 @@ query RepositoryPullRequest($owner: String!, $name: String!, $number: Int!, $fir
 
         [JsonPropertyName("sha")]
         public string? Sha { get; set; }
+    }
+
+    /// <summary>The review conversations of one pull request: how many, and the first page of them.</summary>
+    internal sealed class ReviewThreadConnection
+    {
+        public int TotalCount { get; set; }
+
+        public List<ReviewThreadNode>? Nodes { get; set; }
+    }
+
+    /// <summary>
+    /// One review conversation: where it sits in the diff, whether it is resolved, and its comments. A
+    /// thread that is not on a line reports no line, which is its own state.
+    /// </summary>
+    internal sealed class ReviewThreadNode
+    {
+        public string? Id { get; set; }
+
+        public bool IsResolved { get; set; }
+
+        public bool IsOutdated { get; set; }
+
+        public string? Path { get; set; }
+
+        public int? Line { get; set; }
+
+        public ThreadCommentConnection? Comments { get; set; }
+    }
+
+    /// <summary>The comments of one review conversation: how many, and the first page of them.</summary>
+    internal sealed class ThreadCommentConnection
+    {
+        public int TotalCount { get; set; }
+
+        public List<ThreadCommentNode>? Nodes { get; set; }
+    }
+
+    /// <summary>One comment of a review conversation.</summary>
+    internal sealed class ThreadCommentNode
+    {
+        public ActorNode? Author { get; set; }
+
+        public string? Body { get; set; }
+
+        public DateTimeOffset CreatedAt { get; set; }
+
+        public string? Path { get; set; }
+
+        public int? Line { get; set; }
+    }
+
+    /// <summary>The review requests of one pull request: how many, and the first page of them.</summary>
+    internal sealed class ReviewRequestConnection
+    {
+        public int TotalCount { get; set; }
+
+        public List<ReviewRequestNode>? Nodes { get; set; }
+    }
+
+    /// <summary>One review request, wrapped around the reviewer GitHub names.</summary>
+    internal sealed class ReviewRequestNode
+    {
+        public RequestedReviewerNode? RequestedReviewer { get; set; }
+    }
+
+    /// <summary>
+    /// One requested reviewer. GitHub's union carries a login for a user and a name with a slug for a team,
+    /// and the shape of the reply says which one this is.
+    /// </summary>
+    internal sealed class RequestedReviewerNode
+    {
+        public string? Login { get; set; }
+
+        public string? Name { get; set; }
+
+        public string? Slug { get; set; }
     }
 }

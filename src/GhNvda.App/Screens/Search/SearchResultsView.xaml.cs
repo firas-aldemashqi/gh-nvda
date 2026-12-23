@@ -17,14 +17,17 @@ namespace GhNvda.App.Screens.Search;
 
 /// <summary>
 /// The results of one search, from the one field in the shell's top bar: repositories, issues, pull
-/// requests or code, one kind at a time, as rows that open in the screens that already show them.
+/// requests, code, commits, users or organizations, one kind at a time, as rows that open in the screens
+/// that already show them. Seven qualifiers narrow any of them, each only where GitHub documents it.
 ///
 /// What the screen is careful about, in the order a reader meets it:
 ///   - nothing is requested while typing. A search runs when the user runs it: Enter in the field, the
 ///     run button, or the same search again from the top bar.
 ///   - it can be stopped. Escape or the cancel button stops the request in flight and says so.
 ///   - the kind is chosen with the keyboard (the list is a control in the tab order, and Ctrl with 1 to
-///     4 picks one), and changing it never spends a request on its own.
+///     7 picks one), and changing it never spends a request on its own.
+///   - a qualifier the chosen kind cannot use is left out of the query and named in the status line, so a
+///     search that ignored something never reads as a search that used it.
 ///   - a failure never empties the list. The rows that were on screen stay, and the status line says in
 ///     Arabic that the search did not finish.
 ///   - a count is always stated, and "nothing found" is said plainly, in one sentence.
@@ -34,6 +37,7 @@ public partial class SearchResultsView : UserControl, IScreen, IFocusTarget
     private readonly ScreenContext _context;
     private readonly PagingState<SearchHit> _rows = new();
     private readonly List<KindChoice> _kinds = new();
+    private readonly List<QualifierField> _qualifiers = new();
 
     private CancellationTokenSource? _cts;
     private int _runId;
@@ -42,7 +46,7 @@ public partial class SearchResultsView : UserControl, IScreen, IFocusTarget
     private bool _ready;
     private ShownSearch? _shown;
 
-    /// <summary>Creates the screen for one search: the words and the kind the shell was given.</summary>
+    /// <summary>Creates the screen for one search: the words, the kind and the qualifiers the shell was given.</summary>
     public SearchResultsView(ScreenContext context, SearchParameter? parameter)
     {
         _context = context;
@@ -68,12 +72,18 @@ public partial class SearchResultsView : UserControl, IScreen, IFocusTarget
         MoreButton.Content = Ar.Common.More;
         AutomationProperties.SetName(MoreButton, Ar.Common.More);
 
+        QualifierTitleText.Text = Ar.Search.Qualifier.Heading;
+        ClearQualifiersButton.Content = Ar.Search.Qualifier.Clear;
+        AutomationProperties.SetName(ClearQualifiersButton, Ar.Search.Qualifier.Clear);
+
+        FillQualifierFields();
         FillKinds();
         SelectKind(parameter?.Kind ?? SearchKind.Repositories);
 
         if (parameter is not null)
         {
             QueryBox.Text = parameter.TrimmedText;
+            ApplyQualifiers(parameter.Filters);
         }
 
         _ready = true;
@@ -81,6 +91,7 @@ public partial class SearchResultsView : UserControl, IScreen, IFocusTarget
         RunButton.Click += (_, _) => _ = RunSearchAsync(reset: true, CancellationToken.None);
         CancelButton.Click += (_, _) => Cancel();
         MoreButton.Click += (_, _) => _ = RunSearchAsync(reset: false, CancellationToken.None);
+        ClearQualifiersButton.Click += (_, _) => ClearQualifiers();
         KindCombo.SelectionChanged += OnKindChanged;
         ResultsList.SelectionChanged += OnSelectionChanged;
         ResultsList.KeyDown += OnListKeyDown;
@@ -107,6 +118,9 @@ public partial class SearchResultsView : UserControl, IScreen, IFocusTarget
         [new KeyGesture(Key.D2, ModifierKeys.Control)] = Ar.Search.Kind.Issues,
         [new KeyGesture(Key.D3, ModifierKeys.Control)] = Ar.Search.Kind.PullRequests,
         [new KeyGesture(Key.D4, ModifierKeys.Control)] = Ar.Search.Kind.Code,
+        [new KeyGesture(Key.D5, ModifierKeys.Control)] = Ar.Search.Kind.Commits,
+        [new KeyGesture(Key.D6, ModifierKeys.Control)] = Ar.Search.Kind.Users,
+        [new KeyGesture(Key.D7, ModifierKeys.Control)] = Ar.Search.Kind.Organizations,
     };
 
     /// <inheritdoc />
@@ -118,11 +132,12 @@ public partial class SearchResultsView : UserControl, IScreen, IFocusTarget
             return Task.CompletedTask;
         }
 
-        if (QueryBox.Text.Trim().Length == 0)
+        var text = QueryBox.Text.Trim();
+        var kind = SelectedKind;
+
+        if (!SearchQueryRules.CanRun(text, kind, Filters()))
         {
-            ShowStatus(Ar.Search.Status.EmptyQuery);
-            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Search.Status.EmptyQuery, AnnouncementPriority.Polite));
-            QueryBox.Focus();
+            ShowCannotRun(text, kind);
             return Task.CompletedTask;
         }
 
@@ -173,12 +188,50 @@ public partial class SearchResultsView : UserControl, IScreen, IFocusTarget
 
     private void FillKinds()
     {
-        foreach (var kind in new[] { SearchKind.Repositories, SearchKind.Issues, SearchKind.PullRequests, SearchKind.Code })
+        foreach (var kind in new[]
+                 {
+                     SearchKind.Repositories,
+                     SearchKind.Issues,
+                     SearchKind.PullRequests,
+                     SearchKind.Code,
+                     SearchKind.Commits,
+                     SearchKind.Users,
+                     SearchKind.Organizations,
+                 })
         {
             var choice = new KindChoice(kind, SearchText.KindName(kind));
             _kinds.Add(choice);
             KindCombo.Items.Add(choice);
         }
+    }
+
+    /// <summary>
+    /// Labels the seven qualifier fields and gives each one the name and the help a reader needs. The
+    /// fields stay enabled for every kind: a field that disappeared when the kind changed would move the
+    /// reader's place in the form, and a field the kind cannot use is named in the status line instead.
+    /// </summary>
+    private void FillQualifierFields()
+    {
+        AddQualifierField(SearchQualifier.Repository, RepositoryLabel, RepositoryBox);
+        AddQualifierField(SearchQualifier.User, UserLabel, UserBox);
+        AddQualifierField(SearchQualifier.Organization, OrganizationLabel, OrganizationBox);
+        AddQualifierField(SearchQualifier.Language, LanguageLabel, LanguageBox);
+        AddQualifierField(SearchQualifier.State, StateLabel, StateBox);
+        AddQualifierField(SearchQualifier.Author, AuthorLabel, AuthorBox);
+        AddQualifierField(SearchQualifier.Label, LabelLabel, LabelBox);
+    }
+
+    private void AddQualifierField(SearchQualifier qualifier, TextBlock label, TextBox box)
+    {
+        var name = SearchText.QualifierName(qualifier);
+
+        label.Text = name;
+        AutomationProperties.SetName(box, name);
+        AutomationProperties.SetHelpText(box, Ar.Search.Qualifier.Hint);
+
+        box.KeyDown += OnQualifierKeyDown;
+
+        _qualifiers.Add(new QualifierField(qualifier, box));
     }
 
     private void SelectKind(SearchKind kind)
@@ -198,6 +251,33 @@ public partial class SearchResultsView : UserControl, IScreen, IFocusTarget
     private SearchKind SelectedKind =>
         KindCombo.SelectedItem is KindChoice choice ? choice.Kind : SearchKind.Repositories;
 
+    /// <summary>The qualifiers as the fields hold them, which is what the run will send.</summary>
+    private SearchQualifiers Filters() => new(
+        Repository: RepositoryBox.Text,
+        User: UserBox.Text,
+        Organization: OrganizationBox.Text,
+        Language: LanguageBox.Text,
+        State: StateBox.Text,
+        Author: AuthorBox.Text,
+        Label: LabelBox.Text);
+
+    /// <summary>Puts the qualifiers a parameter carries back into the fields, for a search opened from a row.</summary>
+    private void ApplyQualifiers(SearchQualifiers filters)
+    {
+        foreach (var field in _qualifiers)
+        {
+            field.Box.Text = filters.ValueOf(field.Qualifier);
+        }
+    }
+
+    private void ClearQualifiers()
+    {
+        ApplyQualifiers(SearchQualifiers.None);
+        ShowStatus(Ar.Search.Status.QualifiersCleared);
+        AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Search.Status.QualifiersCleared, AnnouncementPriority.Polite));
+        QueryBox.Focus();
+    }
+
     private async Task RunSearchAsync(bool reset, CancellationToken ct)
     {
         if (_context.IsDemoSession)
@@ -207,26 +287,25 @@ public partial class SearchResultsView : UserControl, IScreen, IFocusTarget
         }
 
         var text = QueryBox.Text.Trim();
+        var kind = SelectedKind;
+        var filters = Filters();
 
-        if (text.Length == 0)
+        if (!SearchQueryRules.CanRun(text, kind, filters))
         {
-            ShowStatus(Ar.Search.Status.EmptyQuery);
-            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Search.Status.EmptyQuery, AnnouncementPriority.Polite));
-            QueryBox.Focus();
+            ShowCannotRun(text, kind);
             return;
         }
 
-        var kind = SelectedKind;
+        // The identity of a search is its words, its kind and the qualifiers it actually sent: a page of a
+        // search that used other qualifiers is a different search wearing the same words.
+        var qualifierKey = filters.ComposeFor(kind);
 
-        // Loading another page of the same search is only possible while GitHub has one to give, and
-        // only for the search the rows on screen came from: a page of the old words appended under new
-        // ones would put two searches in one list.
         if (!reset && !_rows.HasMore)
         {
             return;
         }
 
-        if (!reset && (_shown is null || !_shown.Matches(text, kind)))
+        if (!reset && (_shown is null || !_shown.Matches(text, kind, qualifierKey)))
         {
             ShowStatus(Ar.Search.Status.QueryChanged);
             AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Search.Status.QueryChanged, AnnouncementPriority.Polite));
@@ -253,7 +332,7 @@ public partial class SearchResultsView : UserControl, IScreen, IFocusTarget
             var page = await _context.Runner
                 .RunAsync(
                     SearchOperations.Run,
-                    token2 => _context.Search.SearchAsync(new SearchQuery(text, kind, request), token2),
+                    token2 => _context.Search.SearchAsync(new SearchQuery(text, kind, request, filters), token2),
                     token)
                 .ConfigureAwait(true);
 
@@ -276,11 +355,11 @@ public partial class SearchResultsView : UserControl, IScreen, IFocusTarget
 
             if (reset)
             {
-                _shown = new ShownSearch(text, kind);
+                _shown = new ShownSearch(text, kind, qualifierKey);
             }
 
             AppendRows(page.Items);
-            ReportPage(reset, added);
+            ReportPage(reset, added, filters, kind);
         }
         catch (GitHubException failure) when (failure.Error.Kind == GitHubErrorKind.Canceled)
         {
@@ -311,6 +390,21 @@ public partial class SearchResultsView : UserControl, IScreen, IFocusTarget
         }
     }
 
+    /// <summary>
+    /// The sentence for a search that cannot run: code search needs a word even with a qualifier, and
+    /// every other kind needs either words or a qualifier that applies to it.
+    /// </summary>
+    private void ShowCannotRun(string text, SearchKind kind)
+    {
+        var message = text.Length == 0 && SearchQueryRules.NeedsWords(kind)
+            ? Ar.Search.Status.NeedsWords
+            : Ar.Search.Status.EmptyQuery;
+
+        ShowStatus(message);
+        AnnouncementRequested?.Invoke(this, new AnnouncementRequest(message, AnnouncementPriority.Polite));
+        QueryBox.Focus();
+    }
+
     private void ReportStopped(int runId)
     {
         if (runId != _runId)
@@ -323,8 +417,10 @@ public partial class SearchResultsView : UserControl, IScreen, IFocusTarget
         AnnouncementRequested?.Invoke(this, new AnnouncementRequest(message, AnnouncementPriority.Polite));
     }
 
-    private void ReportPage(bool reset, int added)
+    private void ReportPage(bool reset, int added, SearchQualifiers filters, SearchKind kind)
     {
+        var ignored = filters.IgnoredBy(kind);
+
         if (!reset && added == 0)
         {
             ShowStatus(SearchText.CountLine(_rows.TotalCount, _rows.Items.Count));
@@ -333,7 +429,14 @@ public partial class SearchResultsView : UserControl, IScreen, IFocusTarget
 
         if (_rows.TotalCount == 0)
         {
-            ShowStatus(SearchText.NoneLine);
+            var none = new List<string> { SearchText.NoneLine };
+
+            if (ignored.Count > 0)
+            {
+                none.Add(SearchText.IgnoredQualifiersLine(ignored));
+            }
+
+            ShowStatus(string.Join(Environment.NewLine, none));
             AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Search.Announce.None, AnnouncementPriority.Polite));
             return;
         }
@@ -343,6 +446,11 @@ public partial class SearchResultsView : UserControl, IScreen, IFocusTarget
         if (_incomplete)
         {
             lines.Add(SearchText.IncompleteLine);
+        }
+
+        if (ignored.Count > 0)
+        {
+            lines.Add(SearchText.IgnoredQualifiersLine(ignored));
         }
 
         ShowStatus(string.Join(Environment.NewLine, lines));
@@ -369,8 +477,8 @@ public partial class SearchResultsView : UserControl, IScreen, IFocusTarget
             return;
         }
 
-        // Changing the kind is a decision, not a request: the user runs the search when the words and
-        // the kind are both right.
+        // Changing the kind is a decision, not a request: the user runs the search when the words, the
+        // kind and the qualifiers are all right.
         ShowStatus(Ar.Search.Status.KindChanged);
         AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Search.Status.KindChanged, AnnouncementPriority.Polite));
     }
@@ -397,6 +505,18 @@ public partial class SearchResultsView : UserControl, IScreen, IFocusTarget
         Open(row.Hit);
     }
 
+    /// <summary>Enter in a qualifier field runs the search, the same as Enter in the words.</summary>
+    private void OnQualifierKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Enter)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        _ = RunSearchAsync(reset: true, CancellationToken.None);
+    }
+
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
         var modifiers = Keyboard.Modifiers;
@@ -416,6 +536,9 @@ public partial class SearchResultsView : UserControl, IScreen, IFocusTarget
                 Key.D2 or Key.NumPad2 => SearchKind.Issues,
                 Key.D3 or Key.NumPad3 => SearchKind.PullRequests,
                 Key.D4 or Key.NumPad4 => SearchKind.Code,
+                Key.D5 or Key.NumPad5 => SearchKind.Commits,
+                Key.D6 or Key.NumPad6 => SearchKind.Users,
+                Key.D7 or Key.NumPad7 => SearchKind.Organizations,
                 _ => (SearchKind?)null,
             };
 
@@ -499,6 +622,54 @@ public partial class SearchResultsView : UserControl, IScreen, IFocusTarget
             return;
         }
 
+        if (hit.Kind == SearchKind.Commits)
+        {
+            if (!hit.HasRepository || string.IsNullOrEmpty(hit.Sha))
+            {
+                ShowNoRepository();
+                return;
+            }
+
+            _ = _context.Navigate(new NavigationEntry(
+                ScreenIds.Commit,
+                ShellRegionId.Detail,
+                Ar.Code.Commit.Title,
+                new CommitParameter(hit.Owner, hit.Name, hit.Sha!)));
+
+            return;
+        }
+
+        // A person opens their profile, which the app already has a screen for.
+        if (hit.Kind == SearchKind.Users)
+        {
+            _ = _context.Navigate(new NavigationEntry(
+                ScreenIds.Profile,
+                ShellRegionId.Detail,
+                Ar.Profile.View.Title,
+                new ProfileParameter(hit.Title)));
+
+            return;
+        }
+
+        // An organization opens the search of its repositories: the app has no organization screen, and a
+        // profile screen that asks GitHub for a user would find nothing. The qualifier is what GitHub
+        // itself uses for this page, so the list that opens is the organization's own repositories.
+        if (hit.Kind == SearchKind.Organizations)
+        {
+            var parameter = new SearchParameter(
+                string.Empty,
+                SearchKind.Repositories,
+                new SearchQualifiers(Organization: hit.Title));
+
+            _ = _context.Navigate(new NavigationEntry(
+                ScreenIds.SearchResults,
+                ShellRegionId.List,
+                Ar.Search.Title,
+                parameter));
+
+            return;
+        }
+
         if (!hit.HasRepository)
         {
             ShowNoRepository();
@@ -532,6 +703,13 @@ public partial class SearchResultsView : UserControl, IScreen, IFocusTarget
         KindCombo.IsEnabled = false;
         RunButton.IsEnabled = false;
         CancelButton.IsEnabled = false;
+        ClearQualifiersButton.IsEnabled = false;
+
+        foreach (var field in _qualifiers)
+        {
+            field.Box.IsEnabled = false;
+        }
+
         ShowStatus(Ar.Search.Status.SignedOut);
         AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Search.Status.SignedOut, AnnouncementPriority.Polite));
     }
@@ -551,6 +729,9 @@ public partial class SearchResultsView : UserControl, IScreen, IFocusTarget
     {
         public override string ToString() => Label;
     }
+
+    /// <summary>One qualifier field: which qualifier it is, and the box the reader types it in.</summary>
+    private sealed record QualifierField(SearchQualifier Qualifier, TextBox Box);
 
     /// <summary>One row. Its text is the sentence a reader hears, so the list needs no template.</summary>
     private sealed class SearchRow

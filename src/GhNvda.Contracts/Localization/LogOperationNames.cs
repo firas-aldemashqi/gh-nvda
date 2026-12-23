@@ -28,6 +28,12 @@ public static class LogOperationNames
         LogOperations.Commit => Ar.Log.Operation.Commit,
         LogOperations.ActionList => Ar.Log.Operation.ActionList,
         LogOperations.ActionRun => Ar.Log.Operation.ActionRun,
+        LogOperations.ActionLog => Ar.Log.Operation.ActionLog,
+        LogOperations.ActionArtifacts => Ar.Log.Operation.ActionArtifacts,
+        LogOperations.ActionArtifactDownload => Ar.Log.Operation.ActionArtifactDownload,
+        LogOperations.ActionReRun => Ar.Log.Operation.ActionReRun,
+        LogOperations.ActionReRunFailed => Ar.Log.Operation.ActionReRunFailed,
+        LogOperations.ActionCancel => Ar.Log.Operation.ActionCancel,
         LogOperations.ReleaseList => Ar.Log.Operation.ReleaseList,
         LogOperations.ReleaseDetail => Ar.Log.Operation.ReleaseDetail,
         LogOperations.ReleaseDownload => Ar.Log.Operation.ReleaseDownload,
@@ -51,6 +57,11 @@ public static class LogOperationNames
         LogOperations.PullRequestFiles => Ar.Log.Operation.PullRequestFiles,
         LogOperations.PullRequestReview => Ar.Log.Operation.PullRequestReview,
         LogOperations.PullRequestMerge => Ar.Log.Operation.PullRequestMerge,
+        LogOperations.PullRequestBranches => Ar.Log.Operation.PullRequestBranches,
+        LogOperations.PullRequestCreate => Ar.Log.Operation.PullRequestCreate,
+        LogOperations.PullRequestLineComment => Ar.Log.Operation.PullRequestLineComment,
+        LogOperations.PullRequestThread => Ar.Log.Operation.PullRequestThread,
+        LogOperations.PullRequestReviewers => Ar.Log.Operation.PullRequestReviewers,
         LogOperations.SocialEngagement => Ar.Log.Operation.SocialEngagement,
         LogOperations.SocialStar => Ar.Log.Operation.SocialStar,
         LogOperations.SocialWatch => Ar.Log.Operation.SocialWatch,
@@ -59,6 +70,36 @@ public static class LogOperationNames
         LogOperations.Search => Ar.Log.Operation.Search,
         LogOperations.CodeEditOpen => Ar.Log.Operation.CodeEditOpen,
         LogOperations.CodeCommit => Ar.Log.Operation.CodeCommit,
+        LogOperations.ReleaseCreate => Ar.Log.Operation.ReleaseCreate,
+        LogOperations.ReleaseUpdate => Ar.Log.Operation.ReleaseUpdate,
+        LogOperations.ReleaseDelete => Ar.Log.Operation.ReleaseDelete,
+        LogOperations.ReleaseAssetUpload => Ar.Log.Operation.ReleaseAssetUpload,
+        LogOperations.RepositoryCreate => Ar.Log.Operation.RepositoryCreate,
+        LogOperations.RepositoryFork => Ar.Log.Operation.RepositoryFork,
+        LogOperations.RepositorySettings => Ar.Log.Operation.RepositorySettings,
+        LogOperations.RepositoryCollaborators => Ar.Log.Operation.RepositoryCollaborators,
+        LogOperations.CodeRefs => Ar.Log.Operation.CodeRefs,
+        LogOperations.CodeCommits => Ar.Log.Operation.CodeCommits,
+        LogOperations.CodeBlame => Ar.Log.Operation.CodeBlame,
+        LogOperations.NotifyDone => Ar.Log.Operation.NotifyDone,
+        LogOperations.NotifyUnsubscribe => Ar.Log.Operation.NotifyUnsubscribe,
+        LogOperations.IssueEdit => Ar.Log.Operation.IssueEdit,
+        LogOperations.IssueSubIssue => Ar.Log.Operation.IssueSubIssue,
+        LogOperations.OrganizationList => Ar.Log.Operation.OrgList,
+        LogOperations.OrganizationDetail => Ar.Log.Operation.OrgDetail,
+        LogOperations.SecurityAlerts => Ar.Log.Operation.SecurityAlerts,
+        LogOperations.DiscussionList => Ar.Log.Operation.DiscussionList,
+        LogOperations.DiscussionDetail => Ar.Log.Operation.DiscussionDetail,
+        LogOperations.DiscussionCompose => Ar.Log.Operation.DiscussionCompose,
+        LogOperations.DiscussionCreate => Ar.Log.Operation.DiscussionCreate,
+        LogOperations.DiscussionComment => Ar.Log.Operation.DiscussionComment,
+        LogOperations.ProjectList => Ar.Log.Operation.ProjectList,
+        LogOperations.ProjectDetail => Ar.Log.Operation.ProjectDetail,
+        LogOperations.WikiPage => Ar.Log.Operation.WikiPage,
+        LogOperations.GistList => Ar.Log.Operation.GistList,
+        LogOperations.GistDetail => Ar.Log.Operation.GistDetail,
+        LogOperations.GistCreate => Ar.Log.Operation.GistCreate,
+        LogOperations.GistUpdate => Ar.Log.Operation.GistUpdate,
         _ => null,
     };
 }
@@ -67,7 +108,7 @@ public static class LogOperationNames
 /// The operation ids the app logs. Later work packages add their own ids as constants in their own
 /// partial file; the value is what the log file stores, so it never changes once shipped.
 /// </summary>
-public static class LogOperations
+public static partial class LogOperations
 {
     /// <summary>The app started.</summary>
     public const string AppStartup = "app.startup";
@@ -125,6 +166,24 @@ public static class LogOperations
 
     /// <summary>Loading one workflow run with its jobs and steps. Added by the code and actions pass.</summary>
     public const string ActionRun = "action.run.load";
+
+    /// <summary>Reading the log of one job, or of one step of a job. Added by the Actions log and artifacts pass.</summary>
+    public const string ActionLog = "action.log.read";
+
+    /// <summary>Loading the artifacts one run left behind. Added by the Actions log and artifacts pass.</summary>
+    public const string ActionArtifacts = "action.artifacts.load";
+
+    /// <summary>Downloading one artifact. Added by the Actions log and artifacts pass.</summary>
+    public const string ActionArtifactDownload = "action.artifact.download";
+
+    /// <summary>Asking GitHub to run a whole run again. Added by the Actions log and artifacts pass.</summary>
+    public const string ActionReRun = "action.rerun";
+
+    /// <summary>Asking GitHub to run the failed jobs of a run again. Added by the Actions log and artifacts pass.</summary>
+    public const string ActionReRunFailed = "action.rerun.failed";
+
+    /// <summary>Asking GitHub to stop a running run. Added by the Actions log and artifacts pass.</summary>
+    public const string ActionCancel = "action.cancel";
 
     /// <summary>Loading the releases or the tags of one repository. Added by the releases screen.</summary>
     public const string ReleaseList = "release.list.load";
@@ -218,4 +277,91 @@ public static class LogOperations
 
     /// <summary>Committing one file's new text to a branch, which is also the push.</summary>
     public const string CodeCommit = "code.commit.save";
+
+    /// <summary>Creating one release. Added by the releases and repositories write pass.</summary>
+    public const string ReleaseCreate = "release.create";
+
+    /// <summary>Editing one release: its name, its notes and the two flags. Added by the releases and repositories write pass.</summary>
+    public const string ReleaseUpdate = "release.update";
+
+    /// <summary>Deleting one release. Added by the releases and repositories write pass.</summary>
+    public const string ReleaseDelete = "release.delete";
+
+    /// <summary>Uploading one file to a release. Added by the releases and repositories write pass.</summary>
+    public const string ReleaseAssetUpload = "release.asset.upload";
+
+    /// <summary>Creating one repository in the signed-in account. Added by the releases and repositories write pass.</summary>
+    public const string RepositoryCreate = "repo.create";
+
+    /// <summary>Forking one repository into the signed-in account. Added by the releases and repositories write pass.</summary>
+    public const string RepositoryFork = "repo.fork";
+
+    /// <summary>Writing a repository's description, visibility and topics. Added by the releases and repositories write pass.</summary>
+    public const string RepositorySettings = "repo.settings.save";
+
+    /// <summary>Reading or changing who collaborates on a repository. Added by the releases and repositories write pass.</summary>
+    public const string RepositoryCollaborators = "repo.collaborators.write";
+    /// <summary>Reading the branches and tags a code screen can be switched to.</summary>
+    public const string CodeRefs = "code.refs.load";
+
+    /// <summary>Reading one page of commits: a branch's commits, or one file's history.</summary>
+    public const string CodeCommits = "code.commits.load";
+
+    /// <summary>Reading one file's blame, line by line.</summary>
+    public const string CodeBlame = "code.blame.load";
+    /// <summary>Marking one notification done, which is GitHub's own archive. Added by the notifications pass.</summary>
+    public const string NotifyDone = "notify.done";
+
+    /// <summary>Unsubscribing from one notification's thread. Added by the notifications pass.</summary>
+    public const string NotifyUnsubscribe = "notify.unsubscribe";
+
+    /// <summary>Editing an issue's title, body, labels or assignees. Added by the issues pass.</summary>
+    public const string IssueEdit = "issue.edit";
+
+    /// <summary>Adding or removing one sub-issue. Added by the issues pass.</summary>
+    public const string IssueSubIssue = "issue.subissue.write";
+
+    /// <summary>Loading the organizations the account belongs to. Added by the organizations pass.</summary>
+    public const string OrganizationList = "org.list.load";
+
+    /// <summary>Loading one organization with its repositories. Added by the organizations pass.</summary>
+    public const string OrganizationDetail = "org.detail.load";
+
+    /// <summary>Loading one kind of security alert for a repository. Added by the security pass.</summary>
+    public const string SecurityAlerts = "security.alerts.load";
+    /// <summary>Loading the discussions of one repository. Added by the community pass.</summary>
+    public const string DiscussionList = "discussion.list.load";
+
+    /// <summary>Loading one discussion with its thread. Added by the community pass.</summary>
+    public const string DiscussionDetail = "discussion.detail.load";
+
+    /// <summary>Loading the categories the new-discussion form offers. Added by the community pass.</summary>
+    public const string DiscussionCompose = "discussion.compose.options";
+
+    /// <summary>Starting one discussion. Added by the community pass.</summary>
+    public const string DiscussionCreate = "discussion.create";
+
+    /// <summary>Adding one comment, or one reply, to a discussion. Added by the community pass.</summary>
+    public const string DiscussionComment = "discussion.comment.add";
+
+    /// <summary>Loading the projects linked to one repository. Added by the community pass.</summary>
+    public const string ProjectList = "project.list.load";
+
+    /// <summary>Loading one project and the page of items it holds. Added by the community pass.</summary>
+    public const string ProjectDetail = "project.detail.load";
+
+    /// <summary>Reading one page of one repository's wiki. Added by the community pass.</summary>
+    public const string WikiPage = "wiki.page.load";
+
+    /// <summary>Loading the signed-in account's gists. Added by the community pass.</summary>
+    public const string GistList = "gist.list.load";
+
+    /// <summary>Loading one gist with its files. Added by the community pass.</summary>
+    public const string GistDetail = "gist.detail.load";
+
+    /// <summary>Creating one gist. Added by the community pass.</summary>
+    public const string GistCreate = "gist.create";
+
+    /// <summary>Changing one gist's description or one of its files. Added by the community pass.</summary>
+    public const string GistUpdate = "gist.update";
 }

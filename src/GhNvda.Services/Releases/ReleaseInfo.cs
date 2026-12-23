@@ -30,6 +30,15 @@ public sealed record ReleaseInfo(
     IReadOnlyList<ReleaseAsset> Assets,
     int AssetTotalCount)
 {
+    /// <summary>
+    /// GitHub's numeric id for this release. Editing it, deleting it and uploading a file to it are all
+    /// addressed by this id, because the tag is a label people read and the id is the release itself.
+    /// A release read through GraphQL carries <c>databaseId</c> here; a release GitHub answered a write
+    /// with carries its own id. Zero means the caller has no id, which is the case for a tag that
+    /// carries no published release.
+    /// </summary>
+    public long Id { get; init; }
+
     /// <summary>The name to show: the release's own name, or its tag when it was published without one.</summary>
     public string DisplayName => string.IsNullOrWhiteSpace(Name) ? TagName : Name!;
 }

@@ -168,7 +168,7 @@ $signIn = Shoot @() (Join-Path $out '01-sign-in.png')
 "01-sign-in.png: $signIn" | Out-File $report -Append
 if (-not $signIn.StartsWith('ok')) { $failures++ }
 
-# One photograph per sidebar section, in the order the sidebar lists them (fourteen of them). Each run opens the app with
+# One photograph per sidebar section, in the order the sidebar lists them (twenty of them). Each run opens the app with
 # --sample-data, which answers every screen from fixed rows instead of GitHub, and --section, which opens
 # that section without a mouse. The status bar of every one of these pictures carries App.Sample.Banner, so
 # a sample screenshot can never be mistaken for a real account.
@@ -178,18 +178,24 @@ if (-not $signIn.StartsWith('ok')) { $failures++ }
 $sections = @(
     @('repositories.list', '03-repositories.png'),
     @('starred.list', '04-starred.png'),
-    @('repository.detail', '05-repository.png'),
-    @('issues.list', '06-issues.png'),
-    @('pr.list', '07-pull-requests.png'),
-    @('code.tree', '08-code.png'),
-    @('actions.runs', '09-actions.png'),
-    @('releases.list', '10-releases.png'),
-    @('assistant.chat', '11-assistant.png'),
-    @('notifications.list', '12-notifications.png'),
-    @('profile.view', '13-profile.png'),
-    @('log.list', '14-log.png'),
-    @('accounts.panel', '15-accounts.png'),
-    @('settings.app', '16-settings.png')
+    @('gists.list', '05-gists.png'),
+    @('repository.detail', '06-repository.png'),
+    @('issues.list', '07-issues.png'),
+    @('pr.list', '08-pull-requests.png'),
+    @('discussions.list', '09-discussions.png'),
+    @('code.tree', '10-code.png'),
+    @('actions.runs', '11-actions.png'),
+    @('releases.list', '12-releases.png'),
+    @('security.list', '13-security.png'),
+    @('projects.list', '14-projects.png'),
+    @('wiki.page', '15-wiki.png'),
+    @('assistant.chat', '16-assistant.png'),
+    @('notifications.list', '17-notifications.png'),
+    @('organizations.list', '18-organizations.png'),
+    @('profile.view', '19-profile.png'),
+    @('log.list', '20-log.png'),
+    @('accounts.panel', '21-accounts.png'),
+    @('settings.app', '22-settings.png')
 )
 $skipped = @()
 foreach ($section in $sections) {

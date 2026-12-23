@@ -6,73 +6,188 @@
              FlowDirection="RightToLeft"
              Language="ar-SY">
     <!--
-        One workflow run: the workflow's name, which run it is, its metadata, its jobs, and the steps of
-        the job the reader is on. Tab order: metadata, the job list, the steps pane, the status line.
-        The steps are read in a pane rather than a list, so a job with forty of them stays readable.
+        One workflow run: the workflow's name, which run it is, its metadata, its jobs, the steps of the job
+        the reader is on, the log of that job or of one step of it, the artifacts the run left behind, and
+        the three actions GitHub allows on a run.
+
+        Tab order is reading order: metadata, the job list, the steps, the log scope picker, the read-log
+        button, the log pane, the artifact list, the download button and its neighbours, what may be done
+        to the run, the two re-run buttons, and then the cancel button, which is last on purpose: it is the
+        one action that stops work someone may be waiting for.
     -->
-    <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
-        <TextBlock x:Name="TitleText"
-                   AutomationProperties.HeadingLevel="Level1"
-                   FontSize="20"
-                   TextWrapping="Wrap" />
+            <TextBlock x:Name="TitleText"
+                       Grid.Row="0"
+                       AutomationProperties.HeadingLevel="Level1"
+                       FontSize="20"
+                       TextWrapping="Wrap" />
 
-        <TextBlock x:Name="RunNumberText"
-                   Grid.Row="1"
-                   Margin="0,4,0,0"
-                   TextWrapping="Wrap" />
+            <TextBlock x:Name="RunNumberText"
+                       Grid.Row="1"
+                       Margin="0,4,0,0"
+                       TextWrapping="Wrap" />
 
-        <controls:ReadOnlyTextPane x:Name="MetadataPane"
-                                   Grid.Row="2"
-                                   Margin="0,8,0,0"
-                                   MinHeight="100"
-                                   MaxHeight="190"
-                                   TabIndex="0" />
+            <controls:ReadOnlyTextPane x:Name="MetadataPane"
+                                       Grid.Row="2"
+                                       Margin="0,8,0,0"
+                                       MinHeight="100"
+                                       MaxHeight="190"
+                                       TabIndex="0" />
 
-        <TextBlock x:Name="JobsTitleText"
-                   Grid.Row="3"
-                   Margin="0,8,0,4"
-                   AutomationProperties.HeadingLevel="Level2"
-                   TextWrapping="Wrap" />
+            <TextBlock x:Name="JobsTitleText"
+                       Grid.Row="3"
+                       Margin="0,8,0,4"
+                       AutomationProperties.HeadingLevel="Level2"
+                       TextWrapping="Wrap" />
 
-        <ListBox x:Name="JobList"
-                 Grid.Row="4"
-                 MinHeight="80"
-                 SelectionMode="Single"
-                 TabIndex="1"
-                 ScrollViewer.CanContentScroll="True"
-                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                 VirtualizingPanel.IsVirtualizing="True"
-                 VirtualizingPanel.VirtualizationMode="Recycling"
-                 VirtualizingPanel.ScrollUnit="Item" />
+            <ListBox x:Name="JobList"
+                     Grid.Row="4"
+                     MinHeight="80"
+                     MaxHeight="180"
+                     SelectionMode="Single"
+                     TabIndex="1"
+                     ScrollViewer.CanContentScroll="True"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     VirtualizingPanel.IsVirtualizing="True"
+                     VirtualizingPanel.VirtualizationMode="Recycling"
+                     VirtualizingPanel.ScrollUnit="Item" />
 
-        <TextBlock x:Name="StepsTitleText"
-                   Grid.Row="5"
-                   Margin="0,8,0,4"
-                   AutomationProperties.HeadingLevel="Level2"
-                   TextWrapping="Wrap" />
+            <TextBlock x:Name="StepsTitleText"
+                       Grid.Row="5"
+                       Margin="0,8,0,4"
+                       AutomationProperties.HeadingLevel="Level2"
+                       TextWrapping="Wrap" />
 
-        <controls:ReadOnlyTextPane x:Name="StepsPane"
-                                   Grid.Row="6"
-                                   MinHeight="100"
-                                   TabIndex="2" />
+            <controls:ReadOnlyTextPane x:Name="StepsPane"
+                                       Grid.Row="6"
+                                       MinHeight="90"
+                                       MaxHeight="180"
+                                       TabIndex="2" />
 
-        <controls:ReadOnlyTextPane x:Name="StatusPane"
-                                   Grid.Row="7"
-                                   Margin="0,8,0,0"
-                                   MinHeight="44"
-                                   MaxHeight="90"
-                                   TabIndex="3"
-                                   AutomationProperties.LiveSetting="Polite" />
-    </Grid>
+            <TextBlock x:Name="LogTitleText"
+                       Grid.Row="7"
+                       Margin="0,8,0,4"
+                       AutomationProperties.HeadingLevel="Level2"
+                       TextWrapping="Wrap" />
+
+            <StackPanel Grid.Row="8" Margin="0,0,0,4" Orientation="Horizontal">
+                <TextBlock x:Name="LogScopeLabel"
+                           VerticalAlignment="Center"
+                           TextWrapping="Wrap" />
+                <ComboBox x:Name="LogScopePicker"
+                          Margin="8,0,0,0"
+                          MinWidth="240"
+                          Padding="6,4"
+                          TabIndex="3" />
+                <Button x:Name="ReadLogButton" Margin="8,0,0,0" Padding="12,6" TabIndex="4" />
+            </StackPanel>
+
+            <controls:ReadOnlyTextPane x:Name="LogPane"
+                                       Grid.Row="9"
+                                       MinHeight="120"
+                                       MaxHeight="320"
+                                       TabIndex="5" />
+
+            <TextBlock x:Name="ArtifactsTitleText"
+                       Grid.Row="10"
+                       Margin="0,12,0,4"
+                       AutomationProperties.HeadingLevel="Level2"
+                       TextWrapping="Wrap" />
+
+            <TextBlock x:Name="ArtifactCountText"
+                       Grid.Row="11"
+                       Margin="0,0,0,4"
+                       TextWrapping="Wrap" />
+
+            <ListBox x:Name="ArtifactList"
+                     Grid.Row="12"
+                     MinHeight="80"
+                     MaxHeight="180"
+                     SelectionMode="Single"
+                     TabIndex="6"
+                     ScrollViewer.CanContentScroll="True"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     VirtualizingPanel.IsVirtualizing="True"
+                     VirtualizingPanel.VirtualizationMode="Recycling"
+                     VirtualizingPanel.ScrollUnit="Item" />
+
+            <StackPanel Grid.Row="13" Margin="0,4,0,0" Orientation="Horizontal">
+                <Button x:Name="DownloadArtifactButton" Padding="12,6" TabIndex="7" />
+                <Button x:Name="MoreArtifactsButton" Margin="8,0,0,0" Padding="12,6" TabIndex="8" Visibility="Collapsed" />
+                <Button x:Name="CancelArtifactButton" Margin="8,0,0,0" Padding="12,6" TabIndex="9" Visibility="Collapsed" />
+                <Button x:Name="OpenArtifactFolderButton" Margin="8,0,0,0" Padding="12,6" TabIndex="10" Visibility="Collapsed" />
+            </StackPanel>
+
+            <controls:ProgressPane x:Name="Progress" Grid.Row="14" />
+
+            <!--
+                Deliberately not a live region: it carries the bytes so far, and a live region would speak on
+                every chunk. The milestones are spoken by the progress pane above it, four times per download.
+            -->
+            <controls:ReadOnlyTextPane x:Name="ArtifactStatusPane"
+                                       Grid.Row="15"
+                                       Margin="0,4,0,4"
+                                       MinHeight="48"
+                                       MaxHeight="120"
+                                       TabIndex="11" />
+
+            <TextBlock x:Name="ActionsTitleText"
+                       Grid.Row="16"
+                       Margin="0,12,0,4"
+                       AutomationProperties.HeadingLevel="Level2"
+                       TextWrapping="Wrap" />
+
+            <controls:ReadOnlyTextPane x:Name="ActionStatePane"
+                                       Grid.Row="17"
+                                       MinHeight="60"
+                                       MaxHeight="150"
+                                       TabIndex="12" />
+
+            <StackPanel Grid.Row="18" Margin="0,8,0,0" Orientation="Horizontal">
+                <Button x:Name="ReRunButton" Padding="12,6" TabIndex="13" Visibility="Collapsed" />
+                <Button x:Name="ReRunFailedButton" Margin="8,0,0,0" Padding="12,6" TabIndex="14" Visibility="Collapsed" />
+            </StackPanel>
+
+            <Button x:Name="CancelRunButton"
+                    Grid.Row="19"
+                    Margin="0,8,0,0"
+                    Padding="12,6"
+                    HorizontalAlignment="Right"
+                    TabIndex="15"
+                    Visibility="Collapsed" />
+
+            <controls:ReadOnlyTextPane x:Name="StatusPane"
+                                       Grid.Row="20"
+                                       Margin="0,8,0,0"
+                                       MinHeight="44"
+                                       MaxHeight="90"
+                                       TabIndex="16"
+                                       AutomationProperties.LiveSetting="Polite" />
+        </Grid>
+    </ScrollViewer>
 </UserControl>

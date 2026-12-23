@@ -9,7 +9,8 @@
         One release, hosted in the detail region: its facts, its notes, and its files as rows that can be
         downloaded. Every block of text is a read-only field a reader can enter, arrow through and copy.
         The progress bar stays out of the tab order; the sentence under it carries the number, and the
-        three buttons under that are the actions.
+        three buttons under that are the download actions. The last row is the three actions on the release
+        itself: edit it, delete it, or send it a file.
     -->
     <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
         <Grid.RowDefinitions>
@@ -19,6 +20,8 @@
             <RowDefinition Height="120" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -83,8 +86,14 @@
             <Button x:Name="OpenFolderButton" Margin="8,0,0,0" Padding="12,6" TabIndex="5" Visibility="Collapsed" />
         </StackPanel>
 
+        <StackPanel Grid.Row="9" Margin="0,10,0,0" Orientation="Horizontal">
+            <Button x:Name="EditButton" Padding="12,6" TabIndex="7" />
+            <Button x:Name="DeleteButton" Margin="8,0,0,0" Padding="12,6" TabIndex="8" />
+            <Button x:Name="UploadButton" Margin="8,0,0,0" Padding="12,6" TabIndex="9" />
+        </StackPanel>
+
         <TextBlock x:Name="HintText"
-                   Grid.Row="9"
+                   Grid.Row="10"
                    Margin="0,8,0,0"
                    TextWrapping="Wrap"
                    Foreground="Gray" />

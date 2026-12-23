@@ -403,6 +403,171 @@ query RepositoryIssueComments($owner: String!, $name: String!, $number: Int!, $f
             .ConfigureAwait(false);
     }
 
+    /// <inheritdoc />
+    public async Task<UpdatedIssue> UpdateIssueAsync(
+        string owner,
+        string name,
+        int number,
+        IssueEditDraft draft,
+        CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(number);
+        ArgumentNullException.ThrowIfNull(draft);
+
+        if (draft.IsMissingTitle)
+        {
+            throw new GitHubException(GitHubError.Create(
+                GitHubErrorKind.Validation,
+                IssueOperations.Edit,
+                "The draft has no title, and GitHub requires one."));
+        }
+
+        // Every field the form owns is sent, not only the ones that changed: the reader confirms the whole
+        // form, so the whole form is what is applied. An empty description is sent as an empty string,
+        // which is the documented way to clear it, and an empty array removes every label or assignee.
+        var payload = new UpdateIssuePayload
+        {
+            Title = draft.Title.Trim(),
+            Body = draft.Body ?? string.Empty,
+            Labels = draft.Labels.ToArray(),
+            Assignees = draft.Assignees.ToArray(),
+        };
+
+        var updated = await _client
+            .SendAsync<RestIssuePayload>(HttpMethod.Patch, IssuePath(owner, name, number), payload, ct)
+            .ConfigureAwait(false);
+
+        if (updated is null)
+        {
+            throw new GitHubException(GitHubError.Create(
+                GitHubErrorKind.Unknown,
+                IssueOperations.Edit,
+                "GitHub accepted the request without returning the issue it updated."));
+        }
+
+        return new UpdatedIssue(
+            updated.Number == 0 ? number : updated.Number,
+            updated.HtmlUrl ?? string.Empty,
+            updated.Title ?? draft.Title.Trim(),
+            RestNames(updated.Labels),
+            RestLogins(updated.Assignees));
+    }
+
+    /// <inheritdoc />
+    public async Task<PagedResult<SubIssueSummary>> GetSubIssuesAsync(
+        string owner,
+        string name,
+        int number,
+        PagedRequest request,
+        CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(number);
+        ArgumentNullException.ThrowIfNull(request);
+
+        var pageSize = Math.Clamp(request.PageSize, 1, MaxPageSize);
+        var page = PageNumber(request.Cursor);
+
+        var parameters = new Dictionary<string, string?>
+        {
+            ["per_page"] = NumberText.Format(pageSize),
+            ["page"] = NumberText.Format(page),
+        };
+
+        var rows = await _client
+            .GetAsync<List<RestIssuePayload>>(SubIssuesPath(owner, name, number), parameters, ct)
+            .ConfigureAwait(false);
+
+        var items = new List<SubIssueSummary>();
+
+        foreach (var row in rows ?? new List<RestIssuePayload>())
+        {
+            items.Add(new SubIssueSummary(
+                row.Number,
+                row.Title ?? string.Empty,
+                string.Equals(row.State, "closed", StringComparison.OrdinalIgnoreCase) ? IssueState.Closed : IssueState.Open,
+                row.HtmlUrl ?? string.Empty));
+        }
+
+        // This list pages by number like the notification inbox does, so a full page means another one may
+        // follow and GitHub reports no total.
+        var next = items.Count == pageSize ? NumberText.Format(page + 1) : null;
+
+        return new PagedResult<SubIssueSummary>(items, next, 0);
+    }
+
+    /// <inheritdoc />
+    public async Task AddSubIssueAsync(string owner, string name, int number, int subIssueNumber, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(number);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(subIssueNumber);
+
+        var subIssueId = await ResolveIssueIdAsync(owner, name, subIssueNumber, IssueOperations.SubIssue, ct).ConfigureAwait(false);
+
+        var payload = new SubIssuePayload { SubIssueId = subIssueId };
+
+        await _client
+            .SendAsync<RestIssuePayload>(HttpMethod.Post, SubIssuesPath(owner, name, number), payload, ct)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task RemoveSubIssueAsync(string owner, string name, int number, int subIssueNumber, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(number);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(subIssueNumber);
+
+        var subIssueId = await ResolveIssueIdAsync(owner, name, subIssueNumber, IssueOperations.SubIssue, ct).ConfigureAwait(false);
+
+        // The removal endpoint is the singular sub_issue address with the id in the body, which is what
+        // GitHub's own page documents; the addition endpoint is the plural one.
+        var payload = new SubIssuePayload { SubIssueId = subIssueId };
+
+        await _client
+            .SendAsync<RestIssuePayload>(HttpMethod.Delete, SubIssuePath(owner, name, number), payload, ct)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The database id of one issue, which is the value the sub-issue endpoints take. The number is what a
+    /// reader types and what the screens show, so the id is looked up rather than assumed.
+    /// </summary>
+    private async Task<long> ResolveIssueIdAsync(string owner, string name, int number, string operation, CancellationToken ct)
+    {
+        var issue = await _client
+            .GetAsync<RestIssuePayload>(IssuePath(owner, name, number), query: null, ct: ct)
+            .ConfigureAwait(false);
+
+        if (issue is null || issue.Id <= 0)
+        {
+            throw new GitHubException(GitHubError.Create(
+                GitHubErrorKind.NotFound,
+                operation,
+                "GitHub reported no issue with that number."));
+        }
+
+        return issue.Id;
+    }
+
+    private static int PageNumber(string? cursor)
+    {
+        if (string.IsNullOrEmpty(cursor))
+        {
+            return 1;
+        }
+
+        return int.TryParse(cursor, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var page) && page > 0
+            ? page
+            : 1;
+    }
+
     /// <summary>
     /// The three REST addresses these writes use, with each path segment escaped: a repository name may
     /// contain characters that would otherwise change the path. Nothing here carries the token; the one
@@ -422,6 +587,16 @@ query RepositoryIssueComments($owner: String!, $name: String!, $number: Int!, $f
 
     private static string IssueCommentPath(string owner, string name, long commentId) =>
         IssuesPath(owner, name) + "/comments/" + NumberText.Format(commentId);
+
+    /// <summary>
+    /// The sub-issue addresses: the plural one for listing and adding, the singular one for removing.
+    /// https://docs.github.com/en/rest/issues/sub-issues
+    /// </summary>
+    private static string SubIssuesPath(string owner, string name, int number) =>
+        IssuePath(owner, name, number) + "/sub_issues";
+
+    private static string SubIssuePath(string owner, string name, int number) =>
+        IssuePath(owner, name, number) + "/sub_issue";
 
     private static void AppendComments(List<IssueComment> comments, List<CommentNode>? nodes)
     {
@@ -771,13 +946,52 @@ query RepositoryIssueComments($owner: String!, $name: String!, $number: Int!, $f
     /// </summary>
     internal sealed class RestIssuePayload
     {
+        /// <summary>The database id, which is what the sub-issue endpoints take; zero when GitHub sent none.</summary>
+        public long Id { get; set; }
+
         public int Number { get; set; }
+
+        public string? Title { get; set; }
+
+        /// <summary>The state as REST writes it: "open" or "closed".</summary>
+        public string? State { get; set; }
 
         public string? HtmlUrl { get; set; }
 
         public List<RestLabelPayload>? Labels { get; set; }
 
         public List<RestUserPayload>? Assignees { get; set; }
+    }
+
+    /// <summary>
+    /// The body of PATCH /repos/{owner}/{repo}/issues/{issue_number}. Every member is the field the form
+    /// owns; an empty array removes every label or assignee and an empty string clears the description.
+    /// https://docs.github.com/en/rest/issues/issues#update-an-issue
+    /// </summary>
+    internal sealed class UpdateIssuePayload
+    {
+        [JsonPropertyName("title")]
+        public string Title { get; set; } = string.Empty;
+
+        [JsonPropertyName("body")]
+        public string Body { get; set; } = string.Empty;
+
+        [JsonPropertyName("labels")]
+        public string[] Labels { get; set; } = Array.Empty<string>();
+
+        [JsonPropertyName("assignees")]
+        public string[] Assignees { get; set; } = Array.Empty<string>();
+    }
+
+    /// <summary>
+    /// The body of the two sub-issue writes: the database id of the child issue, under the name GitHub
+    /// documents.
+    /// https://docs.github.com/en/rest/issues/sub-issues#add-sub-issue
+    /// </summary>
+    internal sealed class SubIssuePayload
+    {
+        [JsonPropertyName("sub_issue_id")]
+        public long SubIssueId { get; set; }
     }
 
     /// <summary>One comment as the REST endpoints return it: its id and its address.</summary>

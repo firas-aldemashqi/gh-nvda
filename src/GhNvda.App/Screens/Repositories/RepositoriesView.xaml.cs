@@ -21,11 +21,17 @@ namespace GhNvda.App.Screens.Repositories;
 /// The repository list. It reads through the repository service, never through HTTP, pages with the
 /// cursor the service returns, and shows an empty account, a missing service and a real failure as three
 /// different Arabic states. Enter on a row opens that repository's issues.
+///
+/// The three buttons under the list are the three writes that start from here: a new repository, a fork of
+/// the selected one, and the selected one's settings. Each opens its own screen, because a form that
+/// appeared inside a list would take the reader's place in it away, and a fork is a write with a question
+/// of its own.
 /// </summary>
 public partial class RepositoriesView : UserControl, IScreen, IFocusTarget
 {
     private readonly ScreenContext _context;
     private readonly PagingState<RepositorySummary> _rows = new();
+    private bool _forking;
 
     /// <summary>Creates the screen over the composed services.</summary>
     public RepositoriesView(ScreenContext context)
@@ -48,6 +54,23 @@ public partial class RepositoriesView : UserControl, IScreen, IFocusTarget
         AutomationProperties.SetName(OwnerProfileButton, Ar.Repo.List.Action.Owner);
         OwnerProfileButton.IsEnabled = false;
         OwnerProfileButton.Click += (_, _) => OpenOwnerProfile();
+
+        // The three writes this screen starts. They are disabled until a row is selected, because two of
+        // them act on the selection, and the third is enabled with the list so it is reachable by Tab even
+        // on an empty account.
+        NewRepositoryButton.Content = Ar.Repo.Write.Action.New;
+        AutomationProperties.SetName(NewRepositoryButton, Ar.Repo.Write.Action.New);
+        NewRepositoryButton.Click += (_, _) => OpenNewRepository();
+
+        ForkButton.Content = Ar.Repo.Write.Action.Fork;
+        AutomationProperties.SetName(ForkButton, Ar.Repo.Write.Action.Fork);
+        ForkButton.IsEnabled = false;
+        ForkButton.Click += (_, _) => _ = ForkAsync();
+
+        SettingsButton.Content = Ar.Repo.Write.Action.Settings;
+        AutomationProperties.SetName(SettingsButton, Ar.Repo.Write.Action.Settings);
+        SettingsButton.IsEnabled = false;
+        SettingsButton.Click += (_, _) => OpenSettings();
 
         RepositoryList.SelectionChanged += OnSelectionChanged;
         RepositoryList.KeyDown += OnListKeyDown;
@@ -233,6 +256,8 @@ public partial class RepositoriesView : UserControl, IScreen, IFocusTarget
         _rows.IsLoading = true;
         RepositoryList.Items.Clear();
         OwnerProfileButton.IsEnabled = false;
+        ForkButton.IsEnabled = false;
+        SettingsButton.IsEnabled = false;
     }
 
     private void OnSelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -243,6 +268,8 @@ public partial class RepositoriesView : UserControl, IScreen, IFocusTarget
         }
 
         OwnerProfileButton.IsEnabled = true;
+        ForkButton.IsEnabled = !_context.IsDemoSession;
+        SettingsButton.IsEnabled = !_context.IsDemoSession;
         ShowStatus(row.ToString());
         _context.RecordFocus(RepositoryText.FocusId(row.Summary));
     }
@@ -309,6 +336,125 @@ public partial class RepositoriesView : UserControl, IScreen, IFocusTarget
         }
     }
 
+    /// <summary>Opens the form that creates a repository in this account.</summary>
+    private void OpenNewRepository()
+    {
+        var entry = new NavigationEntry(
+            ScreenIds.RepositoryCompose,
+            ShellRegionId.Detail,
+            Ar.Repo.Write.New.Title);
+
+        _ = _context.Navigate(entry);
+    }
+
+    /// <summary>Opens the selected repository's settings: description, visibility and topics.</summary>
+    private void OpenSettings()
+    {
+        if (RepositoryList.SelectedItem is not RepositoryRow row)
+        {
+            ShowStatus(Ar.Repo.Write.List.SelectFirst);
+            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Repo.Write.List.SelectFirst, AnnouncementPriority.Assertive));
+            return;
+        }
+
+        var entry = new NavigationEntry(
+            ScreenIds.RepositorySettings,
+            ShellRegionId.Detail,
+            Ar.Repo.Write.Settings.Title,
+            new RepositorySettingsParameter(row.Summary.OwnerLogin, row.Summary.Name));
+
+        _ = _context.Navigate(entry);
+    }
+
+    /// <summary>
+    /// Forks the selected repository into this account. The name is asked for and may be left empty, in
+    /// which case GitHub reuses the source name; the fork itself is confirmed before it is sent, because a
+    /// fork is a repository that appears in the account under the reader's name.
+    /// </summary>
+    private async Task ForkAsync()
+    {
+        if (_context.IsDemoSession || _forking)
+        {
+            return;
+        }
+
+        if (RepositoryList.SelectedItem is not RepositoryRow row)
+        {
+            ShowStatus(Ar.Repo.Write.List.SelectFirst);
+            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Repo.Write.List.SelectFirst, AnnouncementPriority.Assertive));
+            return;
+        }
+
+        var name = InputDialog.Ask(
+            Window.GetWindow(this),
+            Ar.Repo.Write.Fork.Title,
+            Ar.Repo.Write.Fork.NamePrompt);
+
+        if (name is null)
+        {
+            return;
+        }
+
+        var forkName = name.Trim();
+
+        if (forkName.Length > 0 && !RepositoryWriteText.IsUsableName(forkName))
+        {
+            ShowStatus(Ar.Repo.Write.NewNameInvalid);
+            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Repo.Write.NewNameInvalid, AnnouncementPriority.Assertive));
+            return;
+        }
+
+        var confirmed = ConfirmDialog.Ask(
+            Window.GetWindow(this),
+            Ar.Repo.Write.Fork.Title,
+            RepositoryWriteText.ConfirmFork(row.Summary.FullName, forkName),
+            Ar.Repo.Write.Action.Fork);
+
+        if (!confirmed)
+        {
+            ForkButton.Focus();
+            return;
+        }
+
+        _forking = true;
+        ForkButton.IsEnabled = false;
+        ShowStatus(Ar.Repo.Write.Sending);
+
+        try
+        {
+            var fork = await _context.Runner
+                .RunAsync(
+                    RepositoryOperations.Fork,
+                    token => _context.RepositoryWrites.ForkAsync(row.Summary.OwnerLogin, row.Summary.Name, forkName.Length == 0 ? null : forkName, token),
+                    CancellationToken.None)
+                .ConfigureAwait(true);
+
+            var sentence = RepositoryWriteText.Forked(fork);
+            ShowStatus(sentence);
+            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(sentence, AnnouncementPriority.Assertive));
+
+            // The list is reloaded so the fork is a row like any other; the reader's place in it is kept
+            // because the rows are appended rather than rebuilt.
+            await LoadPageAsync(reset: true, CancellationToken.None).ConfigureAwait(true);
+        }
+        catch (GitHubException failure)
+        {
+            var message = ErrorText.Body(failure.Error);
+            ShowStatus(message);
+            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(message, AnnouncementPriority.Assertive));
+            ErrorDialog.Show(Window.GetWindow(this), failure.Error);
+        }
+        catch (OperationCanceledException)
+        {
+            ShowStatus(Ar.Device.Cancelled);
+        }
+        finally
+        {
+            _forking = false;
+            ForkButton.IsEnabled = RepositoryList.SelectedItem is RepositoryRow;
+        }
+    }
+
     private void OpenIssues(RepositorySummary repository)
     {
         var parameter = new IssueListParameter(repository.OwnerLogin, repository.Name);
@@ -325,6 +471,8 @@ public partial class RepositoriesView : UserControl, IScreen, IFocusTarget
         _rows.Reset();
         RepositoryList.Items.Clear();
         MoreButton.Visibility = Visibility.Collapsed;
+        ForkButton.IsEnabled = false;
+        SettingsButton.IsEnabled = false;
         ShowStatus(Ar.App.Demo.SignedOut);
         AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.App.Demo.SignedOut, AnnouncementPriority.Polite));
     }

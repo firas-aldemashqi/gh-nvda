@@ -6,12 +6,14 @@
              FlowDirection="RightToLeft"
              Language="ar-SY">
     <!--
-        The issue detail, hosted in the detail region: the issue, its comments, and the four writes it
-        offers (a comment, an edit of your own comment, closing and reopening).
+        The issue detail, hosted in the detail region: the issue, its comments, its sub-issues, and the
+        writes it offers (a comment, an edit of your own comment, an edit of the issue, closing and
+        reopening, and adding or removing a sub-issue).
 
-        Tab order is the reading order: metadata, the author's profile, the description, the comment
-        list, the selected comment, the two issue actions, the edit fields when an edit is open, the new
-        comment and its send action, the hint, the status line. Every block of text is a real field a
+        Tab order is the reading order: metadata, the author's profile, the issue's edit action, the
+        description, the comment list, the selected comment, the two comment actions, the edit fields when
+        an edit is open, the new comment and its send action, the hint, the sub-issue list, the three
+        sub-issue actions, the sub-issue hint, the status line. Every block of text is a real field a
         reader can enter, arrow through and copy; nothing is drawn by hand. The content sits in a scroll
         viewer so a small window still reaches the send action.
     -->
@@ -28,6 +30,10 @@
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="120" />
                 <RowDefinition Height="120" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="110" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -53,6 +59,7 @@
 
             <StackPanel Grid.Row="2" Margin="0,8,0,0" Orientation="Horizontal">
                 <Button x:Name="AuthorProfileButton" Padding="12,6" TabIndex="1" />
+                <Button x:Name="EditIssueButton" Margin="8,0,0,0" Padding="12,6" TabIndex="2" />
             </StackPanel>
 
             <TextBlock x:Name="BodyHeading"
@@ -62,7 +69,7 @@
                        AutomationProperties.HeadingLevel="Level2" />
 
             <Border Grid.Row="4" Style="{StaticResource Style.Card}">
-                <controls:ReadOnlyTextPane x:Name="BodyPane" MinHeight="96" TabIndex="2" />
+                <controls:ReadOnlyTextPane x:Name="BodyPane" MinHeight="96" TabIndex="3" />
             </Border>
 
             <TextBlock x:Name="CommentsHeading"
@@ -76,7 +83,7 @@
                      SelectionMode="Single"
                      ItemContainerStyle="{StaticResource Style.Row}"
                      ItemTemplate="{StaticResource Template.InfoRow}"
-                     TabIndex="3"
+                     TabIndex="4"
                      ScrollViewer.CanContentScroll="True"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      VirtualizingPanel.IsVirtualizing="True"
@@ -84,7 +91,7 @@
                      VirtualizingPanel.ScrollUnit="Item" />
 
             <Border Grid.Row="7" Style="{StaticResource Style.Card}" Margin="0,8,0,0">
-                <controls:ReadOnlyTextPane x:Name="CommentBodyPane" TabIndex="4" />
+                <controls:ReadOnlyTextPane x:Name="CommentBodyPane" TabIndex="5" />
             </Border>
 
             <StackPanel Grid.Row="8"
@@ -92,12 +99,12 @@
                         Orientation="Horizontal">
                 <Button x:Name="EditCommentButton"
                         Padding="12,6"
-                        TabIndex="5"
+                        TabIndex="6"
                         Visibility="Collapsed" />
                 <Button x:Name="StateButton"
                         Margin="8,0,0,0"
                         Padding="12,6"
-                        TabIndex="6" />
+                        TabIndex="7" />
             </StackPanel>
 
             <Border x:Name="EditPanel"
@@ -120,7 +127,7 @@
                              Margin="0,8,0,0"
                              MinHeight="120"
                              Padding="6,4"
-                             TabIndex="7"
+                             TabIndex="8"
                              AcceptsReturn="True"
                              AcceptsTab="False"
                              TextWrapping="Wrap"
@@ -129,8 +136,8 @@
                              VerticalContentAlignment="Top" />
 
                     <StackPanel Margin="0,8,0,0" Orientation="Horizontal">
-                        <Button x:Name="SaveEditButton" Padding="12,6" TabIndex="8" />
-                        <Button x:Name="CancelEditButton" Margin="8,0,0,0" Padding="12,6" TabIndex="9" />
+                        <Button x:Name="SaveEditButton" Padding="12,6" TabIndex="9" />
+                        <Button x:Name="CancelEditButton" Margin="8,0,0,0" Padding="12,6" TabIndex="10" />
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -145,7 +152,7 @@
                      Grid.Row="11"
                      MinHeight="110"
                      Padding="6,4"
-                     TabIndex="10"
+                     TabIndex="11"
                      AcceptsReturn="True"
                      AcceptsTab="False"
                      TextWrapping="Wrap"
@@ -158,19 +165,50 @@
                     Margin="0,8,0,0"
                     Padding="14,6"
                     HorizontalAlignment="Right"
-                    TabIndex="11" />
+                    TabIndex="12" />
 
             <TextBlock x:Name="HintText"
                        Grid.Row="13"
                        Margin="0,8,0,0"
                        Style="{StaticResource Style.Hint}" />
 
+            <TextBlock x:Name="SubIssuesHeading"
+                       Grid.Row="14"
+                       Margin="0,12,0,6"
+                       Style="{StaticResource Style.SectionHeader}"
+                       AutomationProperties.HeadingLevel="Level2" />
+
+            <ListBox x:Name="SubIssueList"
+                     Grid.Row="15"
+                     SelectionMode="Single"
+                     ItemContainerStyle="{StaticResource Style.Row}"
+                     ItemTemplate="{StaticResource Template.InfoRow}"
+                     TabIndex="13"
+                     ScrollViewer.CanContentScroll="True"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     VirtualizingPanel.IsVirtualizing="True"
+                     VirtualizingPanel.VirtualizationMode="Recycling"
+                     VirtualizingPanel.ScrollUnit="Item" />
+
+            <StackPanel Grid.Row="16"
+                        Margin="0,8,0,0"
+                        Orientation="Horizontal">
+                <Button x:Name="AddSubIssueButton" Padding="12,6" TabIndex="14" />
+                <Button x:Name="RemoveSubIssueButton" Margin="8,0,0,0" Padding="12,6" TabIndex="15" />
+                <Button x:Name="MoreSubIssuesButton" Margin="8,0,0,0" Padding="12,6" TabIndex="16" />
+            </StackPanel>
+
+            <TextBlock x:Name="SubIssuesHint"
+                       Grid.Row="17"
+                       Margin="0,6,0,0"
+                       Style="{StaticResource Style.Hint}" />
+
             <controls:ReadOnlyTextPane x:Name="StatusPane"
-                                       Grid.Row="14"
+                                       Grid.Row="18"
                                        Margin="0,8,0,0"
                                        MinHeight="44"
                                        MaxHeight="90"
-                                       TabIndex="12"
+                                       TabIndex="17"
                                        AutomationProperties.LiveSetting="Polite" />
         </Grid>
     </ScrollViewer>

@@ -51,6 +51,14 @@ public partial class CodeFileView : UserControl, IScreen, IFocusTarget, IAssista
         EditButton.Content = Ar.Code.File.Edit;
         AutomationProperties.SetName(EditButton, Ar.Code.File.Edit);
         EditButton.Click += (_, _) => OpenEditor();
+
+        HistoryButton.Content = Ar.Code.History.Open;
+        AutomationProperties.SetName(HistoryButton, Ar.Code.History.Open);
+        HistoryButton.Click += (_, _) => OpenHistory();
+
+        BlameButton.Content = Ar.Code.Blame.Open;
+        AutomationProperties.SetName(BlameButton, Ar.Code.Blame.Open);
+        BlameButton.Click += (_, _) => OpenBlame();
     }
 
     /// <summary>
@@ -82,6 +90,8 @@ public partial class CodeFileView : UserControl, IScreen, IFocusTarget, IAssista
     {
         [new KeyGesture(Key.R, ModifierKeys.Control)] = Ar.Common.Refresh,
         [new KeyGesture(Key.E, ModifierKeys.Control)] = Ar.Code.File.Edit,
+        [new KeyGesture(Key.H, ModifierKeys.Control)] = Ar.Code.History.Open,
+        [new KeyGesture(Key.B, ModifierKeys.Control)] = Ar.Code.Blame.Open,
     };
 
     /// <inheritdoc />
@@ -114,6 +124,8 @@ public partial class CodeFileView : UserControl, IScreen, IFocusTarget, IAssista
         ContentPane.SetReadableText(string.Empty);
         OpenCommitButton.Visibility = Visibility.Collapsed;
         EditButton.Visibility = Visibility.Collapsed;
+        HistoryButton.Visibility = Visibility.Collapsed;
+        BlameButton.Visibility = Visibility.Collapsed;
         ShowStatus(Ar.Code.File.Loading);
 
         try
@@ -173,6 +185,11 @@ public partial class CodeFileView : UserControl, IScreen, IFocusTarget, IAssista
         // editable content, and offering the step would only end in a refusal.
         EditButton.Visibility = file.State == CodeFileState.Text ? Visibility.Visible : Visibility.Collapsed;
 
+        // The history is about the path, so it is offered whatever the file holds: a binary file has a
+        // history too. The blame is about lines, so it is offered only for a file the app can read.
+        HistoryButton.Visibility = Visibility.Visible;
+        BlameButton.Visibility = file.State == CodeFileState.Text ? Visibility.Visible : Visibility.Collapsed;
+
         // Recorded on the entry, so a back step from the commit screen lands on this file again.
         Context.RecordFocus(CodeText.FileFocusId(file.Path));
 
@@ -187,6 +204,8 @@ public partial class CodeFileView : UserControl, IScreen, IFocusTarget, IAssista
         ContentPane.SetReadableText(string.Empty);
         OpenCommitButton.Visibility = Visibility.Collapsed;
         EditButton.Visibility = Visibility.Collapsed;
+        HistoryButton.Visibility = Visibility.Collapsed;
+        BlameButton.Visibility = Visibility.Collapsed;
         ShowStatus(Ar.Code.File.Error.NotFound);
         AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Code.File.Error.NotFound, AnnouncementPriority.Assertive));
     }
@@ -225,7 +244,51 @@ public partial class CodeFileView : UserControl, IScreen, IFocusTarget, IAssista
         {
             e.Handled = true;
             OpenEditor();
+            return;
         }
+
+        if (e.Key == Key.H
+            && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control
+            && HistoryButton.Visibility == Visibility.Visible)
+        {
+            e.Handled = true;
+            OpenHistory();
+            return;
+        }
+
+        if (e.Key == Key.B
+            && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control
+            && BlameButton.Visibility == Visibility.Visible)
+        {
+            e.Handled = true;
+            OpenBlame();
+        }
+    }
+
+    /// <summary>
+    /// Opens this file's history: every commit that touched its path, newest first, in this region so the
+    /// reader can walk back to the file with one step.
+    /// </summary>
+    private void OpenHistory()
+    {
+        var path = _file?.Path ?? _parameter.Path;
+        var branch = _file?.Branch ?? _parameter.Branch;
+        var parameter = new CommitListParameter(_parameter.Owner, _parameter.Name, branch, path);
+        var entry = new NavigationEntry(ScreenIds.CodeCommits, ShellRegionId.Detail, Ar.Code.History.Title, parameter);
+        _ = Context.Navigate(entry);
+    }
+
+    /// <summary>Opens this file's blame: every line with the commit that last changed it.</summary>
+    private void OpenBlame()
+    {
+        if (_file is null || _file.State != CodeFileState.Text)
+        {
+            return;
+        }
+
+        var parameter = new BlameParameter(_parameter.Owner, _parameter.Name, _file.Path, _file.Branch);
+        var entry = new NavigationEntry(ScreenIds.CodeBlame, ShellRegionId.Detail, Ar.Code.Blame.Title, parameter);
+        _ = Context.Navigate(entry);
     }
 
     /// <summary>

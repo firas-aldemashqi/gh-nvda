@@ -153,6 +153,50 @@ public class SearchTextTests
     }
 
     [Fact]
+    public void TheThreeNewKindsHaveTheirOwnNamesAndRows()
+    {
+        Assert.Equal(Ar.Search.Kind.Commits, SearchText.KindName(SearchKind.Commits));
+        Assert.Equal(Ar.Search.Kind.Users, SearchText.KindName(SearchKind.Users));
+        Assert.Equal(Ar.Search.Kind.Organizations, SearchText.KindName(SearchKind.Organizations));
+
+        var commit = new SearchHit(
+            SearchKind.Commits,
+            "octocat",
+            "hello-world",
+            "Fix the parser",
+            AuthorLogin: "firas",
+            Sha: "9f1c2ab77aa1");
+
+        var user = new SearchHit(SearchKind.Users, string.Empty, string.Empty, "octocat");
+        var organization = new SearchHit(SearchKind.Organizations, string.Empty, string.Empty, "sham-collective");
+
+        // A commit row names its hash, where it lives and its first line; an account row is just the
+        // account, because it belongs to no repository.
+        var commitText = SearchText.DescribeHit(commit);
+        Assert.Contains("9f1c2ab", commitText, StringComparison.Ordinal);
+        Assert.Contains("octocat/hello-world", commitText, StringComparison.Ordinal);
+        Assert.Contains("Fix the parser", commitText, StringComparison.Ordinal);
+
+        Assert.Contains("octocat", SearchText.DescribeHit(user), StringComparison.Ordinal);
+        Assert.Contains("sham-collective", SearchText.DescribeHit(organization), StringComparison.Ordinal);
+        Assert.DoesNotContain(Ar.Search.Where.Unknown, SearchText.DescribeHit(organization), StringComparison.Ordinal);
+
+        Assert.Equal("search:commits:commit:9f1c2ab77aa1", SearchText.FocusId(commit));
+        Assert.Equal("search:users:user:octocat", SearchText.FocusId(user));
+        Assert.Equal("search:organizations:org:sham-collective", SearchText.FocusId(organization));
+    }
+
+    [Fact]
+    public void AnIgnoredQualifierIsNamedInOneSentence()
+    {
+        var line = SearchText.IgnoredQualifiersLine(new[] { SearchQualifier.Author, SearchQualifier.Label });
+
+        Assert.Contains(SearchText.QualifierName(SearchQualifier.Author), line, StringComparison.Ordinal);
+        Assert.Contains(SearchText.QualifierName(SearchQualifier.Label), line, StringComparison.Ordinal);
+        Assert.False(line.Contains('!', StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void ARowsFocusIdIsStableAndTellsTheKindsApart()
     {
         var issue = new SearchHit(SearchKind.Issues, "octocat", "hello-world", "Crash", Number: 12);
@@ -177,6 +221,9 @@ public class SearchTextTests
             SearchText.DescribeHit(new SearchHit(SearchKind.Issues, "o", "r", "t", Number: 1)),
             SearchText.DescribeHit(new SearchHit(SearchKind.PullRequests, "o", "r", "t", Number: 1)),
             SearchText.DescribeHit(new SearchHit(SearchKind.Code, "o", "r", "f", Path: "a/b")),
+            SearchText.DescribeHit(new SearchHit(SearchKind.Commits, "o", "r", "t", Sha: "abc1234")),
+            SearchText.DescribeHit(new SearchHit(SearchKind.Users, string.Empty, string.Empty, "octocat")),
+            SearchText.DescribeHit(new SearchHit(SearchKind.Organizations, string.Empty, string.Empty, "github")),
             SearchText.CountLine(1, 1),
             SearchText.NoneLine,
             SearchText.IncompleteLine,

@@ -181,6 +181,53 @@ public static partial class Ar
 
     public static class Action
     {
+        public static class Artifact
+        {
+            public const string A11y = "ملف {0}، الحجم {1}، ينتهي في {2}";
+            public const string A11yExpired = "ملف {0}، الحجم {1}، انتهت صلاحيته فلا يمكن تنزيله";
+            public const string Count = "{0} ملف";
+            public const string Download = "تنزيل الملف";
+            public const string Empty = "لم تحفظ هذه العملية أي ملف.";
+            public const string ExpiredRefused = "انتهت صلاحية هذا الملف، فلا يمكن تنزيله.";
+            public const string Loaded = "تم تحميل {0} ملفًا";
+            public const string Loading = "جارٍ تحميل مخرجات العملية";
+            public const string More = "عرض المزيد من الملفات";
+            public const string NoSelection = "اختر ملفًا أولًا لتنزيله.";
+            public const string Title = "مخرجات العملية";
+
+            public static class Hint
+            {
+                public const string Download = "اضغط Enter لتنزيل الملف المحدد";
+            }
+        }
+
+        public static class Blocker
+        {
+            public const string AlreadyFinished = "العملية انتهت، فلا يمكن إلغاؤها.";
+            public const string NothingFailed = "لم تفشل أي مهمة في هذه العملية، فلا شيء لإعادة تشغيله.";
+            public const string StillRunning = "العملية لم تنتهِ بعد، فلا يمكن إعادة تشغيلها قبل أن تنتهي.";
+        }
+
+        public static class Cancel
+        {
+            public const string Refused = "رفض GitHub إلغاء العملية لأنها لم تعد جارية.";
+            public const string Requested = "طُلب من GitHub إلغاء العملية {0}، وقد يستغرق الإيقاف لحظات.";
+        }
+
+        public static class Command
+        {
+            public const string Busy = "جارٍ تنفيذ الإجراء";
+            public const string CanCancel = "يمكن إلغاء هذه العملية ما دامت جارية.";
+            public const string CanReRun = "يمكن إعادة تشغيل هذه العملية كاملة.";
+            public const string CanReRunFailed = "يمكن إعادة تشغيل المهام الفاشلة وحدها، ومعها المهام التي تعتمد عليها.";
+            public const string Cancel = "إلغاء العملية";
+            public const string Failed = "تعذر تنفيذ الإجراء. {0}";
+            public const string ReRun = "إعادة تشغيل العملية";
+            public const string ReRunFailed = "إعادة تشغيل المهام الفاشلة";
+            public const string Title = "إجراءات العملية";
+            public const string Unavailable = "لم تُقرأ هذه العملية بعد، فلا يمكن عرض إجراءاتها.";
+        }
+
         public static class Conclusion
         {
             public const string ActionRequired = "تحتاج إجراءً";
@@ -192,6 +239,27 @@ public static partial class Ar
             public const string StartupFailure = "تعذر بدؤها";
             public const string Success = "نجحت";
             public const string TimedOut = "انتهت مهلتها";
+        }
+
+        public static class Confirm
+        {
+            public static class Cancel
+            {
+                public const string Question = "سيُطلب من GitHub إيقاف العملية {0} من سير العمل {1} الجارية على الفرع {2}. هل تريد المتابعة؟";
+                public const string Title = "تأكيد إلغاء العملية";
+            }
+
+            public static class ReRun
+            {
+                public const string Question = "ستُعاد العملية {0} من سير العمل {1} على الفرع {2} من أولها، وقد تستهلك دقائق تشغيل جديدة. هل تريد المتابعة؟";
+                public const string Title = "تأكيد إعادة التشغيل";
+            }
+
+            public static class ReRunFailed
+            {
+                public const string Question = "ستُعاد المهام الفاشلة في العملية {0} من سير العمل {1}، ومعها المهام التي تعتمد عليها. هل تريد المتابعة؟";
+                public const string Title = "تأكيد إعادة تشغيل المهام الفاشلة";
+            }
         }
 
         public static class List
@@ -213,6 +281,36 @@ public static partial class Ar
             {
                 public const string A11y = "سير عمل {0}، العملية {1}، {2}، الفرع {3}، بدأت في {4}";
             }
+        }
+
+        public static class Log
+        {
+            public const string Empty = "لا يحتوي هذا النطاق على سجل.";
+            public const string Failed = "تعذر قراءة السجل. {0}";
+            public const string Hint = "اضغط Enter لقراءة السجل";
+            public const string Loaded = "تمت قراءة السجل";
+            public const string Loading = "جارٍ قراءة السجل";
+            public const string NoJob = "اختر مهمة أولًا، ثم اقرأ سجلها.";
+            public const string Read = "قراءة السجل";
+            public const string Title = "سجل المهمة";
+            public const string Truncated = "السجل أطول من الحد الذي يقرأه التطبيق، فيُعرض أوله فقط.";
+
+            public static class Scope
+            {
+                public const string Label = "نطاق السجل";
+                public const string Step = "الخطوة {0}: {1}";
+                public const string WholeJob = "المهمة كاملة";
+            }
+        }
+
+        public static class ReRun
+        {
+            public const string Requested = "طُلب من GitHub إعادة تشغيل العملية {0}، وستظهر حالتها الجديدة بعد التحديث.";
+        }
+
+        public static class ReRunFailed
+        {
+            public const string Requested = "طُلب من GitHub إعادة تشغيل المهام الفاشلة في العملية {0}، وستظهر حالتها الجديدة بعد التحديث.";
         }
 
         public static class Run
@@ -662,6 +760,33 @@ public static partial class Ar
 
     public static class Code
     {
+        public static class Blame
+        {
+            public const string Empty = "لم يعرض GitHub أي سطر لهذا الملف.";
+            public const string Lines = "أسطر الملف";
+            public const string Loaded = "تم تحميل {0} سطرًا مع الإيداعات التي عدّلتها";
+            public const string Loading = "جارٍ تحميل مسؤولية الأسطر";
+            public const string NoText = "هذا الملف بلا نص، فلا مسؤولية أسطر له.";
+            public const string Open = "عرض مسؤولية الأسطر";
+            public const string Title = "مسؤولية الأسطر";
+
+            public static class Error
+            {
+                public const string NotFound = "تعذر عرض مسؤولية الأسطر لهذا الملف.";
+            }
+
+            public static class Hint
+            {
+                public const string Open = "اضغط Enter لفتح إيداع السطر";
+                public const string Read = "استخدم Tab للتنقل بين أقسام الشاشة";
+            }
+
+            public static class Item
+            {
+                public const string A11y = "السطر {0}، الإيداع {1}، كتبه {2}، {3}: {4}";
+            }
+        }
+
         public static class Commit
         {
             public const string Added = "الأسطر المضافة";
@@ -707,6 +832,34 @@ public static partial class Ar
                 public const string Removed = "محذوف";
                 public const string Renamed = "منقول";
                 public const string Unknown = "تغيير";
+            }
+        }
+
+        public static class Commits
+        {
+            public const string Loaded = "تم تحميل {0} إيداعًا";
+            public const string Loading = "جارٍ تحميل الإيداعات";
+            public const string Title = "الإيداعات";
+
+            public static class Empty
+            {
+                public const string Body = "لم يصل إلى هذا الفرع أي إيداع بعد.";
+                public const string Title = "لا إيداعات";
+            }
+
+            public static class Error
+            {
+                public const string NotFound = "تعذر عرض إيداعات هذا الفرع.";
+            }
+
+            public static class Hint
+            {
+                public const string Open = "اضغط Enter لفتح الإيداع";
+            }
+
+            public static class Item
+            {
+                public const string A11y = "إيداع {0}، كتبه {1}، {2}: {3}";
             }
         }
 
@@ -791,6 +944,31 @@ public static partial class Ar
             }
         }
 
+        public static class History
+        {
+            public const string Line = "تاريخ الملف {0}";
+            public const string Open = "عرض تاريخ الملف";
+            public const string Title = "تاريخ الملف";
+
+            public static class Empty
+            {
+                public const string Body = "لم يسجل GitHub أي إيداع على هذا المسار.";
+                public const string Title = "لا تاريخ";
+            }
+        }
+
+        public static class Ref
+        {
+            public const string Branch = "فرع {0}";
+            public const string Count = "{0} فرع و{1} وسم";
+            public const string Failed = "تعذر تحميل الفروع والوسوم.";
+            public const string Hint = "اختر فرعًا أو وسمًا، فيُعرض المسار نفسه عنده";
+            public const string Label = "الفرع أو الوسم";
+            public const string None = "لا فروع ولا وسوم لعرضها.";
+            public const string Tag = "وسم {0}";
+            public const string Truncated = "لم يعرض التطبيق كل الفروع والوسوم.";
+        }
+
         public static class Review
         {
             public const string Commit = "أودع وادفع";
@@ -823,6 +1001,7 @@ public static partial class Ar
 
         public static class Tree
         {
+            public const string Commits = "عرض الإيداعات";
             public const string Loaded = "تم تحميل {0} عنصرًا";
             public const string Loading = "جارٍ تحميل محتويات المسار";
             public const string NoBranch = "ليس لهذا المستودع فرع افتراضي، فلا يمكن عرض ملفاته.";
@@ -998,6 +1177,162 @@ public static partial class Ar
         }
     }
 
+    public static class Discussion
+    {
+        public static class Compose
+        {
+            public const string Body = "نص النقاش";
+            public const string Category = "الفئة";
+            public const string CategoryHint = "اختر الفئة التي ينتمي إليها النقاش.";
+            public const string Create = "إنشاء النقاش";
+            public const string Demo = "الدخول التجريبي بلا حساب GitHub، فلا يمكن إنشاء نقاش.";
+            public const string Loading = "جارٍ تحميل فئات النقاش";
+            public const string NoCategories = "لم يفعّل هذا المستودع أي فئة للنقاش، فلا يمكن إنشاء نقاش.";
+            public const string OptionsFailed = "تعذر تحميل فئات النقاش، فلا يمكن إنشاء نقاش الآن.";
+            public const string Ready = "النموذج جاهز، وفئاته محمّلة.";
+            public const string Title = "نقاش جديد";
+            public const string TitleField = "عنوان النقاش";
+
+            public static class Hint
+            {
+                public const string Body = "اكتب نص النقاش.";
+                public const string Form = "لا يُنشأ النقاش حتى تختار زر الإنشاء وتجيب عن سؤال التأكيد.";
+                public const string Title = "اكتب عنوانًا يصف النقاش.";
+            }
+        }
+
+        public static class List
+        {
+            public const string CategoriesFailed = "تعذر تحميل فئات النقاش، فتعرض القائمة كل الفئات.";
+            public const string Loaded = "تم تحميل {0} نقاشًا";
+            public const string LoadedMore = "تم تحميل {0} نقاشًا إضافيًا";
+            public const string Loading = "جارٍ تحميل النقاشات";
+            public const string More = "عرض المزيد من النقاشات";
+            public const string New = "نقاش جديد";
+            public const string NewHint = "يفتح نموذج نقاش جديد في هذا المستودع.";
+            public const string NoCategories = "لم يفعّل هذا المستودع أي فئة للنقاش.";
+            public const string NoRepository = "لا مستودع محدد. افتح مستودعًا من قائمة المستودعات أولًا.";
+            public const string Repository = "مستودع {0}";
+            public const string Title = "النقاشات";
+
+            public static class Category
+            {
+                public const string All = "كل الفئات";
+                public const string Control = "تصفية النقاشات حسب الفئة";
+            }
+
+            public static class Comments
+            {
+                public const string Count = "{0} تعليق";
+                public const string None = "لا توجد تعليقات";
+            }
+
+            public static class Hint
+            {
+                public const string Open = "اضغط Enter لفتح النقاش";
+            }
+
+            public static class Item
+            {
+                public const string A11y = "نقاش {0}، {1}، الفئة {2}، بدأه {3}، {4}، {5}";
+                public const string Updated = "آخر تحديث {0}";
+            }
+
+            public static class Sort
+            {
+                public const string Control = "ترتيب النقاشات";
+                public const string Newest = "الأحدث";
+                public const string RecentlyUpdated = "آخر تحديث";
+            }
+        }
+
+        public static class View
+        {
+            public const string Demo = "الدخول التجريبي بلا حساب GitHub، فلا يمكن قراءة النقاش ولا التعليق عليه.";
+            public const string Loaded = "تم تحميل النقاش {0}";
+            public const string LoadedComments = "تم تحميل النقاش {0} مع {1} تعليقًا";
+            public const string Loading = "جارٍ تحميل النقاش";
+            public const string Metadata = "بيانات النقاش";
+            public const string OpenedBy = "بدأه {0} في {1}";
+            public const string Title = "النقاش";
+            public const string Updated = "آخر تحديث {0}";
+
+            public static class Action
+            {
+                public const string Author = "فتح ملف صاحب النقاش";
+            }
+
+            public static class Body
+            {
+                public const string Empty = "لم يكتب صاحب النقاش نصًا.";
+                public const string Title = "نص النقاش";
+            }
+
+            public static class Category
+            {
+                public const string Label = "الفئة";
+            }
+
+            public static class Comment
+            {
+                public const string A11y = "تعليق {0}، كتبه {1}، {2}";
+                public const string Answer = "الإجابة المختارة";
+                public const string Body = "نص التعليق المحدد";
+                public const string HiddenReplies = "و{0} ردًّا لم يُعرض";
+                public const string Hint = "اكتب تعليقك ثم اختر إرسال التعليق. Enter داخل الحقل ينزل سطرًا.";
+                public const string New = "تعليق جديد";
+                public const string Reply = "ردّ على التعليق المحدد";
+                public const string ReplyA11y = "ردّ {0} على {1}، كتبه {2}، {3}";
+                public const string ReplyHint = "اختر تعليقًا من القائمة ثم اختر الرد عليه.";
+                public const string Send = "إرسال التعليق";
+            }
+
+            public static class Comments
+            {
+                public const string Empty = "لا تعليقات على هذا النقاش بعد.";
+                public const string Title = "التعليقات";
+            }
+
+            public static class Error
+            {
+                public const string NotFound = "هذا النقاش غير موجود أو لا تملك صلاحية عرضه.";
+            }
+
+            public static class Hint
+            {
+                public const string Write = "لا يُرسل أي تعليق حتى تختار زر الإرسال.";
+            }
+
+            public static class State
+            {
+                public const string Answered = "مفتوح وفيه إجابة مختارة";
+                public const string Label = "الحالة";
+                public const string Locked = "مقفل";
+                public const string LockedAnswered = "مقفل وفيه إجابة مختارة";
+                public const string Open = "مفتوح";
+            }
+        }
+
+        public static class Write
+        {
+            public const string CommentAdded = "أُضيف تعليقك إلى النقاش {0} في {1}";
+            public const string ConfirmCreate = "إنشاء النقاش";
+            public const string ConfirmCreateBody = "سيُنشأ نقاش في {0}\nالفئة: {1}\nالعنوان: {2}";
+            public const string ConfirmReply = "إرسال الردّ";
+            public const string ConfirmReplyBody = "سيُضاف ردّك إلى تعليق كتبه {0} في النقاش {1} بمستودع {2}.";
+            public const string Created = "أُنشئ النقاش {0} في {1}";
+            public const string ErrorComment = "لم يُضف تعليقك: {0}";
+            public const string ErrorCreate = "لم يُنشأ النقاش: {0}";
+            public const string NoBody = "اكتب نص النقاش أولًا.";
+            public const string NoCategory = "اختر فئة للنقاش أولًا.";
+            public const string NoComment = "لا يمكن إرسال تعليق فارغ.";
+            public const string NoTitle = "اكتب عنوان النقاش أولًا.";
+            public const string ReplyAdded = "أُضيف ردّك إلى النقاش {0} في {1}";
+            public const string Sending = "جارٍ الإرسال";
+            public const string Unconfirmed = "لم يصل ردّ GitHub، فقد يكون ما طلبته نُفّذ أو لا. راجع النقاش قبل أن تعيد المحاولة: {0}";
+        }
+    }
+
     public static class Empty
     {
         public const string Retry = "إعادة المحاولة";
@@ -1014,9 +1349,21 @@ public static partial class Ar
             public const string Title = "لا ملفات";
         }
 
+        public static class Discussions
+        {
+            public const string Body = "لم يبدأ أحد نقاشًا في هذا المستودع بعد.";
+            public const string Title = "لا نقاشات";
+        }
+
         public static class Filter
         {
             public const string Clear = "إزالة التصفية";
+        }
+
+        public static class Gists
+        {
+            public const string Body = "لم تنشر أي مقتطف من هذا الحساب بعد.";
+            public const string Title = "لا مقتطفات";
         }
 
         public static class Issues
@@ -1040,6 +1387,18 @@ public static partial class Ar
         public static class Profile
         {
             public const string Repos = "لم يعرض GitHub أي مستودع في هذا القسم";
+        }
+
+        public static class ProjectItems
+        {
+            public const string Body = "لا يحتوي هذا المشروع على أي عنصر.";
+            public const string Title = "لا عناصر";
+        }
+
+        public static class Projects
+        {
+            public const string Body = "لم يُربط أي مشروع بهذا المستودع.";
+            public const string Title = "لا مشاريع";
         }
 
         public static class Releases
@@ -1197,6 +1556,135 @@ public static partial class Ar
         }
     }
 
+    public static class Gist
+    {
+        public static class Compose
+        {
+            public const string Content = "نص الملف";
+            public const string Create = "إنشاء المقتطف";
+            public const string Demo = "الدخول التجريبي بلا حساب GitHub، فلا يمكن إنشاء مقتطف.";
+            public const string Description = "الوصف";
+            public const string FileName = "اسم الملف";
+            public const string Public = "مقتطف عام";
+            public const string Ready = "النموذج جاهز، ويمكنك إنشاء المقتطف.";
+            public const string Title = "مقتطف جديد";
+
+            public static class Hint
+            {
+                public const string Content = "اكتب نص الملف.";
+                public const string Description = "اكتب وصفًا للمقتطف أو اتركه فارغًا.";
+                public const string FileName = "اكتب اسم الملف مع امتداده، مثل notes.md.";
+                public const string Form = "لا يُنشأ المقتطف حتى تختار زر الإنشاء وتجيب عن سؤال التأكيد.";
+                public const string Public = "المقتطف غير العام لا يظهر في البحث، ولا يراه إلا من يملك رابطه.";
+            }
+        }
+
+        public static class List
+        {
+            public const string Demo = "الدخول التجريبي بلا حساب GitHub، فلا يمكن قراءة المقتطفات.";
+            public const string Loaded = "تم تحميل {0} مقتطفًا";
+            public const string LoadedMore = "تم تحميل {0} مقتطفًا إضافيًا";
+            public const string Loading = "جارٍ تحميل المقتطفات";
+            public const string More = "عرض المزيد من المقتطفات";
+            public const string New = "مقتطف جديد";
+            public const string NewHint = "يفتح نموذج مقتطف جديد.";
+            public const string Scope = "يعرض هذا القسم مقتطفاتك على GitHub، وهي ملفات صغيرة تنشرها من حسابك.";
+            public const string Title = "Gists";
+
+            public static class Hint
+            {
+                public const string Open = "اضغط Enter لفتح المقتطف";
+            }
+
+            public static class Item
+            {
+                public const string A11y = "مقتطف {0}، {1}، {2}، {3}، {4}";
+                public const string Files = "{0} ملف";
+                public const string NoDescription = "لا يوجد وصف";
+                public const string Public = "عام";
+                public const string Secret = "خاص";
+                public const string Updated = "آخر تحديث {0}";
+            }
+        }
+
+        public static class View
+        {
+            public const string Address = "عنوان المقتطف: {0}";
+            public const string Cancel = "إلغاء التعديل";
+            public const string Comments = "التعليقات";
+            public const string Created = "تاريخ الإنشاء";
+            public const string Demo = "الدخول التجريبي بلا حساب GitHub، فلا يمكن قراءة المقتطف.";
+            public const string Edit = "تعديل المقتطف";
+            public const string EditHint = "عدّل الوصف أو نص الملف ثم اختر حفظ التعديل. لا يُرسل شيء قبل ذلك.";
+            public const string Hint = "لا يُحفظ أي تعديل حتى تختار زر الحفظ.";
+            public const string Loaded = "تم تحميل المقتطف";
+            public const string Loading = "جارٍ تحميل المقتطف";
+            public const string NoComments = "لا توجد تعليقات";
+            public const string Owner = "المالك";
+            public const string Save = "حفظ التعديل";
+            public const string Title = "المقتطف";
+            public const string Updated = "آخر تحديث";
+            public const string Visibility = "الخصوصية";
+
+            public static class Comment
+            {
+                public const string Count = "{0} تعليق";
+            }
+
+            public static class Description
+            {
+                public const string Hint = "اكتب وصفًا للمقتطف أو اتركه فارغًا.";
+                public const string Label = "الوصف";
+            }
+
+            public static class Error
+            {
+                public const string NotFound = "هذا المقتطف غير موجود أو لا تملك صلاحية عرضه.";
+            }
+
+            public static class File
+            {
+                public const string A11y = "ملف {0}، {1}، {2}";
+                public const string A11yLanguage = "ملف {0}، {1}، {2}، {3}";
+                public const string Content = "نص الملف";
+                public const string Hint = "عدّل نص الملف ثم اختر حفظ التعديل.";
+                public const string Missing = "لا نص لهذا الملف.";
+                public const string Truncated = "هذا الملف أكبر من أن يعرضه GitHub كاملًا، فلا يعرضه التطبيق ولا يعدّله. افتحه على GitHub لقراءته كله.";
+            }
+
+            public static class FileName
+            {
+                public const string Label = "اسم الملف";
+                public const string None = "لا ملف محدد، فلن يتغير أي ملف.";
+            }
+
+            public static class Files
+            {
+                public const string Empty = "لا ملفات في هذا المقتطف.";
+                public const string Title = "الملفات";
+            }
+        }
+
+        public static class Write
+        {
+            public const string ChangeDescription = "الوصف";
+            public const string ChangeFile = "الملف {0}";
+            public const string ConfirmCreate = "إنشاء المقتطف";
+            public const string ConfirmCreateBody = "سيُنشأ مقتطف {0} باسم الملف {1}.";
+            public const string ConfirmUpdate = "حفظ التعديل";
+            public const string ConfirmUpdateBody = "سيُحفظ تعديل المقتطف {0}. ما سيتغير: {1}";
+            public const string Created = "أُنشئ المقتطف {0}";
+            public const string ErrorCreate = "لم يُنشأ المقتطف: {0}";
+            public const string ErrorUpdate = "لم يُحفظ التعديل: {0}";
+            public const string NoContent = "اكتب نص الملف أولًا.";
+            public const string NoFileName = "اكتب اسم الملف أولًا.";
+            public const string NothingChanged = "لم يتغير شيء، فلا شيء ليُحفظ.";
+            public const string Sending = "جارٍ الإرسال";
+            public const string Unconfirmed = "لم يصل ردّ GitHub، فقد يكون التعديل حُفظ أو لا. راجع المقتطف قبل أن تعيد المحاولة: {0}";
+            public const string Updated = "حُفظ تعديل المقتطف {0}";
+        }
+    }
+
     public static class Install
     {
         public const string AlreadyInstalled = "التطبيق مثبّت بهذا المجلد.";
@@ -1313,6 +1801,42 @@ public static partial class Ar
 
     public static class Issue
     {
+        public static class Attach
+        {
+            public const string Add = "إضافة مرفق";
+            public const string Added = "أُضيف المرفق {0}";
+            public const string Address = "عنوان الملف بعد رفعه على GitHub";
+            public const string AddressPrompt = "ألصق العنوان الذي أعطاك GitHub بعد رفع الملف، أو اتركه فارغًا ليُذكر باسمه فقط.";
+            public const string Hint = "أضف ملفًا من هذا الجهاز فيتحقق التطبيق من حجمه، ثم ألصق العنوان الذي أعطاك GitHub بعد رفعه، فيبني التطبيق الرابط في الوصف.";
+            public const string List = "المرفقات المضافة";
+            public const string NoPath = "لم تحدّد ملفًا، فلم يُضف شيء";
+            public const string NoUpload = "لا ترفع واجهة GitHub البرمجية ملفات إلى البلاغات، فالتطبيق لا يرفعها ولا يدّعي ذلك. ارفع الملف على github.com ثم ألصق عنوانه هنا، ويبني التطبيق الرابط في الوصف.";
+            public const string None = "لا توجد مرفقات";
+            public const string NotFound = "لا يوجد ملف في المسار {0}";
+            public const string NotUploaded = "لم يُرفع الملف {0}، فليس له رابط بعد";
+            public const string Pick = "مسار الملف على هذا الجهاز";
+            public const string PickPrompt = "اكتب مسار الملف كاملًا، مثل C:\\Users\\name\\Pictures\\shot.png";
+            public const string Remove = "إزالة المرفق";
+            public const string Removed = "أُزيل المرفق {0}";
+            public const string SectionHeading = "المرفقات";
+            public const string Title = "المرفقات";
+            public const string TooLarge = "لم يُضف الملف {0}، لأن حجمه يتجاوز ما يسمح به GitHub لهذا النوع، وهو {1}";
+
+            public static class Item
+            {
+                public const string A11y = "المرفق {0}، حجمه {1}، {2}";
+                public const string Linked = "وله رابط جاهز";
+                public const string NotLinked = "وليس له رابط بعد";
+            }
+
+            public static class Limit
+            {
+                public const string Image = "10 ميغابايت للصور";
+                public const string Other = "25 ميغابايت لبقية الملفات";
+                public const string Video = "100 ميغابايت للفيديو";
+            }
+        }
+
         public static class Compose
         {
             public const string Assignee = "المسؤول";
@@ -1359,6 +1883,36 @@ public static partial class Ar
             public static class State
             {
                 public const string Label = "الحالة";
+            }
+        }
+
+        public static class Edit
+        {
+            public const string Cancel = "إلغاء التعديل";
+            public const string ConfirmBody = "سيُحدَّث البلاغ {0} في {1}.\nالعنوان: {2}\nالتصنيفات: {3}\nالمسؤولون: {4}";
+            public const string ConfirmSave = "تأكيد حفظ التعديل";
+            public const string ErrorSave = "لم يُحفظ التعديل: {0}";
+            public const string Loading = "جارٍ تحميل البلاغ لتعديله";
+            public const string NoAssignees = "لا يوجد حساب يمكن تكليفه في هذا المستودع";
+            public const string NoPermission = "لا تملك صلاحية تعديل هذا البلاغ، فيُعرض للقراءة فقط.";
+            public const string Open = "تعديل البلاغ";
+            public const string Ready = "البلاغ جاهز للتعديل، وفيه القيم الحالية";
+            public const string Save = "حفظ التعديل";
+            public const string Saved = "حُفظ تعديل البلاغ {0} في {1}";
+            public const string Title = "تعديل البلاغ";
+            public const string Unchanged = "لم تغيّر شيئًا، فلا يوجد ما يُحفظ";
+
+            public static class Field
+            {
+                public const string Assignees = "المسؤولون";
+                public const string Body = "وصف البلاغ";
+                public const string Labels = "التصنيفات";
+                public const string Title = "عنوان البلاغ";
+            }
+
+            public static class Hint
+            {
+                public const string Form = "لا يُرسل شيء قبل أن تختار حفظ التعديل وتجيب عن السؤال. Enter داخل الحقل يضيف سطرًا.";
             }
         }
 
@@ -1417,6 +1971,52 @@ public static partial class Ar
                 public const string Newest = "الأحدث";
                 public const string Oldest = "الأقدم";
                 public const string RecentlyUpdated = "آخر تحديث";
+            }
+        }
+
+        public static class Preview
+        {
+            public const string Bullet = "هذه نقطة في قائمة: {0}";
+            public const string CodeEnd = "تنتهي هنا كتلة شيفرة";
+            public const string CodeStart = "تبدأ هنا كتلة شيفرة";
+            public const string Empty = "لا يوجد نص لمعاينته";
+            public const string Heading = "هذا عنوان من المستوى {0}: {1}";
+            public const string Hint = "تعرض المعاينة ما سيقرأه القارئ من النص، بلا رموز التنسيق، ولا ترسل شيئًا.";
+            public const string Image = "يعرض النص {0} صورة من {1}";
+            public const string Link = "يعرض النص {0} رابطًا إلى {1}";
+            public const string Ordered = "هذه النقطة {0} في قائمة مرقّمة: {1}";
+            public const string Quote = "هذا اقتباس: {0}";
+            public const string Rule = "يفصل هنا خط أفقي بين قسمين";
+            public const string Show = "معاينة الوصف";
+            public const string TableRow = "هذا صف جدول: {0}";
+            public const string Title = "معاينة النص";
+        }
+
+        public static class Sub
+        {
+            public const string Add = "إضافة بلاغ فرعي";
+            public const string Added = "أُضيف البلاغ {0} بلاغًا فرعيًا للبلاغ {1} في {2}";
+            public const string ConfirmAdd = "تأكيد إضافة بلاغ فرعي";
+            public const string ConfirmAddBody = "سيصبح البلاغ {0} بلاغًا فرعيًا للبلاغ {1} في {2}.";
+            public const string ConfirmRemove = "تأكيد إزالة بلاغ فرعي";
+            public const string ConfirmRemoveBody = "سيتوقف البلاغ {0} عن كونه بلاغًا فرعيًا للبلاغ {1} في {2}، ويبقى البلاغان كما هما.";
+            public const string Empty = "لا توجد بلاغات فرعية لهذا البلاغ";
+            public const string ErrorAdd = "لم يُضف البلاغ الفرعي: {0}";
+            public const string ErrorRemove = "لم يُزل البلاغ الفرعي: {0}";
+            public const string Hint = "اختر بلاغًا فرعيًا لتقرأه، ثم اختر إزالة لقصّ العلاقة وحدها.";
+            public const string InvalidNumber = "أدخل رقم بلاغ صحيحًا، وهو عدد أكبر من صفر";
+            public const string Loading = "جارٍ تحميل البلاغات الفرعية";
+            public const string More = "عرض المزيد من البلاغات الفرعية";
+            public const string NumberPrompt = "رقم البلاغ الذي تريد ربطه بهذا البلاغ";
+            public const string Remove = "إزالة البلاغ الفرعي";
+            public const string Removed = "أُزيل البلاغ {0} من البلاغات الفرعية للبلاغ {1} في {2}";
+            public const string Self = "لا يمكن أن يكون البلاغ بلاغًا فرعيًا لنفسه";
+            public const string Title = "البلاغات الفرعية";
+            public const string Unavailable = "لا تُتيح واجهة GitHub البلاغات الفرعية لهذا المستودع، أو لا تملك صلاحية عرضها.";
+
+            public static class Item
+            {
+                public const string A11y = "البلاغ الفرعي {0}، {1}، {2}";
             }
         }
 
@@ -1579,23 +2179,35 @@ public static partial class Ar
             public const string AssistantFailed = "فشل طلب المساعد: {0}";
             public const string Cancelled = "أُلغي الطلب";
             public const string DemoSession = "جلسة تجريبية بلا اتصال بـ GitHub باسم {0}";
+            public const string IssueEdited = "حُدّث البلاغ {0}";
             public const string Loaded = "تم تحميل {0} عنصرًا";
             public const string LogCleared = "تم حذف السجل";
+            public const string MarkedDone = "عُلّم {0} إشعارًا كمنتهٍ";
             public const string MarkedRead = "عُلّم {0} إشعارًا كمقروء";
             public const string NotConnected = "الخدمة غير متصلة في هذه النسخة";
+            public const string OrganizationsLoaded = "حُمّلت {0} منظمة";
             public const string RetryScheduled = "أعيدت المحاولة بعد {0} ثانية";
+            public const string SecurityAlertsLoaded = "حُمّل {0} تنبيه أمان";
             public const string SettingsNotSaved = "تعذر حفظ الإعداد، فبقيت القيمة السابقة";
             public const string SignedIn = "تم تسجيل الدخول باسم {0}";
             public const string SignedOut = "تم تسجيل الخروج";
+            public const string SubIssueChanged = "تغيّر البلاغ الفرعي {0}";
             public const string ToastsOff = "أُوقفت إشعارات ويندوز";
             public const string ToastsOn = "فُعّلت إشعارات ويندوز";
             public const string ToastsRaised = "أُعلن عن {0} إشعار جديد في ويندوز";
             public const string TokenRefreshed = "جُدّد رمز الوصول";
+            public const string Unsubscribed = "أُلغي الاشتراك في {0}";
         }
 
         public static class Operation
         {
+            public const string ActionArtifactDownload = "تنزيل ملف من مخرجات العملية";
+            public const string ActionArtifacts = "تحميل مخرجات العملية";
+            public const string ActionCancel = "إلغاء العملية";
             public const string ActionList = "تحميل عمليات سير العمل";
+            public const string ActionLog = "قراءة سجل العملية";
+            public const string ActionReRun = "إعادة تشغيل العملية";
+            public const string ActionReRunFailed = "إعادة تشغيل المهام الفاشلة";
             public const string ActionRun = "تحميل العملية";
             public const string ApiGraphQL = "طلب GraphQL";
             public const string ApiRestGet = "قراءة من REST";
@@ -1608,42 +2220,77 @@ public static partial class Ar
             public const string AuthDeviceFlow = "تسجيل الدخول برمز";
             public const string AuthSignOut = "تسجيل الخروج";
             public const string AuthToken = "تسجيل الدخول برمز وصول";
+            public const string CodeBlame = "تحميل مسؤولية الأسطر";
             public const string CodeCommit = "إيداع تغيير في ملف";
+            public const string CodeCommits = "تحميل الإيداعات";
             public const string CodeEditOpen = "فتح ملف للتحرير";
             public const string CodeFile = "تحميل الملف";
+            public const string CodeRefs = "تحميل الفروع والوسوم";
             public const string CodeTree = "تحميل شجرة الملفات";
             public const string Commit = "تحميل الإيداع";
+            public const string DiscussionComment = "إضافة تعليق على نقاش";
+            public const string DiscussionCompose = "فئات النقاش";
+            public const string DiscussionCreate = "إنشاء نقاش";
+            public const string DiscussionDetail = "تفاصيل النقاش";
+            public const string DiscussionList = "النقاشات";
+            public const string GistCreate = "إنشاء مقتطف";
+            public const string GistDetail = "تفاصيل المقتطف";
+            public const string GistList = "المقتطفات";
+            public const string GistUpdate = "تعديل مقتطف";
             public const string IssueComment = "إضافة تعليق";
             public const string IssueCommentEdit = "تعديل تعليق";
             public const string IssueCompose = "تحميل نموذج البلاغ";
             public const string IssueCreate = "إنشاء بلاغ";
             public const string IssueDetail = "تحميل البلاغ";
+            public const string IssueEdit = "تعديل بلاغ";
             public const string IssueList = "تحميل قائمة البلاغات";
             public const string IssueState = "تغيير حالة البلاغ";
+            public const string IssueSubIssue = "بلاغ فرعي";
             public const string LogClear = "حذف السجل";
             public const string LogRead = "قراءة السجل";
+            public const string NotifyDone = "تعليم إشعار كمنتهٍ";
             public const string NotifyList = "تحميل الإشعارات";
             public const string NotifyOpen = "فتح إشعار";
             public const string NotifyRead = "تعليم إشعار كمقروء";
             public const string NotifyToasts = "إشعارات ويندوز";
+            public const string NotifyUnsubscribe = "إلغاء الاشتراك في موضوع";
+            public const string OrgDetail = "تحميل منظمة";
+            public const string OrgList = "تحميل المنظمات";
             public const string Profile = "تحميل الملف الشخصي";
             public const string ProfileRepos = "تحميل مستودعات الملف الشخصي";
+            public const string ProjectDetail = "عناصر المشروع";
+            public const string ProjectList = "المشاريع";
+            public const string PullRequestBranches = "قراءة فروع المستودع";
+            public const string PullRequestCreate = "فتح طلب دمج";
             public const string PullRequestDetail = "تحميل طلب الدمج";
             public const string PullRequestFiles = "تحميل ملفات طلب الدمج";
+            public const string PullRequestLineComment = "التعليق على سطر في طلب دمج";
             public const string PullRequestList = "تحميل طلبات الدمج";
             public const string PullRequestMerge = "دمج طلب دمج";
             public const string PullRequestReview = "إرسال مراجعة على طلب دمج";
+            public const string PullRequestReviewers = "طلب مراجعة على طلب دمج";
+            public const string PullRequestThread = "تغيير حالة محادثة مراجعة";
+            public const string ReleaseAssetUpload = "رفع ملف إلى إصدار";
+            public const string ReleaseCreate = "إنشاء إصدار";
+            public const string ReleaseDelete = "حذف إصدار";
             public const string ReleaseDetail = "تحميل تفاصيل إصدار";
             public const string ReleaseDownload = "تنزيل ملف إصدار";
             public const string ReleaseList = "تحميل الإصدارات";
+            public const string ReleaseUpdate = "تعديل إصدار";
             public const string RepoList = "تحميل قائمة المستودعات";
+            public const string RepositoryCollaborators = "متعاونو المستودع";
+            public const string RepositoryCreate = "إنشاء مستودع";
+            public const string RepositoryFork = "تفريع مستودع";
+            public const string RepositorySettings = "إعدادات المستودع";
             public const string Search = "بحث في GitHub";
+            public const string SecurityAlerts = "تحميل تنبيهات الأمان";
             public const string Settings = "حفظ الإعدادات";
             public const string SocialEngagement = "تحميل حالة المستودع";
             public const string SocialFollow = "تغيير المتابعة";
             public const string SocialStar = "تغيير النجمة";
             public const string SocialStarred = "تحميل النجوم";
             public const string SocialWatch = "تغيير سبب المراقبة";
+            public const string WikiPage = "صفحة ويكي";
         }
     }
 
@@ -1655,16 +2302,22 @@ public static partial class Ar
         public const string Assistant = "المساعد";
         public const string Back = "رجوع";
         public const string Code = "الشيفرة";
+        public const string Discussions = "النقاشات";
+        public const string Gists = "Gists";
         public const string Home = "الرئيسية";
         public const string Issues = "البلاغات";
         public const string Notifications = "الإشعارات";
+        public const string Organizations = "المنظمات";
         public const string Profile = "الملف الشخصي";
+        public const string Projects = "المشاريع";
         public const string PullRequests = "طلبات الدمج";
         public const string Releases = "الإصدارات";
         public const string Repositories = "المستودعات";
         public const string Repository = "المستودع";
+        public const string Security = "الأمان";
         public const string Settings = "الإعدادات";
         public const string Starred = "النجوم";
+        public const string Wiki = "الويكي";
 
         public static class Hint
         {
@@ -1683,10 +2336,19 @@ public static partial class Ar
 
     public static class Notify
     {
+        public const string Done = "تعليم الإشعار كمنتهٍ";
+        public const string DoneMarked = "تم تعليم الإشعار كمنتهٍ، وانتقل إلى قائمة المنتهية";
+        public const string DoneNothing = "لا توجد إشعارات في القائمة لتعليمها منتهية";
         public const string MarkOne = "تعليم الإشعار كمقروء";
         public const string MarkRead = "تعليم الكل كمقروء";
+        public const string MarkUnread = "تعليم الإشعار كغير مقروء";
+        public const string MarkUnreadNote = "لا تعرف واجهة GitHub البرمجية طريقًا لتعليم الموضوع غير مقروء بعد قراءته، فالتطبيق لا يعرض إجراءً لا يعمل. افتح الإشعار على GitHub لتعليمه غير مقروء.";
         public const string Title = "الإشعارات";
         public const string Unread = "{0} غير مقروء";
+        public const string Unsubscribe = "إلغاء الاشتراك في الموضوع";
+        public const string UnsubscribeConfirm = "إلغاء الاشتراك";
+        public const string UnsubscribeConfirmBody = "سيتوقف وصول إشعارات الموضوع {0} في {1}، حتى يُشار إليك فيه أو تعلّق عليه.";
+        public const string Unsubscribed = "أُلغي الاشتراك في هذا الموضوع";
 
         public static class Detail
         {
@@ -1703,6 +2365,24 @@ public static partial class Ar
                 public const string Body = "ستظهر هنا إشعارات مستودعاتك حين تصل.";
                 public const string Title = "لم يصلك إشعار بعد";
             }
+
+            public static class Done
+            {
+                public const string Body = "يظهر هنا ما تعلّمه منتهيًا، فترجع إليه متى شئت.";
+                public const string Title = "لا توجد إشعارات منتهية";
+            }
+
+            public static class Filter
+            {
+                public const string Body = "جرّب تصفية أخرى، أو اعرض غير المقروء كله.";
+                public const string Title = "لا توجد إشعارات تطابق هذه التصفية";
+            }
+        }
+
+        public static class Error
+        {
+            public const string Done = "لم يُعلَّم الإشعار كمنتهٍ: {0}";
+            public const string Unsubscribe = "لم يُلغَ الاشتراك: {0}";
         }
 
         public static class List
@@ -1712,11 +2392,18 @@ public static partial class Ar
             public const string LoadedMore = "تم تحميل {0} إشعارًا إضافيًا";
             public const string Loading = "جارٍ تحميل الإشعارات";
             public const string More = "عرض المزيد من الإشعارات";
+            public const string Thread = "إجراءات الموضوع";
 
             public static class Filter
             {
                 public const string All = "الكل";
+                public const string Assigned = "المكلَّف بها";
                 public const string Control = "تصفية الإشعارات";
+                public const string Done = "المنتهية";
+                public const string Hint = "اختَر تصفية فتقرأ القائمة ما يطابقها فقط، وكل تصفية تبدأ من أول صفحة.";
+                public const string Mentions = "الإشارات";
+                public const string Participating = "المشاركة";
+                public const string ReviewRequested = "طلبات المراجعة";
                 public const string Unread = "غير المقروء";
             }
 
@@ -1802,6 +2489,67 @@ public static partial class Ar
         }
     }
 
+    public static class Org
+    {
+        public const string NoDescription = "لم تكتب المنظمة وصفًا";
+        public const string Unknown = "لم يرسله GitHub";
+
+        public static class Detail
+        {
+            public const string Blog = "الموقع";
+            public const string Created = "تاريخ الإنشاء";
+            public const string Description = "الوصف";
+            public const string Heading = "منظمة {0}";
+            public const string Loading = "جارٍ تحميل المنظمة";
+            public const string Location = "المكان";
+            public const string MemberCount = "عدد الأعضاء العامّين";
+            public const string More = "عرض المزيد من المستودعات";
+            public const string Name = "الاسم";
+            public const string NotFound = "لم أجد هذه المنظمة، أو لا تملك صلاحية عرضها.";
+            public const string NotVerified = "المنظمة غير موثّقة عند GitHub";
+            public const string Open = "فتح المنظمة على GitHub";
+            public const string OpenBrowser = "فُتحت المنظمة في المتصفح";
+            public const string OpenFailed = "تعذر فتح المنظمة في المتصفح";
+            public const string Repositories = "مستودعات المنظمة";
+            public const string RepositoriesEmpty = "لا مستودعات ظاهرة لهذه المنظمة";
+            public const string RepositoriesLoaded = "تم تحميل {0} مستودعًا";
+            public const string RepositoryCount = "عدد المستودعات العامة";
+            public const string Title = "المنظمة";
+            public const string Verified = "المنظمة موثّقة عند GitHub";
+
+            public static class Hint
+            {
+                public const string Open = "اضغط Enter لفتح المستودع";
+            }
+        }
+
+        public static class List
+        {
+            public const string Loaded = "تم تحميل {0} منظمة";
+            public const string LoadedMore = "تم تحميل {0} منظمة إضافية";
+            public const string Loading = "جارٍ تحميل المنظمات";
+            public const string More = "عرض المزيد من المنظمات";
+            public const string Scope = "قد تغيب منظمة لا يملك الرمز صلاحية قراءتها، فالرمز يحتاج صلاحية قراءة المنظمات.";
+            public const string Title = "المنظمات";
+
+            public static class Empty
+            {
+                public const string Body = "يظهر هنا كل ما ينتمي إليه حسابك من منظمات.";
+                public const string Title = "لا توجد منظمات";
+            }
+
+            public static class Hint
+            {
+                public const string Open = "اضغط Enter لفتح المنظمة";
+            }
+
+            public static class Item
+            {
+                public const string A11y = "منظمة {0}، {1}";
+            }
+        }
+    }
+
     public static class Pr
     {
         public static class Check
@@ -1813,6 +2561,57 @@ public static partial class Ar
             public const string Pending = "الفحوص قيد التنفيذ.";
             public const string Success = "نجحت كل الفحوص.";
             public const string Unknown = "لا يعرف التطبيق حالة الفحوص.";
+        }
+
+        public static class Compose
+        {
+            public const string Base = "الفرع الأساسي";
+            public const string Body = "وصف طلب الدمج";
+            public const string BranchesFailed = "تعذر تحميل الفروع، فأعد المحاولة.";
+            public const string Create = "فتح طلب الدمج";
+            public const string Created = "فُتح طلب الدمج رقم {0} في {1}.";
+            public const string CreatedDraft = "بقي الطلب مسودة، فاجعله جاهزًا عندما يكتمل العمل.";
+            public const string Demo = "لا يمكن فتح طلب دمج في الوضع التجريبي، لأنه بلا حساب مسجّل. سجّل الدخول ثم أعد المحاولة.";
+            public const string Draft = "افتح الطلب مسودة";
+            public const string Failed = "لم يُفتح طلب الدمج. {0}";
+            public const string Head = "الفرع المصدر";
+            public const string Heading = "طلب دمج جديد في {0}";
+            public const string Loading = "جارٍ تحميل فروع المستودع";
+            public const string New = "طلب دمج جديد";
+            public const string NoBranches = "لا فروع في هذا المستودع، فلا يمكن فتح طلب دمج منه.";
+            public const string NoTitle = "لا يمكن فتح طلب دمج بلا عنوان. اكتب عنوانًا في حقل العنوان أولًا.";
+            public const string Ready = "الفروع جاهزة. اختر الفرعين واكتب العنوان ثم افتح الطلب.";
+            public const string SameBranch = "لا يمكن فتح طلب دمج من فرع إلى نفسه. اختر فرعين مختلفين.";
+            public const string Sending = "جارٍ فتح طلب الدمج";
+            public const string Title = "طلب دمج جديد";
+            public const string TitleField = "عنوان طلب الدمج، مطلوب";
+
+            public static class Branch
+            {
+                public const string Default = "{0}، الفرع الافتراضي";
+            }
+
+            public static class Confirm
+            {
+                public const string Question = "سيُفتح طلب دمج في مستودع {0}.\nمن الفرع: {1}\nإلى الفرع: {2}\nالعنوان: {3}\n{4}\nهل تريد فتحه الآن؟";
+                public const string Title = "تأكيد فتح طلب الدمج";
+            }
+
+            public static class Hint
+            {
+                public const string Base = "اختر الفرع الذي ستُدمج فيه التغييرات.";
+                public const string Body = "اشرح ما يغيّره هذا الطلب ولماذا، ويمكنك تركه فارغًا.";
+                public const string Draft = "المسودة لا تطلب مراجعة من أحد، فاجعل الطلب جاهزًا عندما ينتهي عملك.";
+                public const string Form = "استخدم Tab للانتقال بين الحقول. لا يُفتح الطلب إلا بعد أن تختار «فتح طلب الدمج» وتؤكد الأمر.";
+                public const string Head = "اختر الفرع الذي يحمل التغييرات التي تريد دمجها.";
+                public const string Title = "اكتب عنوانًا يصف التغيير في سطر واحد، وهو الحقل الوحيد المطلوب.";
+            }
+
+            public static class State
+            {
+                public const string Draft = "الطلب مسودة، فلا تُطلب مراجعة من أحد.";
+                public const string Ready = "الطلب جاهز للمراجعة، فسيصل إشعار إلى من يراقب المستودع.";
+            }
         }
 
         public static class Detail
@@ -1888,6 +2687,55 @@ public static partial class Ar
             }
         }
 
+        public static class Line
+        {
+            public const string Body = "نص التعليق على السطر";
+            public const string NoFile = "اختر ملفًا من الملفات المتغيرة أولًا، ثم ضع المؤشر على سطر فيه.";
+            public const string NoPatch = "لم يرسل GitHub فرقًا لهذا الملف، فلا يمكن التعليق على سطر فيه.";
+            public const string None = "ضع المؤشر على سطر في الفرق ثم اكتب تعليقك.";
+            public const string Title = "التعليق على سطر";
+
+            public static class Comment
+            {
+                public const string Add = "إضافة تعليق على السطر";
+                public const string Confirm = "سيُضاف تعليقك على السطر {0} في الملف {1}، وسيراه من يفتح الطلب. هل تريد إضافته الآن؟";
+                public const string Failed = "لم يُضف التعليق على السطر. {0}";
+                public const string Required = "لا يمكن إضافة تعليق فارغ. اكتب نص التعليق أولًا.";
+                public const string Sent = "أُضيف تعليقك على السطر {0} في الملف {1}.";
+            }
+
+            public static class Hint
+            {
+                public const string Body = "اكتب تعليقك على السطر المحدد ثم أضفه.";
+                public const string Pick = "حرّك المؤشر بالأسهم داخل الفرق لاختيار السطر الذي تعلّق عليه.";
+            }
+
+            public static class Kind
+            {
+                public const string Added = "سطر مضاف";
+                public const string Context = "سطر سياق";
+                public const string Removed = "سطر محذوف";
+            }
+
+            public static class Suggest
+            {
+                public const string Action = "اقتراح تغيير";
+                public const string Confirm = "سيُرسل اقتراحك على السطر {0} في الملف {1}، وسيراه من يفتح الطلب. هل تريد إرساله الآن؟";
+                public const string Empty = "لا يمكن إرسال اقتراح فارغ. اكتب نص السطر المقترح أولًا.";
+                public const string Failed = "لم يُرسل الاقتراح. {0}";
+                public const string NotHere = "لا يقبل GitHub اقتراحًا على سطر محذوف أو على ترويسة مقطع. ضع المؤشر على سطر مضاف أو سطر سياق.";
+                public const string Prompt = "عدّل نص السطر كما تريده ثم أرسل الاقتراح، ويستطيع من يملك صلاحية الدمج تطبيقه بضغطة واحدة.";
+                public const string Sent = "أُرسل اقتراحك على السطر {0} في الملف {1}.";
+                public const string Title = "اقتراح تغيير على سطر";
+            }
+
+            public static class Target
+            {
+                public const string Line = "السطر {0}، {1}";
+                public const string Title = "السطر المحدد";
+            }
+        }
+
         public static class List
         {
             public const string Loaded = "تم تحميل {0} طلب دمج.";
@@ -1926,6 +2774,7 @@ public static partial class Ar
             public const string Failed = "لم يتم الدمج. {0}";
             public const string Merged = "تم دمج طلب الدمج {0} في الإيداع {1}.";
             public const string Merging = "جارٍ تنفيذ الدمج.";
+            public const string Method = "طريقة الدمج";
             public const string NotPossible = "لا يمكن دمج هذا الطلب الآن.";
 
             public static class Blocker
@@ -1951,11 +2800,29 @@ public static partial class Ar
                 public const string Yes = "دمج";
             }
 
+            public static class Hint
+            {
+                public const string Method = "اختر طريقة الدمج قبل تنفيذه.";
+            }
+
             public static class Plan
             {
                 public const string Branches = "الدمج من {0} إلى {1}";
                 public const string Checks = "الفحوص: {0}";
                 public const string Method = "الطريقة: {0}";
+            }
+
+            public static class Refusal
+            {
+                public const string AlreadyMerged = "طلب الدمج مُدمج أصلًا.";
+                public const string ChecksRequired = "تحتاج قاعدة حماية الفرع إلى نجاح فحص مطلوب قبل الدمج.";
+                public const string Conversation = "تحتاج قاعدة حماية الفرع إلى حل محادثات المراجعة قبل الدمج.";
+                public const string HeadChanged = "تغيّر الفرع المصدر بعد آخر قراءة، فحدّث الطلب ثم أعد المحاولة.";
+                public const string MethodNotAllowed = "قاعدة حماية الفرع لا تسمح بطريقة الدمج هذه، فاختر طريقة أخرى.";
+                public const string NotMergeable = "لا يستطيع GitHub دمج هذا الطلب الآن، فحدّثه ثم أعد المحاولة.";
+                public const string Protected = "قاعدة حماية الفرع منعت الدمج، فتحقق من شروطها على GitHub ثم أعد المحاولة.";
+                public const string ReviewRequired = "تحتاج قاعدة حماية الفرع إلى موافقة مراجع قبل الدمج.";
+                public const string Unknown = "رفض GitHub الدمج، ولم يذكر سببًا يعرفه التطبيق. راجع السجل لتعرف التفاصيل.";
             }
         }
 
@@ -2026,12 +2893,71 @@ public static partial class Ar
             }
         }
 
+        public static class Reviewers
+        {
+            public const string Current = "المطلوب منهم المراجعة";
+            public const string Failed = "لم تُطلب المراجعة. {0}";
+            public const string Load = "اختيار المراجعين";
+            public const string LoadFailed = "تعذر تحميل قائمة المراجعين، فأعد المحاولة.";
+            public const string Loaded = "اختر من تريد منه المراجعة ثم اطلبها.";
+            public const string Loading = "جارٍ تحميل من يمكنه المراجعة";
+            public const string NoCandidates = "لا أحد غيرك يمكنه المراجعة في هذا المستودع.";
+            public const string None = "لم يُطلب أحد للمراجعة بعد.";
+            public const string NoneSelected = "لا يمكن طلب مراجعة بلا مراجع. اختر حسابًا أو فريقًا أولًا.";
+            public const string Request = "طلب مراجعة";
+            public const string Sent = "طُلبت المراجعة من {0}.";
+            public const string Team = "فريق {0}";
+            public const string Teams = "الفرق";
+            public const string Title = "طلب مراجعة";
+            public const string Users = "الحسابات";
+
+            public static class Confirm
+            {
+                public const string Question = "ستُطلب المراجعة من {0} على طلب الدمج رقم {1}.\nسيصل إشعار إلى كل واحد منهم.\nهل تريد طلبها الآن؟";
+                public const string Title = "تأكيد طلب المراجعة";
+            }
+
+            public static class Hint
+            {
+                public const string Teams = "اختر فريقًا واحدًا أو أكثر بمفتاح المسافة، ثم اطلب المراجعة.";
+                public const string Users = "اختر حسابًا واحدًا أو أكثر بمفتاح المسافة، ثم اطلب المراجعة.";
+            }
+        }
+
         public static class State
         {
             public const string Closed = "مغلق";
             public const string Draft = "مسودة";
             public const string Merged = "مُدمج";
             public const string Open = "مفتوح";
+        }
+
+        public static class Threads
+        {
+            public const string Body = "نص المحادثة";
+            public const string Comment = "{0}، {1}";
+            public const string Empty = "لا محادثات مراجعة على هذا الطلب.";
+            public const string Failed = "لم تتغير حالة المحادثة. {0}";
+            public const string Hint = "اختر محادثة لتقرأ نصها، ثم احلّها أو ألغِ حلّها.";
+            public const string NoBody = "لا نص في هذه المحادثة.";
+            public const string Resolve = "حل المحادثة";
+            public const string Resolved = "حُلّت المحادثة.";
+            public const string Title = "محادثات المراجعة";
+            public const string Unresolve = "إلغاء حل المحادثة";
+            public const string Unresolved = "أُلغي حل المحادثة.";
+
+            public static class Row
+            {
+                public const string WithLine = "محادثة {0}، {1}، السطر {2}، {3}";
+                public const string WithoutLine = "محادثة {0}، {1}، {2}";
+            }
+
+            public static class State
+            {
+                public const string Open = "مفتوحة";
+                public const string Outdated = "قديمة";
+                public const string Resolved = "محلولة";
+            }
         }
     }
 
@@ -2108,6 +3034,98 @@ public static partial class Ar
             public const string Megabyte = "{0} ميجابايت";
             public const string Minute = "{0} دقيقة";
             public const string Second = "{0} ثانية";
+        }
+    }
+
+    public static class Project
+    {
+        public static class Item
+        {
+            public const string Archived = "مؤرشف";
+            public const string Numbered = "{0} {1}: {2}";
+            public const string Plain = "{0}: {1}";
+
+            public static class Kind
+            {
+                public const string DraftIssue = "مسودة بلاغ";
+                public const string Issue = "بلاغ";
+                public const string PullRequest = "طلب دمج";
+                public const string Redacted = "عنصر مخفي";
+                public const string Unknown = "عنصر";
+            }
+
+            public static class State
+            {
+                public const string Closed = "مغلق";
+                public const string Open = "مفتوح";
+            }
+        }
+
+        public static class List
+        {
+            public const string Loaded = "تم تحميل {0} مشروعًا";
+            public const string LoadedMore = "تم تحميل {0} مشروعًا إضافيًا";
+            public const string Loading = "جارٍ تحميل المشاريع";
+            public const string More = "عرض المزيد من المشاريع";
+            public const string NoRepository = "لا مستودع محدد. افتح مستودعًا من قائمة المستودعات أولًا.";
+            public const string Repository = "مستودع {0}";
+            public const string Scope = "يعرض هذا القسم المشاريع المرتبطة بهذا المستودع.";
+            public const string Title = "المشاريع";
+
+            public static class Hint
+            {
+                public const string Open = "اضغط Enter لفتح المشروع";
+            }
+
+            public static class Item
+            {
+                public const string A11y = "مشروع {0}، {1}، {2}، {3} عنصرًا، {4}";
+                public const string Private = "خاص";
+                public const string Public = "عام";
+                public const string Updated = "آخر تحديث {0}";
+            }
+        }
+
+        public static class View
+        {
+            public const string Demo = "الدخول التجريبي بلا حساب GitHub، فلا يمكن قراءة المشروع.";
+            public const string Loaded = "تم تحميل المشروع {0}";
+            public const string Loading = "جارٍ تحميل المشروع";
+            public const string Title = "المشروع";
+
+            public static class Description
+            {
+                public const string Empty = "لا وصف لهذا المشروع.";
+                public const string Label = "الوصف";
+            }
+
+            public static class Error
+            {
+                public const string NotFound = "هذا المشروع غير موجود أو لا تملك صلاحية عرضه.";
+            }
+
+            public static class Fields
+            {
+                public const string Empty = "لا حقول مخصصة في هذا المشروع.";
+                public const string Label = "حقول المشروع";
+            }
+
+            public static class Items
+            {
+                public const string Count = "{0} عنصر";
+                public const string Loaded = "تم تحميل {0} عنصرًا";
+                public const string LoadedMore = "تم تحميل {0} عنصرًا إضافيًا";
+                public const string More = "عرض المزيد من العناصر";
+                public const string ReadOnly = "يقرأ هذا القسم المشروع وعناصره ولا يعدّلها، لأن التعديل يحتاج صلاحية لا يطلبها التطبيق.";
+                public const string Title = "عناصر المشروع";
+            }
+
+            public static class State
+            {
+                public const string Closed = "مغلق";
+                public const string Label = "الحالة";
+                public const string Open = "مفتوح";
+            }
         }
     }
 
@@ -2215,6 +3233,83 @@ public static partial class Ar
                 public const string Tags = "الوسوم";
             }
         }
+
+        public static class Write
+        {
+            public const string Create = "إنشاء الإصدار";
+            public const string CreateBody = "سيُنشأ إصدار في المستودع {0} بالوسم {1}.";
+            public const string CreateDraftNote = "يبقى الإصدار مسودة، فلا ينشره GitHub قبل أن تنشره أنت.";
+            public const string CreatePreNote = "يُعلَّم الإصدار غير نهائي، فلا يعرضه GitHub كأحدث إصدار.";
+            public const string CreateTitle = "إنشاء إصدار";
+            public const string Created = "أُنشئ الإصدار {0} في المستودع {1}";
+            public const string CreatedDraft = "حُفظ الإصدار {0} مسودة، فانشره عندما يجهز";
+            public const string Delete = "حذف الإصدار";
+            public const string DeleteBody = "سيُحذف الإصدار {0} من المستودع {1}، ويبقى الوسم في المستودع.";
+            public const string DeleteFailed = "تعذر حذف الإصدار. أعد المحاولة.";
+            public const string DeleteTitle = "حذف إصدار";
+            public const string Deleted = "حُذف الإصدار {0}، وبقي الوسم {1} في المستودع";
+            public const string Demo = "جلسة العرض بلا حساب، فلا يمكن إنشاء إصدار. سجّل الدخول أولًا.";
+            public const string Draft = "مسودة، فلا ينشره GitHub قبل أن تنشره أنت";
+            public const string EditBody = "سيُحفظ ما كتبته على الإصدار {0} في المستودع {1}.";
+            public const string EditButton = "تعديل الإصدار";
+            public const string NoChanges = "لم تغيّر شيئًا، فلم يُرسل طلب";
+            public const string NoTag = "اكتب وسمًا للإصدار قبل الإنشاء";
+            public const string Prerelease = "إصدار غير نهائي، فلا يعرضه GitHub كأحدث إصدار";
+            public const string PublishNote = "سيُنشر الإصدار، فيراه من يراقب المستودع.";
+            public const string Ready = "النموذج جاهز، فاملأ الوسم وأنشئ الإصدار";
+            public const string Save = "حفظ التعديلات";
+            public const string Sending = "جارٍ إرسال الطلب إلى GitHub";
+            public const string Updated = "حُفظت تعديلات الإصدار {0}";
+            public const string UploadBody = "سيُرفع الملف {0} بحجم {1} إلى الإصدار {2}.";
+            public const string UploadButton = "رفع ملف";
+            public const string UploadCancelled = "أُلغي الرفع";
+            public const string UploadFailed = "فشل رفع {0}";
+            public const string UploadFinished = "اكتمل رفع {0} إلى الإصدار";
+            public const string UploadHint = "اختر ملفًا من هذا الجهاز ليرفعه إلى هذا الإصدار";
+            public const string UploadNoFile = "لم تختر ملفًا، فلم يُرفع شيء";
+            public const string UploadStarted = "بدأ رفع {0}";
+            public const string UploadTitle = "رفع ملف إلى إصدار";
+
+            public static class Body
+            {
+                public const string Hint = "اكتب ما تغيّر في هذا الإصدار";
+            }
+
+            public static class Edit
+            {
+                public const string Title = "تعديل إصدار";
+            }
+
+            public static class Form
+            {
+                public const string Hint = "املأ الوسم ثم اختر زر الإنشاء. لا يُرسل شيء قبل أن تؤكد.";
+            }
+
+            public static class Name
+            {
+                public const string Hint = "اكتب اسمًا يظهر في قائمة الإصدارات، أو اتركه فارغًا ليظهر الوسم";
+                public const string Label = "اسم الإصدار";
+            }
+
+            public static class New
+            {
+                public const string Title = "إصدار جديد";
+            }
+
+            public static class Screen
+            {
+                public const string Create = "إصدار جديد";
+                public const string Edit = "تعديل إصدار";
+            }
+
+            public static class Tag
+            {
+                public const string Fixed = "لا يتغير الوسم بعد إنشاء الإصدار";
+                public const string Hint = "اكتب وسمًا جديدًا أو وسمًا موجودًا، مثل v1.2.0";
+                public const string Invalid = "الوسم لا يقبل مسافة. اكتبه بلا مسافات، مثل v1.2.0";
+                public const string Label = "الوسم";
+            }
+        }
     }
 
     public static class Repo
@@ -2310,6 +3405,120 @@ public static partial class Ar
                 public const string Public = "عام";
             }
         }
+
+        public static class Write
+        {
+            public const string NewConfirmBody = "سيُنشأ مستودع باسم {0} في حسابك.";
+            public const string NewConfirmPrivate = "يبقى المستودع خاصًا، فلا يراه غير من تمنحه صلاحية.";
+            public const string NewConfirmTitle = "إنشاء مستودع";
+            public const string NewDescriptionHint = "اكتب سطرًا يشرح عمل المستودع، أو اتركه فارغًا";
+            public const string NewNameHint = "اكتب اسمًا لاتينيًا بلا مسافات، مثل gh-nvda";
+            public const string NewNameInvalid = "اسم المستودع يقبل الحروف اللاتينية والأرقام والنقطة والشرطة والشرطة السفلية فقط";
+            public const string NewNameLabel = "اسم المستودع";
+            public const string Sending = "جارٍ إرسال الطلب إلى GitHub";
+
+            public static class Action
+            {
+                public const string Fork = "تفريع المستودع";
+                public const string New = "مستودع جديد";
+                public const string Settings = "إعدادات المستودع";
+            }
+
+            public static class Collab
+            {
+                public const string AddButton = "إضافة متعاون";
+                public const string AddConfirm = "سيُضاف المتعاون {0} بصلاحية {1}، ويقبل الدعوة قبل أن يصل إلى المستودع.";
+                public const string AddPrompt = "اكتب اسم حساب المتعاون على GitHub";
+                public const string AddTitle = "إضافة متعاون";
+                public const string Added = "أُضيف المتعاون {0} بصلاحية {1}";
+                public const string ChangeButton = "تغيير الصلاحية";
+                public const string Changed = "صارت صلاحية {0} {1}";
+                public const string Demo = "جلسة العرض بلا حساب، فلا يمكن إدارة المتعاونين. سجّل الدخول أولًا.";
+                public const string Empty = "لا متعاونين على هذا المستودع";
+                public const string Hint = "اختر متعاونًا ثم غيّر صلاحيته أو أزله.";
+                public const string Item = "متعاون {0}، الصلاحية {1}";
+                public const string Loaded = "تم تحميل {0} متعاونًا";
+                public const string Loading = "جارٍ تحميل المتعاونين";
+                public const string NoLogin = "اكتب اسم حساب قبل الإضافة";
+                public const string NoSelection = "اختر متعاونًا من القائمة أولًا";
+                public const string PermissionLabel = "صلاحية المتعاون";
+                public const string RemoveButton = "إزالة المتعاون";
+                public const string RemoveConfirm = "سيُزال المتعاون {0} من المستودع {1}. لا يمكن التراجع.";
+                public const string RemoveTitle = "إزالة متعاون";
+                public const string Removed = "أُزيل المتعاون {0}";
+                public const string Screen = "المتعاونون";
+                public const string Title = "متعاونو المستودع";
+            }
+
+            public static class Fork
+            {
+                public const string Confirm = "ستُنشأ تفريعة من المستودع {0} في حسابك.";
+                public const string Created = "أُنشئت تفريعة باسم {0}";
+                public const string NamePrompt = "اسم التفريعة، أو اتركه فارغًا ليأخذ اسم المستودع";
+                public const string Pending = "قبل GitHub طلب التفريع، وقد تتأخر الشيفرة قليلًا قبل أن تظهر.";
+                public const string Title = "تفريع مستودع";
+            }
+
+            public static class Form
+            {
+                public const string Hint = "املأ الحقول ثم اختر الزر. لا يُرسل شيء قبل أن تؤكد.";
+            }
+
+            public static class List
+            {
+                public const string SelectFirst = "اختر مستودعًا من القائمة أولًا";
+            }
+
+            public static class New
+            {
+                public const string Create = "إنشاء المستودع";
+                public const string Created = "أُنشئ المستودع {0}";
+                public const string Demo = "جلسة العرض بلا حساب، فلا يمكن إنشاء مستودع. سجّل الدخول أولًا.";
+                public const string NoName = "اكتب اسمًا للمستودع قبل الإنشاء";
+                public const string Private = "خاص، فلا يراه إلا من تمنحه صلاحية";
+                public const string Screen = "مستودع جديد";
+                public const string Title = "مستودع جديد";
+            }
+
+            public static class Permission
+            {
+                public const string Admin = "إدارة";
+                public const string Maintain = "صيانة";
+                public const string Pull = "قراءة";
+                public const string Push = "كتابة";
+                public const string Triage = "فرز";
+                public const string Unknown = "صلاحية غير معروفة";
+            }
+
+            public static class Settings
+            {
+                public const string Collaborators = "إدارة المتعاونين";
+                public const string ConfirmBody = "سيُحفظ وصف المستودع وخصوصيته ومواضيعه.";
+                public const string ConfirmPrivate = "يصبح المستودع خاصًا، فلا يراه غير من تمنحه صلاحية.";
+                public const string ConfirmPublic = "يصبح المستودع عامًا، فيراه كل من يفتح GitHub.";
+                public const string Demo = "جلسة العرض بلا حساب، فلا يمكن تغيير إعدادات المستودع. سجّل الدخول أولًا.";
+                public const string DescriptionHint = "اكتب سطرًا يشرح عمل المستودع، أو اتركه فارغًا";
+                public const string Loaded = "تم تحميل إعدادات المستودع، وعدد مواضيعه {0}";
+                public const string Loading = "جارٍ تحميل إعدادات المستودع";
+                public const string NoChanges = "لم تغيّر شيئًا، فلم يُرسل طلب";
+                public const string Save = "حفظ الإعدادات";
+                public const string Saved = "حُفظت إعدادات المستودع";
+                public const string Screen = "إعدادات المستودع";
+                public const string Title = "إعدادات المستودع";
+                public const string TopicAdd = "إضافة موضوع";
+                public const string TopicAdded = "أُضيف الموضوع {0}";
+                public const string TopicDuplicate = "هذا الموضوع موجود في القائمة";
+                public const string TopicEmpty = "لا مواضيع على هذا المستودع";
+                public const string TopicInvalid = "الموضوع يقبل الحروف والأرقام والشرطة فقط، وبلا مسافات";
+                public const string TopicPrompt = "اكتب موضوعًا جديدًا بلا مسافات";
+                public const string TopicRemove = "إزالة الموضوع";
+                public const string TopicRemoved = "أُزيل الموضوع {0}";
+                public const string TopicsFailed = "تعذر تحميل مواضيع المستودع. أعد المحاولة.";
+                public const string TopicsHint = "اكتب موضوعًا واحدًا في كل مرة ثم اختر إضافة";
+                public const string TopicsLabel = "المواضيع";
+                public const string Visibility = "الخصوصية";
+            }
+        }
     }
 
     public static class Search
@@ -2336,17 +3545,34 @@ public static partial class Ar
 
         public static class Hint
         {
-            public const string Kinds = "اضغط Ctrl مع 1 إلى 4 لاختيار نوع البحث";
+            public const string Kinds = "اضغط Ctrl مع 1 إلى 7 لاختيار نوع البحث";
             public const string Open = "اضغط Enter لفتح النتيجة المحددة";
         }
 
         public static class Kind
         {
             public const string Code = "الشيفرة";
+            public const string Commits = "الإيداعات";
             public const string Issues = "البلاغات";
             public const string Label = "نوع البحث";
+            public const string Organizations = "المنظمات";
             public const string PullRequests = "طلبات الدمج";
             public const string Repositories = "المستودعات";
+            public const string Users = "المستخدمون";
+        }
+
+        public static class Qualifier
+        {
+            public const string Author = "الكاتب";
+            public const string Clear = "إزالة المؤهلات";
+            public const string Heading = "مؤهلات البحث";
+            public const string Hint = "املأ ما تحتاجه فقط، ويُضاف إلى عبارة البحث";
+            public const string Label = "التسمية";
+            public const string Language = "اللغة";
+            public const string Organization = "المنظمة";
+            public const string Repository = "المستودع";
+            public const string State = "الحالة";
+            public const string User = "المستخدم";
         }
 
         public static class Results
@@ -2357,8 +3583,11 @@ public static partial class Ar
         public static class Row
         {
             public const string Code = "ملف {0} {1}";
+            public const string Commit = "إيداع {0} {1}: {2}";
             public const string Issue = "بلاغ رقم {0} {1}: {2}";
+            public const string Organization = "منظمة {0}";
             public const string PullRequest = "طلب دمج رقم {0} {1}: {2}";
+            public const string User = "حساب {0}";
         }
 
         public static class Status
@@ -2373,10 +3602,13 @@ public static partial class Ar
             public const string Incomplete = "أعاد GitHub نتائج غير مكتملة، فقد تنقص بعض النتائج.";
             public const string KindChanged = "غيّرت نوع البحث، فاضغط Enter لتبدأ بحثًا جديدًا.";
             public const string Loading = "بدأ البحث في GitHub.";
+            public const string NeedsWords = "بحث الشيفرة يحتاج كلمة، فاكتب كلمة واحدة على الأقل.";
             public const string NoBranch = "لم يرسل GitHub اسم الفرع، ففتحت شجرة المستودع بدلًا من الملف.";
             public const string NoRepositoryToOpen = "لم يسمِّ GitHub المستودع، فتعذر فتح النتيجة.";
             public const string None = "لم أجد أي نتيجة لهذا البحث.";
             public const string NothingToCancel = "لا يوجد بحث جارٍ لأوقفه.";
+            public const string QualifiersCleared = "أزلت المؤهلات كلها.";
+            public const string QualifiersIgnored = "تجاهلت مؤهلات لا تُستخدم في هذا النوع: {0}";
             public const string QueryChanged = "غيّرت عبارة البحث، فاضغط Enter لتبدأ بحثًا جديدًا.";
             public const string SignedOut = "لم أسجّل الدخول، فالبحث يحتاج حساب GitHub.";
         }
@@ -2385,6 +3617,90 @@ public static partial class Ar
         {
             public const string Repository = "في المستودع {0}";
             public const string Unknown = "في مستودع لم يسمّه GitHub";
+        }
+    }
+
+    public static class Security
+    {
+        public const string Demo = "لا تُقرأ التنبيهات في الوضع التجريبي، لأنه بلا حساب مسجّل.";
+        public const string Open = "فتح التنبيه على GitHub";
+        public const string OpenBrowser = "فُتح التنبيه في المتصفح";
+        public const string OpenFailed = "تعذر فتح التنبيه في المتصفح";
+        public const string OpenNoLink = "لا يملك هذا التنبيه رابطًا يُفتح";
+        public const string Title = "الأمان";
+
+        public static class Detail
+        {
+            public const string Created = "تاريخ الإنشاء";
+            public const string Kind = "النوع";
+            public const string Number = "الرقم";
+            public const string Severity = "الشدة";
+            public const string State = "الحالة";
+            public const string Title = "ما يخصّه";
+            public const string Where = "أين";
+        }
+
+        public static class Item
+        {
+            public const string A11y = "{0}: التنبيه {1}، {2}، شدته {3}، وحالته {4}";
+        }
+
+        public static class Kind
+        {
+            public const string CodeScanning = "فحص الشيفرة";
+            public const string Control = "نوع التنبيهات";
+            public const string Dependabot = "تنبيهات الاعتماديات";
+            public const string SecretScanning = "فحص الأسرار";
+        }
+
+        public static class List
+        {
+            public const string Loaded = "{0}: تم تحميل {1} تنبيهًا";
+            public const string Loading = "جارٍ تحميل التنبيهات";
+            public const string More = "عرض المزيد من التنبيهات";
+            public const string NoRepository = "اختر مستودعًا أولًا، فالتنبيهات تخصّ مستودعًا واحدًا.";
+            public const string Selected = "التنبيه المختار";
+            public const string Unavailable = "لا تُتيح واجهة GitHub هذه التنبيهات لهذا المستودع، أو لا تملك صلاحية عرضها.";
+
+            public static class Empty
+            {
+                public const string Body = "تعرض هذه الشاشة ما يجده GitHub في المستودع المفتوح.";
+                public const string Title = "لا توجد تنبيهات مفتوحة";
+            }
+
+            public static class Filter
+            {
+                public const string All = "كل الحالات";
+                public const string Open = "المفتوحة";
+                public const string State = "تصفية حالة التنبيهات";
+            }
+
+            public static class Hint
+            {
+                public const string Open = "اضغط Enter لفتح التنبيه على GitHub";
+            }
+        }
+
+        public static class Severity
+        {
+            public const string Critical = "خطيرة جدًا";
+            public const string Error = "خطأ";
+            public const string High = "عالية";
+            public const string Low = "منخفضة";
+            public const string Medium = "متوسطة";
+            public const string None = "لم يذكر GitHub شدة لهذا التنبيه";
+            public const string Note = "ملاحظة";
+            public const string Warning = "تحذير";
+        }
+
+        public static class State
+        {
+            public const string AutoDismissed = "استبعده Dependabot";
+            public const string Closed = "مغلق";
+            public const string Dismissed = "مُستبعَد";
+            public const string Fixed = "مُصلَح";
+            public const string Open = "مفتوح";
+            public const string Resolved = "محلول";
         }
     }
 
@@ -2562,5 +3878,39 @@ public static partial class Ar
         public const string RateLimit = "رصيد الطلبات: {0} من {1}";
         public const string Release = "الإصدار: {0}";
         public const string Repository = "المستودع: {0}";
+    }
+
+    public static class Wiki
+    {
+        public static class Page
+        {
+            public const string Address = "عنوان الصفحة على GitHub: {0}";
+            public const string Demo = "الدخول التجريبي بلا حساب GitHub، فلا يمكن قراءة الويكي.";
+            public const string Field = "اسم الصفحة";
+            public const string FieldHint = "اكتب اسم الصفحة كما هو في الويكي، مثل Home.";
+            public const string Hint = "اضغط Enter داخل حقل الاسم لفتح الصفحة.";
+            public const string HowTo = "تسأل هذه الشاشة عن اسم الصفحة لأن GitHub لا يوفّر واجهة لسرد صفحات الويكي.";
+            public const string Limits = "حدود شاشة الويكي";
+            public const string Loaded = "تم تحميل صفحة {0}";
+            public const string Loading = "جارٍ تحميل الصفحة";
+            public const string NoRepository = "لا مستودع محدد. افتح مستودعًا من قائمة المستودعات أولًا.";
+            public const string Open = "افتح الصفحة";
+            public const string ReadOnly = "يقرأ التطبيق صفحات الويكي ولا يعدّلها، لأن GitHub لا يوفّر واجهة برمجية لكتابة الويكي، وتعديل الصفحة يحتاج دفعًا إلى مستودع git الخاص بالويكي.";
+            public const string Repository = "مستودع {0}";
+            public const string Title = "الويكي";
+            public const string TooLarge = "هذه الصفحة أكبر من أن تُعرض كاملة، وحجمها {0} حرفًا. افتحها على GitHub لقراءتها كلها: {1}";
+
+            public static class Body
+            {
+                public const string Empty = "هذه الصفحة فارغة.";
+                public const string Title = "نص الصفحة";
+            }
+
+            public static class Error
+            {
+                public const string EmptyName = "اكتب اسم الصفحة أولًا.";
+                public const string NotFound = "لا توجد صفحة بهذا الاسم في هذا الويكي، أو أن المستودع لا يملك ويكي.";
+            }
+        }
     }
 }

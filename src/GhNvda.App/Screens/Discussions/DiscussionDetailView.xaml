@@ -1,0 +1,132 @@
+<UserControl x:Class="GhNvda.App.Screens.Discussions.DiscussionDetailView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GhNvda.App.Controls"
+             PreviewKeyDown="OnPreviewKeyDown"
+             FlowDirection="RightToLeft"
+             Language="ar-SY">
+    <!--
+        One discussion, hosted in the detail region: its category and state, its text, its thread one comment
+        at a time, and the two writes GitHub allows here, a comment and a reply to a selected comment.
+
+        Tab order is the reading order: metadata, the author's profile, the body, the comment list, the
+        selected comment, the two write actions, the new comment, the status line. Every block of text is a
+        real field a reader can enter, arrow through and copy; nothing is drawn by hand. The content sits in
+        a scroll viewer so a small window still reaches the send actions.
+    -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled"
+                  Focusable="False">
+        <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="130" />
+                <RowDefinition Height="110" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="110" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <TextBlock x:Name="HeadingText"
+                       Grid.Row="0"
+                       AutomationProperties.HeadingLevel="Level1"
+                       FontSize="20"
+                       TextWrapping="Wrap" />
+
+            <Border Grid.Row="1" Style="{StaticResource Style.Card}" Margin="0,10,0,0">
+                <controls:ReadOnlyTextPane x:Name="MetadataPane"
+                                           MinHeight="88"
+                                           MaxHeight="170"
+                                           TabIndex="0"
+                                           AutomationProperties.LiveSetting="Polite" />
+            </Border>
+
+            <StackPanel Grid.Row="2" Margin="0,8,0,0" Orientation="Horizontal">
+                <Button x:Name="AuthorProfileButton" Padding="12,6" TabIndex="1" />
+            </StackPanel>
+
+            <TextBlock x:Name="BodyHeading"
+                       Grid.Row="3"
+                       Margin="0,4,0,6"
+                       Style="{StaticResource Style.SectionHeader}"
+                       AutomationProperties.HeadingLevel="Level2" />
+
+            <Border Grid.Row="4" Style="{StaticResource Style.Card}">
+                <controls:ReadOnlyTextPane x:Name="BodyPane" MinHeight="96" TabIndex="2" />
+            </Border>
+
+            <TextBlock x:Name="CommentsHeading"
+                       Grid.Row="5"
+                       Margin="0,4,0,6"
+                       Style="{StaticResource Style.SectionHeader}"
+                       AutomationProperties.HeadingLevel="Level2" />
+
+            <ListBox x:Name="CommentList"
+                     Grid.Row="6"
+                     SelectionMode="Single"
+                     ItemContainerStyle="{StaticResource Style.Row}"
+                     ItemTemplate="{StaticResource Template.InfoRow}"
+                     TabIndex="3"
+                     ScrollViewer.CanContentScroll="True"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     VirtualizingPanel.IsVirtualizing="True"
+                     VirtualizingPanel.VirtualizationMode="Recycling"
+                     VirtualizingPanel.ScrollUnit="Item" />
+
+            <Border Grid.Row="7" Style="{StaticResource Style.Card}" Margin="0,8,0,0">
+                <controls:ReadOnlyTextPane x:Name="CommentBodyPane" TabIndex="4" />
+            </Border>
+
+            <StackPanel Grid.Row="8" Margin="0,10,0,0" Orientation="Horizontal">
+                <Button x:Name="ReplyButton" Padding="12,6" TabIndex="5" />
+                <Button x:Name="RefreshButton" Margin="8,0,0,0" Padding="12,6" TabIndex="6" />
+            </StackPanel>
+
+            <TextBlock x:Name="NewCommentHeading"
+                       Grid.Row="9"
+                       Margin="0,12,0,4"
+                       Style="{StaticResource Style.SectionHeader}"
+                       AutomationProperties.HeadingLevel="Level2" />
+
+            <TextBox x:Name="NewCommentBox"
+                     Grid.Row="10"
+                     MinHeight="100"
+                     Padding="6,4"
+                     TabIndex="7"
+                     AcceptsReturn="True"
+                     AcceptsTab="False"
+                     TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto"
+                     HorizontalScrollBarVisibility="Disabled"
+                     VerticalContentAlignment="Top" />
+
+            <Button x:Name="SendCommentButton"
+                    Grid.Row="11"
+                    Margin="0,8,0,0"
+                    Padding="14,6"
+                    HorizontalAlignment="Right"
+                    TabIndex="8" />
+
+            <TextBlock x:Name="HintText"
+                       Grid.Row="12"
+                       Margin="0,8,0,0"
+                       Style="{StaticResource Style.Hint}" />
+
+            <controls:ReadOnlyTextPane x:Name="StatusPane"
+                                       Grid.Row="13"
+                                       Margin="0,8,0,0"
+                                       MinHeight="44"
+                                       MaxHeight="90"
+                                       TabIndex="9"
+                                       AutomationProperties.LiveSetting="Polite" />
+        </Grid>
+    </ScrollViewer>
+</UserControl>

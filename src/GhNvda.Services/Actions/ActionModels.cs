@@ -50,3 +50,18 @@ public sealed record WorkflowRunDetail(
 /// when the workflow did start.
 /// </summary>
 public sealed record WorkflowDispatchResult(long? RunId, string? RunUrl, string? HtmlUrl);
+
+/// <summary>
+/// One artifact a run left behind: the file GitHub keeps for a while after the run, how big it is, and
+/// whether its life has already ended. An expired artifact is still listed, because GitHub still lists
+/// it, but it can no longer be downloaded, which is why the flag is carried instead of being worked out
+/// from the two dates: GitHub is the one that decides.
+/// </summary>
+public sealed record WorkflowArtifact(
+    long Id,
+    string Name,
+    long SizeInBytes,
+    bool Expired,
+    DateTimeOffset? CreatedAt,
+    DateTimeOffset? ExpiresAt,
+    string? ArchiveDownloadUrl);

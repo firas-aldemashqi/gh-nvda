@@ -10,7 +10,7 @@ namespace GhNvda.Services.Releases;
 ///   Repository.releases(first, after, orderBy: ReleaseOrder{field: ReleaseOrderField, direction})
 ///   ReleaseOrderField is CREATED_AT or NAME
 ///   Repository.release(tagName) for one release
-///   Release.tagName, .name, .isDraft, .isPrerelease, .isLatest, .publishedAt, .createdAt,
+///   Release.databaseId, .tagName, .name, .isDraft, .isPrerelease, .isLatest, .publishedAt, .createdAt,
 ///   .author{login}, .description, .releaseAssets(first, after)
 ///   ReleaseAsset.name, .size (bytes), .downloadCount, .url (the API address of the file)
 ///   Repository.refs(refPrefix, first, after, orderBy: RefOrder{field: RefOrderField, direction})
@@ -40,6 +40,7 @@ public sealed class GitHubReleaseService : IReleaseService
 
     /// <summary>The fields of one release, shared by the list query and the one-release query.</summary>
     private const string ReleaseFields = @"
+        databaseId
         tagName
         name
         isDraft
@@ -239,7 +240,10 @@ query RepositoryRelease($owner: String!, $name: String!, $tag: String!) {
             node.Author?.Login ?? string.Empty,
             node.Description,
             assets,
-            total > 0 ? total : assets.Count);
+            total > 0 ? total : assets.Count)
+        {
+            Id = node.DatabaseId ?? 0,
+        };
     }
 
     /// <summary>data.repository, for all three queries: only the connection the query asked for is set.</summary>
@@ -271,6 +275,12 @@ query RepositoryRelease($owner: String!, $name: String!, $tag: String!) {
     /// <summary>One release, as the list and the detail screen read it.</summary>
     internal sealed class ReleaseNode
     {
+        /// <summary>
+        /// The release's database id, which is what the REST write endpoints take as release_id.
+        /// https://docs.github.com/en/graphql/reference/objects#release
+        /// </summary>
+        public long? DatabaseId { get; set; }
+
         public string? TagName { get; set; }
 
         public string? Name { get; set; }

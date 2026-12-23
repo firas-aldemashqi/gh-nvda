@@ -9,9 +9,14 @@ using GhNvda.App.Screens;
 using GhNvda.App.Screens.Actions;
 using GhNvda.App.Screens.Assistant;
 using GhNvda.App.Screens.Code;
+using GhNvda.App.Screens.Discussions;
+using GhNvda.App.Screens.Gists;
+using GhNvda.App.Screens.Projects;
 using GhNvda.App.Screens.PullRequests;
 using GhNvda.App.Screens.Search;
+using GhNvda.App.Screens.Security;
 using GhNvda.App.Screens.Social;
+using GhNvda.App.Screens.Wiki;
 using GhNvda.Contracts.Abstractions;
 using GhNvda.Contracts.Formatting;
 using GhNvda.Contracts.Localization;
@@ -394,6 +399,18 @@ public partial class ShellView : UserControl, ILayoutRegions
             ScreenIds.RepositoryDetail => _currentRepository is null
                 ? null
                 : new RepositoryParameter(_currentRepository.Owner, _currentRepository.Name),
+            ScreenIds.SecurityAlerts => _currentRepository is null
+                ? null
+                : new SecurityParameter(_currentRepository.Owner, _currentRepository.Name),
+            ScreenIds.DiscussionsList => _currentRepository is null
+                ? null
+                : new DiscussionListParameter(_currentRepository.Owner, _currentRepository.Name),
+            ScreenIds.ProjectsList => _currentRepository is null
+                ? null
+                : new ProjectListParameter(_currentRepository.Owner, _currentRepository.Name),
+            ScreenIds.WikiPage => _currentRepository is null
+                ? null
+                : new WikiParameter(_currentRepository.Owner, _currentRepository.Name),
             _ => null,
         };
         var entry = new NavigationEntry(node.ScreenId, ShellRegionId.List, node.Title, parameter);
@@ -562,6 +579,14 @@ public partial class ShellView : UserControl, ILayoutRegions
                 Remember(edit.Owner, edit.Name, edit.Branch);
                 break;
 
+            case CommitListParameter commits:
+                Remember(commits.Owner, commits.Name, commits.Branch);
+                break;
+
+            case BlameParameter blame:
+                Remember(blame.Owner, blame.Name, blame.Branch);
+                break;
+
             case ActionRunListParameter runs:
                 Remember(runs.Owner, runs.Name, null);
                 break;
@@ -601,6 +626,33 @@ public partial class ShellView : UserControl, ILayoutRegions
                 _currentRepository = new IssueListParameter(release.Owner, release.Name);
                 _currentReleaseTag = release.TagName;
                 UpdateStatusBar();
+                break;
+
+            // The community screens belong to the repository they name, so opening one also makes it the
+            // repository the other repository sections open. The gist screens name no repository: a gist
+            // belongs to the account, so they leave the current one alone.
+            case DiscussionListParameter discussions:
+                Remember(discussions.Owner, discussions.Name, null);
+                break;
+
+            case DiscussionDetailParameter discussion:
+                Remember(discussion.Owner, discussion.Name, null);
+                break;
+
+            case DiscussionComposeParameter discussionCompose:
+                Remember(discussionCompose.Owner, discussionCompose.Name, null);
+                break;
+
+            case ProjectListParameter projects:
+                Remember(projects.Owner, projects.Name, null);
+                break;
+
+            case ProjectDetailParameter project:
+                Remember(project.Owner, project.Name, null);
+                break;
+
+            case WikiParameter wiki:
+                Remember(wiki.Owner, wiki.Name, null);
                 break;
         }
     }

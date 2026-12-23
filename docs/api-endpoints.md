@@ -95,6 +95,46 @@ https://docs.github.com/en/graphql/reference/enums#repositoryaffiliation
 type when it is present and falls back to the message, and leaves anything unrecognised as `Unknown`
 rather than guessing (see github/docs#22607).
 
+## Actions (REST)
+
+The Actions part of the GraphQL schema has no steps, so the whole Actions surface is REST: runs, jobs,
+steps, logs, artifacts and the three actions on a run. Every row below is from GitHub's own page for
+these endpoints, and the paths and status codes were checked against the OpenAPI description the docs
+are generated from (`github/rest-api-description`, `descriptions/api.github.com`).
+https://docs.github.com/en/rest/actions
+
+| Call | What the app sends | What it reads | Source |
+| --- | --- | --- | --- |
+| `GET /repos/{owner}/{repo}/actions/runs` | `per_page` (capped at 100), `page` | `total_count`, and per run `id`, `name`, `run_number`, `run_attempt`, `head_branch`, `head_sha`, `event`, `status`, `conclusion`, `created_at`, `updated_at` | https://docs.github.com/en/rest/actions/workflow-runs#list-workflow-runs-for-a-repository |
+| `GET /repos/{owner}/{repo}/actions/runs/{run_id}` | nothing | the same run fields | https://docs.github.com/en/rest/actions/workflow-runs#get-a-workflow-run |
+| `GET /repos/{owner}/{repo}/actions/runs/{run_id}/jobs` | `per_page`, `page`, at most five pages | `total_count`, and per job `id`, `name`, `status`, `conclusion`, `started_at`, `completed_at`, `steps[] { number, name, status, conclusion }` | https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run |
+| `GET /repos/{owner}/{repo}/actions/runs/{run_id}/artifacts` | `per_page` (capped at 100), `page` | `total_count`, and per artifact `id`, `name`, `size_in_bytes`, `expired`, `created_at`, `expires_at`, `archive_download_url` | https://docs.github.com/en/rest/actions/artifacts#list-workflow-run-artifacts |
+| `POST /repos/{owner}/{repo}/actions/runs/{run_id}/rerun` | no body | 201 Created with an empty object | https://docs.github.com/en/rest/actions/workflow-runs#re-run-a-workflow |
+| `POST /repos/{owner}/{repo}/actions/runs/{run_id}/rerun-failed-jobs` | no body | 201 Created with an empty object | https://docs.github.com/en/rest/actions/workflow-runs#re-run-failed-jobs-from-a-workflow-run |
+| `POST /repos/{owner}/{repo}/actions/runs/{run_id}/cancel` | no body | 202 Accepted, or 409 when the run has already finished | https://docs.github.com/en/rest/actions/workflow-runs#cancel-a-workflow-run |
+| `GET /repos/{owner}/{repo}/actions/jobs/{job_id}/logs` | the API headers and the token on the first request only | a `302` whose `Location` holds the plain-text log; the redirect is followed without the token | https://docs.github.com/en/rest/actions/workflow-jobs#download-job-logs-for-a-workflow-run |
+| `GET /repos/{owner}/{repo}/actions/jobs/{job_id}/steps/{step_number}/logs` | the same | the same, for one step of that job | https://docs.github.com/en/rest/actions/workflow-jobs#download-step-logs-for-a-workflow-run-job |
+| `GET /repos/{owner}/{repo}/actions/artifacts/{artifact_id}/zip` | the same; `:archive_format` must be `zip` | a `302` whose `Location` holds the archive, or 410 for an artifact whose life has ended | https://docs.github.com/en/rest/actions/artifacts#download-an-artifact |
+
+Four rules the code follows from those pages:
+
+- **The token goes on the first request only.** A 302 leaves `api.github.com` for a storage host, and a
+token sent there is a token handed to a party that does not need it. The same rule as a release file.
+- **A step's log is asked for by its own endpoint.** The app does not download the job's log and cut it
+up by eye: GitHub documents `.../jobs/{job_id}/steps/{step_number}/logs` for exactly one step, and the
+`step_number` is the `number` field the job's `steps` array carries.
+- **The links expire in a minute**, which is why nothing is cached: every read of a log or a download of
+an artifact asks for a fresh redirect.
+- **A log is cut at 256 KB.** The docs put no ceiling on a job log, and a window that holds tens of
+megabytes stops answering; the cut is reported in Arabic at the end of the pane instead of being hidden.
+
+**A judgment call, not a documented rule:** the re-run buttons are decided by `RunActionPlanner` rather
+than by trying and reading the failure. GitHub documents 201 for both re-runs and 409 for a cancel of a
+finished run, but not which states make a re-run legal, so the app offers a re-run only once the run has
+finished and offers "re-run the failed jobs" only when the run's own conclusion, or one of its jobs', is
+`failure`, `timed_out`, `startup_failure`, `cancelled` or `action_required`.
+
+
 ## Notifications (REST)
 
 The inbox has no GraphQL equivalent, so it is the one list the app reads over REST. Every row below is
@@ -131,3 +171,121 @@ so the releases page is opened instead of a guessed tag.
 **Windows notifications.** The toast sends nothing itself: the background poll reads the same
 `GET /notifications`, so it costs one request every five minutes while the app is open, and nothing at
 all while the switch is off or the app identity is not registered on the machine.
+
+## Writing releases and repositories
+
+Added by the releases-and-repositories write pass. Every row is from GitHub's own page for the endpoint,
+and the addresses are the ones the code builds.
+
+| Call | What the app sends | What it reads | Source |
+| --- | --- | --- | --- |
+| `POST /repos/{owner}/{repo}/releases` | `tag_name` (required), `name`, `body`, `draft`, `prerelease` | the release it created: `id`, `tag_name`, `name`, `body`, `draft`, `prerelease`, `published_at`, `created_at`, `author.login`, `assets[]` | https://docs.github.com/en/rest/releases/releases#create-a-release |
+| `PATCH /repos/{owner}/{repo}/releases/{release_id}` | `name`, `body`, `draft`, `prerelease` — and deliberately **no** `tag_name` | the same release fields, updated | https://docs.github.com/en/rest/releases/releases#update-a-release |
+| `DELETE /repos/{owner}/{repo}/releases/{release_id}` | no body | `204` with no body; the tag stays in the repository | https://docs.github.com/en/rest/releases/releases#delete-a-release |
+| `POST https://uploads.github.com/repos/{owner}/{repo}/releases/{release_id}/assets?name={name}` | the file as raw binary, its `Content-Type` from its extension, `Content-Length` declared, the token | `201` with the asset: `name`, `size`, `download_count`, `url` | https://docs.github.com/en/rest/releases/assets#upload-a-release-asset |
+| `POST /user/repos` | `name` (required), `description` (omitted when blank), `private` | the repository: `id`, `name`, `owner.login`, `description`, `private`, `default_branch`, `language`, `stargazers_count`, `updated_at` | https://docs.github.com/en/rest/repos/repos#create-a-repository-for-the-authenticated-user |
+| `POST /repos/{owner}/{repo}/forks` | `name` only when the reader chose one; otherwise no body | the fork, in the same shape as a repository; status `202`, because the fork finishes in the background | https://docs.github.com/en/rest/repos/forks#create-a-fork |
+| `PATCH /repos/{owner}/{repo}` | `description`, `private` | the repository, in the same shape as above | https://docs.github.com/en/rest/repos/repos#update-a-repository |
+| `GET /repos/{owner}/{repo}/topics` | — | `names` | https://docs.github.com/en/rest/repos/repos#get-all-repository-topics |
+| `PUT /repos/{owner}/{repo}/topics` | `names` — the whole list, so an empty list removes every topic | `names` | https://docs.github.com/en/rest/repos/repos#replace-all-repository-topics |
+| `GET /repos/{owner}/{repo}/collaborators?affiliation=all&per_page=100` | — | per row `login`, `role_name`, `permissions` | https://docs.github.com/en/rest/collaborators/collaborators#list-repository-collaborators |
+| `PUT /repos/{owner}/{repo}/collaborators/{username}` | `permission` — one of `pull`, `triage`, `push`, `maintain`, `admin` | `201` when an invitation was created, `204` when the access was set at once; nothing is read from either | https://docs.github.com/en/rest/collaborators/collaborators#add-a-repository-collaborator |
+| `DELETE /repos/{owner}/{repo}/collaborators/{username}` | no body | `204` with no body | https://docs.github.com/en/rest/collaborators/collaborators#remove-a-repository-collaborator |
+
+Three things worth stating, because they are easy to get wrong and each one was a decision:
+
+- **The upload host is not the API host.** A release asset is posted to `uploads.github.com`, and a file
+  posted to `api.github.com` is a 404 that reads like a permission problem. `GitHubEndpoints.UploadsBaseUrl`
+  is the one place that address lives.
+- **The tag is never moved by the app.** `PATCH` accepts `tag_name`, and the app does not send it: a tag is
+  what a build script and a saved link point at, so moving it is not something a form should do.
+- **`private` is the switch, not `visibility`.** `PATCH` accepts both, and sending both invites a reply that
+  disagrees with itself on an organization that restricts one of them, so the app sends `private` only.
+  The five permission values the form offers are the documented set; a role GitHub reports that is not one of
+  them (an organization's custom role) is read from the `permissions` flags beside it, and only when those
+  say nothing either does the screen call it unknown, so a Latin role name never reaches an Arabic screen.
+## Notifications: the filters, and the thread commands
+
+Added with the notification filters and the three thread commands. All from GitHub's own page for these
+endpoints: https://docs.github.com/en/rest/activity/notifications
+
+| Call | What the app sends | What it reads |
+| --- | --- | --- |
+| `GET /notifications` | `all=true` only for the whole inbox and for the archive, `participating=true` only for the participating filter, `is_done=true` only for the archive, `per_page` (capped at 50), `page` | the same row fields as before, plus `reason`, which is what the three reason filters narrow on |
+| `PATCH /notifications/threads/{thread_id}` | no body | 205, no body: one thread marked read |
+| `DELETE /notifications/threads/{thread_id}` | no body | 204, no body: one thread marked done, which is GitHub's own archive |
+| `DELETE /notifications/threads/{thread_id}/subscription` | no body | 204, no body: the account is unsubscribed from the thread |
+
+**Not documented by GitHub:** any call that marks a thread unread again. The page lists the list, mark as
+read, get a thread, mark a thread as read, mark a thread as done, the three subscription calls, the
+repository list and the repository mark-as-read. There is no unread, so the app shows that command
+disabled with the reason beside it instead of offering a button that would fail.
+
+The three reason filters are narrowed on this side, because the list endpoint has no `reason` parameter:
+`mention` and `team_mention` for mentions, `assign` for assignments, `review_requested` for review
+requests. A page can therefore arrive with fewer rows than it carried, and the page that decides whether
+another one follows is the count GitHub sent, not the count that survived.
+
+## Issues: the edit and the sub-issues
+
+https://docs.github.com/en/rest/issues/issues#update-an-issue
+
+| Call | What the app sends | What it reads |
+| --- | --- | --- |
+| `PATCH /repos/{owner}/{repo}/issues/{issue_number}` | `title`, `body` (an empty string clears it), `labels` (an empty array removes them all), `assignees` (the same) | `number`, `html_url`, `title`, `labels[].name`, `assignees[].login` — the labels and assignees read back are what GitHub actually applied |
+
+https://docs.github.com/en/rest/issues/sub-issues
+
+| Call | What the app sends | What it reads |
+| --- | --- | --- |
+| `GET /repos/{owner}/{repo}/issues/{issue_number}/sub_issues` | `per_page` (max 100), `page` | each row `number`, `title`, `state`, `html_url` |
+| `GET /repos/{owner}/{repo}/issues/{issue_number}` | — | `id`, the database id the two writes below take |
+| `POST /repos/{owner}/{repo}/issues/{issue_number}/sub_issues` | `{"sub_issue_id": <database id>}` | 201 and the child issue |
+| `DELETE /repos/{owner}/{repo}/issues/{issue_number}/sub_issue` | `{"sub_issue_id": <database id>}` | 200 and the child issue |
+
+The removal endpoint is the singular `sub_issue` address with the id in the body, which is what GitHub's
+own example shows; the listing and the addition use the plural one. The reader types the child's
+**number**, so the number is resolved to its database id by a read first, and nothing builds an id from a
+pattern.
+
+## Attachments: what is not possible
+
+https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/attaching-files
+
+GitHub attaches a file in the browser: dropping it into the box uploads it and inserts the anonymized
+address. Its REST API has no endpoint that uploads a file to an issue or a comment, and the two requests
+that would add one are still open on GitHub's tracker (github/cli#1895, isaacs/github#1133). The app
+therefore checks the file, says what GitHub allows (10 MB for an image, 100 MB for a video on a paid
+plan, 25 MB for anything else) and builds the Markdown link from the address the reader brings back. It
+never uploads the file and never says it did.
+
+## Organizations
+
+https://docs.github.com/en/rest/orgs/orgs
+
+| Call | What it reads |
+| --- | --- |
+| `GET /user/orgs` | `login`, `id`, `description`; needs `read:org` or `user`, which the app already asks for |
+| `GET /orgs/{org}` | `login`, `name`, `description`, `blog`, `location`, `is_verified`, `public_repos`, `public_members`, `created_at` |
+| `GET /orgs/{org}/repos?type=all` | `id`, `name`, `owner.login`, `description`, `private`, `default_branch`, `language`, `stargazers_count`, `updated_at` |
+
+## Security alerts
+
+Each list needs the `security_events` scope, which the app already asks for, and answers 403 or 404 when
+the repository does not have the feature or the account cannot see it.
+
+| Call | Source |
+| --- | --- |
+| `GET /repos/{owner}/{repo}/dependabot/alerts?state=&per_page=&page=` | https://docs.github.com/en/rest/dependabot/alerts#list-dependabot-alerts-for-a-repository |
+| `GET /repos/{owner}/{repo}/code-scanning/alerts?state=&per_page=&page=` | https://docs.github.com/en/rest/code-scanning/code-scanning#list-code-scanning-alerts-for-a-repository |
+| `GET /repos/{owner}/{repo}/secret-scanning/alerts?state=&per_page=&page=` | https://docs.github.com/en/rest/secret-scanning/secret-scanning#list-secret-scanning-alerts-for-a-repository |
+
+Fields read: Dependabot's `number`, `state`, `dependency.package.name`, `dependency.package.ecosystem`,
+`dependency.manifest_path`, `security_advisory.summary`, `security_advisory.severity`, `created_at`,
+`html_url`; code scanning's `number`, `state`, `rule.id`, `rule.description`, `rule.severity`,
+`rule.security_severity_level`, `tool.name`, `most_recent_instance.location.path` and `.start_line`,
+`created_at`, `html_url`; secret scanning's `number`, `state`, `secret_type`, `secret_type_display_name`,
+`created_at`, `html_url`.
+
+**Deliberately not read:** the `secret` member of a secret scanning alert. The service declares no member
+for it, so a found secret cannot reach a screen, the log or a spoken sentence.

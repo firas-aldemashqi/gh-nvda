@@ -210,6 +210,19 @@ public sealed record PullRequestDetail(
 {
     /// <summary>True when the pull request is still open, which is the only state that can be merged.</summary>
     public bool IsOpen => State == PullRequestState.Open;
+
+    /// <summary>
+    /// The review conversations of this pull request, each with whether it is resolved. Read with the
+    /// detail in the same GraphQL request, so a reader who resolves one never has to reload the screen to
+    /// see the rest; empty when GitHub reported none.
+    /// </summary>
+    public IReadOnlyList<PullRequestReviewThread> Threads { get; init; } = Array.Empty<PullRequestReviewThread>();
+
+    /// <summary>
+    /// Who GitHub asks for a review right now: accounts and teams. An empty list means nobody was asked,
+    /// which the screen says in Arabic rather than leaving a blank line.
+    /// </summary>
+    public IReadOnlyList<PullRequestReviewer> RequestedReviewers { get; init; } = Array.Empty<PullRequestReviewer>();
 }
 
 /// <summary>One review as it was submitted, so the screen can say what happened instead of guessing.</summary>

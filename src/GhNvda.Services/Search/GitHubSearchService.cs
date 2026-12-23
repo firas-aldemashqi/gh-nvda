@@ -11,15 +11,17 @@ namespace GhNvda.Services.Search;
 /// same ones every other call in the app uses.
 ///
 /// Why REST and not GraphQL, which carries the rest of the app's reads: the GraphQL search type has no
-/// code search, so a GraphQL answer would cover three of the four kinds and leave the fourth on REST.
-/// One shape for all four is worth more here than one transport for three of them. Each address, field
-/// and limit below is from GitHub's own documentation:
+/// code search and no commit search, so a GraphQL answer would cover part of the kinds and leave the rest
+/// on REST. One shape for all seven is worth more here than one transport for some of them. Each address,
+/// field and limit below is from GitHub's own documentation:
 ///   https://docs.github.com/en/rest/search/search?apiVersion=2026-03-10
 ///   https://docs.github.com/en/rest/search/search?apiVersion=2026-03-10#search-repositories
 ///   https://docs.github.com/en/rest/search/search?apiVersion=2026-03-10#search-issues-and-pull-requests
 ///   https://docs.github.com/en/rest/search/search?apiVersion=2026-03-10#search-code
+///   https://docs.github.com/en/rest/search/search?apiVersion=2026-03-10#search-commits
+///   https://docs.github.com/en/rest/search/search?apiVersion=2026-03-10#search-users
 ///
-/// Three facts from those pages decide the shape of this class:
+/// Four facts from those pages decide the shape of this class:
 ///   - GitHub serves at most 1,000 results per search and at most 100 per page, so paging stops there
 ///     instead of asking for a page that cannot exist.
 ///   - issue search covers issues and pull requests in one endpoint, and <c>is:issue</c> / <c>is:pr</c>
@@ -29,6 +31,10 @@ namespace GhNvda.Services.Search;
 ///     <c>incomplete_results</c> set, which the screen says rather than hiding.
 ///   - only the default branch is indexed for code search, and that endpoint requires authentication:
 ///     https://docs.github.com/en/search-github/searching-on-github/searching-code
+///   - accounts are one endpoint with a qualifier: <c>type:user</c> and <c>type:org</c> are what tell a
+///     person from an organization, exactly as <c>is:issue</c> and <c>is:pr</c> tell an issue from a pull
+///     request:
+///     https://docs.github.com/en/search-github/searching-on-github/searching-users
 ///
 /// Rate limits: authenticated search allows 30 requests per minute, except code search, which allows 10
 /// and requires a token. The screen fires one request per deliberate action, never per keystroke, which
@@ -48,11 +54,21 @@ public sealed class GitHubSearchService : ISearchService
     /// <summary>The qualifier that narrows issue search to pull requests, as GitHub documents it.</summary>
     public const string PullRequestQualifier = "is:pr";
 
+    /// <summary>The qualifier that narrows account search to personal accounts.</summary>
+    public const string UserQualifier = "type:user";
+
+    /// <summary>The qualifier that narrows account search to organizations.</summary>
+    public const string OrganizationQualifier = "type:org";
+
     private const string RepositoriesPath = "search/repositories";
 
     private const string IssuesPath = "search/issues";
 
     private const string CodePath = "search/code";
+
+    private const string CommitsPath = "search/commits";
+
+    private const string UsersPath = "search/users";
 
     private readonly IGitHubClient _client;
 
@@ -73,7 +89,7 @@ public sealed class GitHubSearchService : ISearchService
 
         var parameters = new Dictionary<string, string?>
         {
-            ["q"] = ComposeQuery(query.Text, query.Kind),
+            ["q"] = ComposeQuery(query.Text, query.Kind, query.Filters),
             ["per_page"] = perPage.ToString(CultureInfo.InvariantCulture),
             ["page"] = pageNumber.ToString(CultureInfo.InvariantCulture),
         };
@@ -108,40 +124,88 @@ public sealed class GitHubSearchService : ISearchService
                 return BuildPage(envelope, pageNumber, perPage, MapCode);
             }
 
+            case SearchKind.Commits:
+            {
+                var envelope = await _client
+                    .GetAsync<SearchEnvelope<CommitItem>>(CommitsPath, parameters, ct)
+                    .ConfigureAwait(false);
+
+                return BuildPage(envelope, pageNumber, perPage, MapCommit);
+            }
+
+            case SearchKind.Users:
+            case SearchKind.Organizations:
+            {
+                var envelope = await _client
+                    .GetAsync<SearchEnvelope<AccountItem>>(UsersPath, parameters, ct)
+                    .ConfigureAwait(false);
+
+                return BuildPage(envelope, pageNumber, perPage, MapAccount);
+            }
+
             default:
                 throw new ArgumentOutOfRangeException(nameof(query), query.Kind, "This kind of search has no endpoint.");
         }
     }
 
     /// <summary>
-    /// The words sent to GitHub: what the user typed, trimmed, plus the one qualifier a kind needs.
-    /// A query that already names its own kind with a qualifier is left exactly as typed, because a
-    /// query with both <c>is:issue</c> and <c>is:pr</c> matches nothing: the user's own words win over
-    /// the kind list, and the row still says what each result really is.
+    /// The words sent to GitHub for a kind with no qualifiers of the reader's own. Kept as its own
+    /// overload because a kind is still a whole query on its own, and the tests read it that way.
     /// </summary>
-    public static string ComposeQuery(string text, SearchKind kind)
+    public static string ComposeQuery(string text, SearchKind kind) => ComposeQuery(text, kind, null);
+
+    /// <summary>
+    /// The query sent to GitHub: what the user typed, trimmed, then the qualifier a kind needs, then the
+    /// qualifiers the reader filled in that this kind can use.
+    ///
+    /// Two rules hold it together. A query that already names its own kind with a qualifier is left as
+    /// typed, because a query with both <c>is:issue</c> and <c>is:pr</c> matches nothing; and a kind's own
+    /// qualifier is only added when the reader's words did not already name one. The words may be empty
+    /// when a qualifier is there to carry the search, except for code search, which GitHub refuses without
+    /// a search term.
+    /// </summary>
+    public static string ComposeQuery(string text, SearchKind kind, SearchQualifiers? qualifiers)
     {
         var trimmed = (text ?? string.Empty).Trim();
+        var filters = qualifiers ?? SearchQualifiers.None;
+        var qualifier = filters.ComposeFor(kind);
 
-        if (trimmed.Length == 0)
+        if (trimmed.Length == 0 && (SearchQueryRules.NeedsWords(kind) || qualifier.Length == 0))
         {
             throw new ArgumentException("A search needs at least one word.", nameof(text));
         }
 
-        var qualifier = kind switch
-        {
-            SearchKind.Issues => IssueQualifier,
-            SearchKind.PullRequests => PullRequestQualifier,
-            _ => null,
-        };
+        var parts = new List<string>();
 
-        if (qualifier is null || NamesItsOwnKind(trimmed))
+        if (trimmed.Length > 0)
         {
-            return trimmed;
+            parts.Add(trimmed);
         }
 
-        return trimmed + " " + qualifier;
+        var kindQualifier = KindQualifier(kind);
+
+        if (kindQualifier is not null && !NamesItsOwnKind(trimmed, kind))
+        {
+            parts.Add(kindQualifier);
+        }
+
+        if (qualifier.Length > 0)
+        {
+            parts.Add(qualifier);
+        }
+
+        return string.Join(' ', parts);
     }
+
+    /// <summary>The qualifier that tells one kind apart inside a shared endpoint, or null when it is alone.</summary>
+    private static string? KindQualifier(SearchKind kind) => kind switch
+    {
+        SearchKind.Issues => IssueQualifier,
+        SearchKind.PullRequests => PullRequestQualifier,
+        SearchKind.Users => UserQualifier,
+        SearchKind.Organizations => OrganizationQualifier,
+        _ => null,
+    };
 
     /// <summary>The endpoint a kind is read from, for the documentation and the tests.</summary>
     public static string PathFor(SearchKind kind) => kind switch
@@ -149,21 +213,38 @@ public sealed class GitHubSearchService : ISearchService
         SearchKind.Repositories => RepositoriesPath,
         SearchKind.Issues or SearchKind.PullRequests => IssuesPath,
         SearchKind.Code => CodePath,
+        SearchKind.Commits => CommitsPath,
+        SearchKind.Users or SearchKind.Organizations => UsersPath,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "This kind of search has no endpoint."),
     };
 
     /// <summary>
-    /// True when the query already carries one of the four qualifiers that decide issue or pull request.
-    /// A token is compared whole, so a word that merely contains "is:pr" is not mistaken for it.
+    /// True when the query already carries a qualifier that decides which kind of result comes back, for the
+    /// endpoint the kind is read from: <c>is:issue</c> and <c>is:pr</c> for the issue endpoint, <c>type:user</c>
+    /// and <c>type:org</c> for the account endpoint. A query with both <c>is:issue</c> and <c>is:pr</c> matches
+    /// nothing, so the user's own words win over the kind list. A token is compared whole, so a word that
+    /// merely contains "is:pr" is not mistaken for it.
     /// </summary>
-    private static bool NamesItsOwnKind(string query)
+    private static bool NamesItsOwnKind(string query, SearchKind kind)
     {
         foreach (var token in query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
         {
-            if (token.Equals(IssueQualifier, StringComparison.OrdinalIgnoreCase)
-                || token.Equals(PullRequestQualifier, StringComparison.OrdinalIgnoreCase)
-                || token.Equals("type:issue", StringComparison.OrdinalIgnoreCase)
-                || token.Equals("type:pr", StringComparison.OrdinalIgnoreCase))
+            var named = kind switch
+            {
+                SearchKind.Issues or SearchKind.PullRequests =>
+                    token.Equals(IssueQualifier, StringComparison.OrdinalIgnoreCase)
+                    || token.Equals(PullRequestQualifier, StringComparison.OrdinalIgnoreCase)
+                    || token.Equals("type:issue", StringComparison.OrdinalIgnoreCase)
+                    || token.Equals("type:pr", StringComparison.OrdinalIgnoreCase),
+
+                SearchKind.Users or SearchKind.Organizations =>
+                    token.Equals(UserQualifier, StringComparison.OrdinalIgnoreCase)
+                    || token.Equals(OrganizationQualifier, StringComparison.OrdinalIgnoreCase),
+
+                _ => false,
+            };
+
+            if (named)
             {
                 return true;
             }
@@ -274,6 +355,74 @@ public sealed class GitHubSearchService : ISearchService
             IsPrivate: item.Repository?.Private ?? false,
             UpdatedAt: item.LastModifiedAt,
             DefaultBranch: item.Repository?.DefaultBranch);
+    }
+
+    /// <summary>
+    /// One commit. The repository comes from the result's own <c>repository</c> object, which commit search
+    /// always sends; a commit GitHub could not attribute to a repository keeps both halves empty and the
+    /// row says so instead of inventing one.
+    /// </summary>
+    private static SearchHit? MapCommit(CommitItem item)
+    {
+        if (string.IsNullOrWhiteSpace(item.Sha))
+        {
+            return null;
+        }
+
+        var (owner, name) = Split(item.Repository?.FullName, null, null);
+
+        var login = item.Author?.Login;
+        var author = string.IsNullOrEmpty(login)
+            ? item.Commit?.Author?.Name ?? string.Empty
+            : login!;
+
+        var when = item.Commit?.Committer?.Date ?? item.Commit?.Author?.Date;
+
+        return new SearchHit(
+            SearchKind.Commits,
+            owner,
+            name,
+            FirstLine(item.Commit?.Message),
+            AuthorLogin: author,
+            UpdatedAt: when,
+            Sha: item.Sha);
+    }
+
+    /// <summary>
+    /// One account. As with issues and pull requests, the kind comes from the reply rather than from the
+    /// kind that was asked for: GitHub says which one an account is in its <c>type</c>, and a row that said
+    /// "user" about an organization would be the one mistake this screen cannot make.
+    /// </summary>
+    private static SearchHit? MapAccount(AccountItem item)
+    {
+        if (string.IsNullOrWhiteSpace(item.Login))
+        {
+            return null;
+        }
+
+        var kind = string.Equals(item.Type, "Organization", StringComparison.OrdinalIgnoreCase)
+            ? SearchKind.Organizations
+            : SearchKind.Users;
+
+        return new SearchHit(
+            kind,
+            string.Empty,
+            string.Empty,
+            item.Login!,
+            AuthorLogin: item.Login);
+    }
+
+    /// <summary>The first line of a message, which is what a row shows and what a person calls its title.</summary>
+    private static string FirstLine(string? message)
+    {
+        if (string.IsNullOrEmpty(message))
+        {
+            return string.Empty;
+        }
+
+        var cut = message.IndexOfAny(new[] { '\r', '\n' });
+
+        return cut < 0 ? message : message[..cut];
     }
 
     /// <summary>
@@ -390,6 +539,55 @@ public sealed class GitHubSearchService : ISearchService
 
         [JsonPropertyName("user")]
         public ActorItem? User { get; set; }
+    }
+
+    /// <summary>One commit search result: the hash, the commit itself, the account and the repository.</summary>
+    internal sealed class CommitItem
+    {
+        [JsonPropertyName("sha")]
+        public string? Sha { get; set; }
+
+        [JsonPropertyName("commit")]
+        public SearchCommitBody? Commit { get; set; }
+
+        [JsonPropertyName("author")]
+        public ActorItem? Author { get; set; }
+
+        [JsonPropertyName("repository")]
+        public RepositoryRefItem? Repository { get; set; }
+    }
+
+    /// <summary>The commit object inside a commit search result: its message, its author and its committer.</summary>
+    internal sealed class SearchCommitBody
+    {
+        [JsonPropertyName("message")]
+        public string? Message { get; set; }
+
+        [JsonPropertyName("author")]
+        public SearchSignature? Author { get; set; }
+
+        [JsonPropertyName("committer")]
+        public SearchSignature? Committer { get; set; }
+    }
+
+    /// <summary>A git signature in a commit search result: a name and a date, with no account attached.</summary>
+    internal sealed class SearchSignature
+    {
+        [JsonPropertyName("name")]
+        public string? Name { get; set; }
+
+        [JsonPropertyName("date")]
+        public DateTimeOffset? Date { get; set; }
+    }
+
+    /// <summary>One account search result: its login and whether it is a person or an organization.</summary>
+    internal sealed class AccountItem
+    {
+        [JsonPropertyName("login")]
+        public string? Login { get; set; }
+
+        [JsonPropertyName("type")]
+        public string? Type { get; set; }
     }
 
     /// <summary>One code search result: the file, where it lives, and the branch it was found at.</summary>

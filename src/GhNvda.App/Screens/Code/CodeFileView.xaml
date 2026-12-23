@@ -11,7 +11,8 @@
         file and the arrow keys move by line inside it.
 
         The editing step is not a property of this screen: it is one button, and it opens a different
-        screen. Nothing here can change the file.
+        screen. Nothing here can change the file. The history and the blame are the same kind of step:
+        one button each, opening their own screen in this region.
     -->
     <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
         <Grid.RowDefinitions>
@@ -56,6 +57,16 @@
                     Padding="12,6"
                     TabIndex="3"
                     Visibility="Collapsed" />
+            <Button x:Name="HistoryButton"
+                    Margin="8,0,0,0"
+                    Padding="12,6"
+                    TabIndex="4"
+                    Visibility="Collapsed" />
+            <Button x:Name="BlameButton"
+                    Margin="8,0,0,0"
+                    Padding="12,6"
+                    TabIndex="5"
+                    Visibility="Collapsed" />
         </StackPanel>
 
         <controls:ReadOnlyTextPane x:Name="StatusPane"
@@ -63,7 +74,7 @@
                                    Margin="0,8,0,0"
                                    MinHeight="44"
                                    MaxHeight="90"
-                                   TabIndex="4"
+                                   TabIndex="6"
                                    AutomationProperties.LiveSetting="Polite" />
     </Grid>
 </UserControl>

@@ -33,4 +33,10 @@ public static class IssueOperations
 
     /// <summary>Closing or reopening one issue.</summary>
     public const string State = LogOperations.IssueState;
+
+    /// <summary>Editing an issue's title, description, labels or assignees.</summary>
+    public const string Edit = LogOperations.IssueEdit;
+
+    /// <summary>Adding or removing one sub-issue.</summary>
+    public const string SubIssue = LogOperations.IssueSubIssue;
 }

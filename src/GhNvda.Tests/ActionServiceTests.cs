@@ -262,7 +262,318 @@ public class ActionServiceTests
     {
         Assert.Equal("run:9001", ActionText.FocusId(9001));
         Assert.Equal("job:2", ActionText.JobFocusId(2));
+        Assert.Equal("artifact:8001", ActionText.ArtifactFocusId(8001));
     }
+
+    // ---------------------------------------------------------------- the artifacts
+
+    private const string ArtifactsReply = """
+    {"total_count":2,"artifacts":[
+      {"id":8001,"name":"screenshots","size_in_bytes":3145728,"expired":false,"created_at":"2026-12-22T09:00:00Z","expires_at":"2027-01-15T09:00:00Z","archive_download_url":"https://api.github.com/repos/octocat/hello-world/actions/artifacts/8001/zip"},
+      {"id":7990,"name":"logs-archive","size_in_bytes":655360,"expired":true,"created_at":"2026-11-01T09:00:00Z","expires_at":"2026-11-30T09:00:00Z","archive_download_url":"https://api.github.com/repos/octocat/hello-world/actions/artifacts/7990/zip"}
+    ]}
+    """;
+
+    [Fact]
+    public async Task TheArtifactsOfARun_AreMappedFieldByField()
+    {
+        var (service, handler) = Create();
+        handler.Reply(HttpStatusCode.OK, ArtifactsReply);
+
+        var page = await service.GetArtifactsAsync("octocat", "hello-world", 9001, new PagedRequest(2), CancellationToken.None);
+
+        Assert.Equal(2, page.Items.Count);
+        Assert.Equal(2, page.TotalCount);
+
+        var first = page.Items[0];
+        Assert.Equal(8001, first.Id);
+        Assert.Equal("screenshots", first.Name);
+        Assert.Equal(3145728, first.SizeInBytes);
+        Assert.False(first.Expired);
+        Assert.Equal(DateTimeOffset.Parse("2027-01-15T09:00:00Z"), first.ExpiresAt);
+        Assert.EndsWith("/actions/artifacts/8001/zip", first.ArchiveDownloadUrl, StringComparison.Ordinal);
+
+        Assert.True(page.Items[1].Expired);
+    }
+
+    [Fact]
+    public async Task TheArtifactsAreAskedForByPageUnderTheRun()
+    {
+        var (service, handler) = Create();
+        handler.Reply(HttpStatusCode.OK, ArtifactsReply);
+
+        await service.GetArtifactsAsync("octocat", "hello-world", 9001, new PagedRequest(50, "2"), CancellationToken.None);
+
+        Assert.EndsWith("/repos/octocat/hello-world/actions/runs/9001/artifacts", handler.Requests[0].Uri.AbsolutePath, StringComparison.Ordinal);
+        Assert.Contains("page=2", handler.Requests[0].Uri.Query, StringComparison.Ordinal);
+        Assert.Contains("per_page=50", handler.Requests[0].Uri.Query, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheLastArtifactPage_OffersNoNextPage()
+    {
+        var (service, handler) = Create();
+        handler.Reply(HttpStatusCode.OK, """
+        {"total_count":1,"artifacts":[
+          {"id":8001,"name":"screenshots","size_in_bytes":10,"expired":false}
+        ]}
+        """);
+
+        var page = await service.GetArtifactsAsync("octocat", "hello-world", 9001, PagedRequest.First, CancellationToken.None);
+
+        Assert.Null(page.NextCursor);
+    }
+
+    // ------------------------------------------------------------------ the writes
+
+    [Fact]
+    public async Task ReRunningAWholeRunPostsToItsOwnAddress()
+    {
+        var (service, handler) = Create();
+        handler.Reply(HttpStatusCode.Created, "{}");
+
+        await service.ReRunAsync("octocat", "hello-world", 9001, CancellationToken.None);
+
+        Assert.Equal(HttpMethod.Post, handler.Requests[0].Method);
+        Assert.EndsWith("/repos/octocat/hello-world/actions/runs/9001/rerun", handler.Requests[0].Uri.AbsolutePath, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ReRunningFailedJobsPostsToItsOwnAddress()
+    {
+        var (service, handler) = Create();
+        handler.Reply(HttpStatusCode.Created, "{}");
+
+        await service.ReRunFailedJobsAsync("octocat", "hello-world", 9001, CancellationToken.None);
+
+        Assert.Equal(HttpMethod.Post, handler.Requests[0].Method);
+        Assert.EndsWith("/repos/octocat/hello-world/actions/runs/9001/rerun-failed-jobs", handler.Requests[0].Uri.AbsolutePath, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task CancellingARunPostsToItsOwnAddress()
+    {
+        var (service, handler) = Create();
+        handler.Reply(HttpStatusCode.Accepted, "{}");
+
+        await service.CancelRunAsync("octocat", "hello-world", 9001, CancellationToken.None);
+
+        Assert.Equal(HttpMethod.Post, handler.Requests[0].Method);
+        Assert.EndsWith("/repos/octocat/hello-world/actions/runs/9001/cancel", handler.Requests[0].Uri.AbsolutePath, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ACancelGitHubRefusesKeepsItsConflictStatus()
+    {
+        var (service, handler) = Create();
+        handler.Reply(HttpStatusCode.Conflict, """{"message":"Cannot cancel a completed run"}""");
+
+        var failure = await Assert.ThrowsAsync<GitHubException>(
+            () => service.CancelRunAsync("octocat", "hello-world", 9001, CancellationToken.None));
+
+        Assert.Equal(409, failure.Error.StatusCode);
+    }
+
+    // ------------------------------------------------------------- what may be done
+
+    [Fact]
+    public void AFinishedSuccessfulRunCanBeRunAgainButNothingFailed()
+    {
+        var plan = RunActionPlanner.Plan(Run("completed", "success", Job("build", "completed", "success")));
+
+        Assert.True(plan.CanReRun);
+        Assert.False(plan.CanReRunFailed);
+        Assert.False(plan.CanCancel);
+        Assert.Contains(RunActionBlocker.AlreadyFinished, plan.Blockers);
+        Assert.Contains(RunActionBlocker.NothingFailed, plan.Blockers);
+    }
+
+    [Fact]
+    public void ARunningRunCanBeCancelledAndNotRunAgain()
+    {
+        var plan = RunActionPlanner.Plan(Run("in_progress", null, Job("build", "in_progress", null)));
+
+        Assert.False(plan.CanReRun);
+        Assert.False(plan.CanReRunFailed);
+        Assert.True(plan.CanCancel);
+        Assert.Contains(RunActionBlocker.StillRunning, plan.Blockers);
+        Assert.DoesNotContain(RunActionBlocker.AlreadyFinished, plan.Blockers);
+    }
+
+    [Fact]
+    public void AFinishedFailedRunOffersBothReRuns()
+    {
+        var plan = RunActionPlanner.Plan(Run("completed", "failure", Job("build", "completed", "failure")));
+
+        Assert.True(plan.CanReRun);
+        Assert.True(plan.CanReRunFailed);
+        Assert.False(plan.CanCancel);
+        Assert.DoesNotContain(RunActionBlocker.NothingFailed, plan.Blockers);
+    }
+
+    [Fact]
+    public void ASkippedJobIsNotSomethingToRunAgain()
+    {
+        var plan = RunActionPlanner.Plan(Run("completed", "success", Job("deploy", "completed", "skipped")));
+
+        Assert.False(plan.CanReRunFailed);
+        Assert.Contains(RunActionBlocker.NothingFailed, plan.Blockers);
+    }
+
+    [Fact]
+    public void EveryPlanLineIsArabicAndSaysWhatMayBeDone()
+    {
+        var plan = RunActionPlanner.Plan(Run("completed", "failure", Job("build", "completed", "failure")));
+        var lines = ActionText.ActionStateLines(plan);
+
+        Assert.Contains(Ar.Action.Command.CanReRun, lines);
+        Assert.Contains(Ar.Action.Command.CanReRunFailed, lines);
+        Assert.Contains(Ar.Action.Blocker.AlreadyFinished, lines);
+        Assert.DoesNotContain(Ar.Action.Command.CanCancel, lines);
+    }
+
+    [Fact]
+    public void EveryQuestionBeforeAnActionNamesTheRun()
+    {
+        var run = Run("completed", "failure", Job("build", "completed", "failure"));
+
+        foreach (var question in new[]
+        {
+            ActionText.ReRunQuestion(run),
+            ActionText.ReRunFailedQuestion(run),
+            ActionText.CancelQuestion(run),
+        })
+        {
+            Assert.Contains("12", question, StringComparison.Ordinal);
+            Assert.Contains(Bidi.Isolate("CI"), question, StringComparison.Ordinal);
+        }
+    }
+
+    // ------------------------------------------------------------------- the log
+
+    [Fact]
+    public void EveryLineOfALogKeepsItsOwnOrder()
+    {
+        var log = ActionText.LogText("Build started" + Environment.NewLine + "Build finished", truncated: false);
+        var lines = log.Split(Environment.NewLine);
+
+        Assert.Equal(2, lines.Length);
+        Assert.Equal(Bidi.Isolate("Build started"), lines[0]);
+        Assert.Equal(Bidi.Isolate("Build finished"), lines[1]);
+        Assert.DoesNotContain(Ar.Action.Log.Truncated, log, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ACutLogSaysSoInArabicAtItsEnd()
+    {
+        var log = ActionText.LogText("Build started", truncated: true);
+        var lines = log.Split(Environment.NewLine);
+
+        Assert.Equal(2, lines.Length);
+        Assert.Equal(Ar.Action.Log.Truncated, lines[1]);
+    }
+
+    [Fact]
+    public void ALineThatAlreadyCarriesItsOwnDirectionIsLeftAlone()
+    {
+        var isolated = Bidi.Isolate("already isolated");
+        var log = ActionText.LogText(isolated, truncated: false);
+
+        Assert.Equal(isolated, log);
+    }
+
+    // -------------------------------------------------------------- the artifact row
+
+    [Fact]
+    public void AnArtifactRowCarriesItsNameItsSizeAndWhenItExpires()
+    {
+        var artifact = new WorkflowArtifact(
+            8001,
+            "screenshots",
+            3145728,
+            false,
+            new DateTimeOffset(2026, 12, 22, 9, 0, 0, TimeSpan.Zero),
+            new DateTimeOffset(2027, 1, 15, 9, 0, 0, TimeSpan.Zero),
+            null);
+
+        var text = ActionText.DescribeArtifact(artifact);
+
+        Assert.Contains(Bidi.Isolate("screenshots"), text, StringComparison.Ordinal);
+        Assert.Contains("2027", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(Ar.Action.Artifact.A11yExpired, text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnExpiredArtifactSaysItCannotBeDownloaded()
+    {
+        var artifact = new WorkflowArtifact(7990, "logs-archive", 1024, true, null, null, null);
+
+        var text = ActionText.DescribeArtifact(artifact);
+
+        // The tail of the expired sentence is the part that says it cannot be downloaded; it is taken
+        // from the catalog instead of being retyped here.
+        var tail = Ar.Action.Artifact.A11yExpired.Split("{1}")[1].Trim();
+
+        Assert.Contains(tail, text, StringComparison.Ordinal);
+        Assert.DoesNotContain("2027", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EverySentenceTheNewActionScreensShowUsesLatinDigitsOnly()
+    {
+        var run = Run("completed", "failure", Job("build", "completed", "failure"));
+        var artifact = new WorkflowArtifact(
+            8001,
+            "screenshots",
+            3145728,
+            false,
+            new DateTimeOffset(2026, 12, 22, 9, 0, 0, TimeSpan.Zero),
+            new DateTimeOffset(2027, 1, 15, 9, 0, 0, TimeSpan.Zero),
+            null);
+
+        var texts = new List<string>(ActionText.ActionStateLines(RunActionPlanner.Plan(run)))
+        {
+            ActionText.DescribeArtifact(artifact),
+            ActionText.ArtifactCount(1234),
+            ActionText.ReRunQuestion(run),
+            ActionText.ReRunFailedQuestion(run),
+            ActionText.CancelQuestion(run),
+            ActionText.ReRunRequested(run.RunNumber),
+            ActionText.ReRunFailedRequested(run.RunNumber),
+            ActionText.CancelRequested(run.RunNumber),
+            ActionText.LogScopeStep(new WorkflowStep(1234, "Run tests", "completed", "failure")),
+            ActionText.ArtifactDownloadProgress(1024, 4096, 25),
+            ActionText.ArtifactDownloadFinished("screenshots", "/tmp/screenshots.zip"),
+        };
+
+        foreach (var text in texts)
+        {
+            foreach (var character in text)
+            {
+                Assert.False(character is >= '\u0660' and <= '\u0669', "Arabic-Indic digit in: " + text);
+                Assert.False(character is >= '\u06F0' and <= '\u06F9', "Arabic-Indic digit in: " + text);
+            }
+        }
+    }
+
+    private static WorkflowRunDetail Run(string status, string? conclusion, params WorkflowJob[] jobs) =>
+        new(
+            9001,
+            "octocat/hello-world",
+            "CI",
+            12,
+            "main",
+            "push",
+            status,
+            conclusion,
+            "abc1234def",
+            1,
+            new DateTimeOffset(2026, 12, 22, 9, 0, 0, TimeSpan.Zero),
+            null,
+            jobs);
+
+    private static WorkflowJob Job(string name, string status, string? conclusion) =>
+        new(1, name, status, conclusion, null, null, Array.Empty<WorkflowStep>());
 
     private static (GitHubActionService Service, StubHttpMessageHandler Handler) Create()
     {

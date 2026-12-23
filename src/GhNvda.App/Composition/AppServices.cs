@@ -15,11 +15,16 @@ using GhNvda.Services.Api;
 using GhNvda.Services.Auth;
 using GhNvda.Services.Code;
 using GhNvda.Services.Credentials;
+using GhNvda.Services.Discussions;
+using GhNvda.Services.Gists;
 using GhNvda.Services.Issues;
 using GhNvda.Services.Logging;
 using GhNvda.Services.Navigation;
 using GhNvda.Services.Notifications;
+using GhNvda.Services.Organizations;
+using GhNvda.Services.Security;
 using GhNvda.Services.Profiles;
+using GhNvda.Services.Projects;
 using GhNvda.Services.Releases;
 using GhNvda.Services.Repositories;
 using GhNvda.Services.Sample;
@@ -27,6 +32,7 @@ using GhNvda.Services.PullRequests;
 using GhNvda.Services.Search;
 using GhNvda.Services.Social;
 using GhNvda.Services.Settings;
+using GhNvda.Services.Wiki;
 
 namespace GhNvda.App.Composition;
 
@@ -209,8 +215,28 @@ public sealed class AppServices
         // repository, so a release file is where a person looks for one afterwards.
         var downloads = new GitHubAssetDownloader(session, AppPaths.DownloadDirectory);
 
+        // The two Actions reads that answer with a redirect: a job's log, a step's log, and a run's
+        // artifacts. They land in the same per-repository folder a release file does.
+        var actionDownloads = new GitHubActionDownloader(session, AppPaths.DownloadDirectory);
+
+        // The write side of the two surfaces this pass owns. The uploader posts to uploads.github.com,
+        // which is a different host from the API and the only one that takes a release file.
+        IReleaseWriteService releaseWrites = sampleData ? new SampleReleaseWrites() : new GitHubReleaseWriteService(client);
+        IRepositoryWriteService repositoryWrites = sampleData ? new SampleRepositoryWrites() : new GitHubRepositoryWriteService(client);
+        var uploads = new GitHubAssetUploader(session);
+
         INotificationService notifications = sampleData ? new SampleNotifications() : new GitHubNotificationService(client);
         IProfileService profiles = sampleData ? new SampleProfiles() : new GitHubProfileService(client);
+        IOrganizationService organizations = sampleData ? new SampleOrganizations() : new GitHubOrganizationService(client);
+        ISecurityService security = sampleData ? new SampleSecurity() : new GitHubSecurityService(client);
+
+        // The community surface: discussions, projects, the wiki and gists. Three of the four go through the
+        // one API client like every other domain; the wiki does not, because GitHub serves wiki pages from its
+        // raw host and has no API for them at all.
+        IDiscussionService discussions = sampleData ? new SampleDiscussions() : new GitHubDiscussionService(client);
+        IProjectService projects = sampleData ? new SampleProjects() : new GitHubProjectService(client);
+        IGistService gists = sampleData ? new SampleGists() : new GitHubGistService(client);
+        IWikiService wiki = sampleData ? new SampleWiki() : new GitHubWikiService(session);
 
         // The Windows notifications: the publisher reads the identity the installer registered and never
         // writes one, and the watcher announces each new notification once, remembering what it announced
@@ -266,7 +292,7 @@ public sealed class AppServices
 
         // The screens read the real services, so a signed-in account opens its repositories and their
         // issues. The shell fills in Navigate and RecordFocus the moment it exists.
-        var screenContext = new ScreenContext(runner, logger, logger, repositories, issues, auth, tokens, code, actions, releases, downloads, notifications, settings, toasts, profiles, edits, search, social, pullRequests, assistant, agentTools)
+        var screenContext = new ScreenContext(runner, logger, logger, repositories, issues, auth, tokens, code, actions, releases, downloads, notifications, settings, toasts, profiles, edits, search, social, pullRequests, organizations, security, assistant, agentTools, actionDownloads, releaseWrites, repositoryWrites, uploads, discussions, projects, wiki, gists)
         {
             IsSampleSession = sampleData,
         };

@@ -18,10 +18,10 @@ namespace GhNvda.Tests;
 public class ShellSectionsTests
 {
     [Fact]
-    public void ThereAreFourteenSectionsWithUniqueIds()
+    public void ThereAreTwentySectionsWithUniqueIds()
     {
-        Assert.Equal(14, ShellSections.All.Count);
-        Assert.Equal(14, ShellSections.All.Select(section => section.ScreenId).Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal(20, ShellSections.All.Count);
+        Assert.Equal(20, ShellSections.All.Select(section => section.ScreenId).Distinct(StringComparer.Ordinal).Count());
         Assert.All(ShellSections.All, section => Assert.False(string.IsNullOrWhiteSpace(section.ScreenId)));
     }
 
@@ -69,7 +69,7 @@ public class ShellSectionsTests
     [Fact]
     public void TheCaptureStepPhotographsTheSectionsThisShellHas()
     {
-        // The step and the shell must name the same fourteen ids: a renamed section would otherwise
+        // The step and the shell must name the same twenty ids: a renamed section would otherwise
         // photograph whatever happened to be on screen and report success, which is what went wrong.
         var script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "PackagingSource", "capture-screenshots.ps1"));
         var named = Regex.Matches(script, @"@\('([a-z]+\.[a-z.]+)',")

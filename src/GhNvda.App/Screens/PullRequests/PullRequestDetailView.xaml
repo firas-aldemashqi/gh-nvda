@@ -6,17 +6,34 @@
              FlowDirection="RightToLeft"
              Language="ar-SY">
     <!--
-        One pull request: its heading, its metadata, its description, its conversation, its commits, its
-        changed files with the diff of the file the reader is on, the review it can submit, and the merge
-        it can ask for.
+        One pull request: its heading, its metadata, its description, its conversation, its review
+        conversations, its commits, its changed files with the diff of the file the reader is on, the one
+        line the reader can comment on or suggest a change to, who to ask for a review, the review it can
+        submit, and the merge it can ask for.
         Tab order is reading order: metadata, description, the conversation list, the message pane, the
-        commit list, the file list, the diff, the review text, the three review buttons, the merge state
-        and then the merge button, which is last on purpose: it is the one action that cannot be undone.
-        The diff is the code screens' own DiffPane, never a second one.
+        review conversations, the commit list, the file list, the diff, the line comment, the reviewers,
+        the review text, the three review buttons, the merge state, the merge method and then the merge
+        button, which is last on purpose: it is the one action that cannot be undone.
+        The diff is the code screens' own DiffPane, never a second one. The line a comment lands on is
+        chosen with the caret inside that pane, so a reader moves with the arrow keys and hears the line.
     -->
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
             <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -91,13 +108,13 @@
                                        MaxHeight="200"
                                        TabIndex="3" />
 
-            <TextBlock x:Name="CommitsTitleText"
+            <TextBlock x:Name="ThreadsTitleText"
                        Grid.Row="7"
                        Margin="0,8,0,4"
                        AutomationProperties.HeadingLevel="Level2"
                        TextWrapping="Wrap" />
 
-            <ListBox x:Name="CommitList"
+            <ListBox x:Name="ThreadList"
                      Grid.Row="8"
                      MinHeight="80"
                      MaxHeight="180"
@@ -109,18 +126,51 @@
                      VirtualizingPanel.VirtualizationMode="Recycling"
                      VirtualizingPanel.ScrollUnit="Item" />
 
+            <controls:ReadOnlyTextPane x:Name="ThreadPane"
+                                       Grid.Row="9"
+                                       Margin="0,6,0,0"
+                                       MinHeight="70"
+                                       MaxHeight="180"
+                                       TabIndex="5" />
+
+            <Button x:Name="ResolveButton"
+                    Grid.Row="10"
+                    Margin="0,6,0,0"
+                    Padding="12,6"
+                    HorizontalAlignment="Right"
+                    TabIndex="6"
+                    Visibility="Collapsed" />
+
+            <TextBlock x:Name="CommitsTitleText"
+                       Grid.Row="11"
+                       Margin="0,8,0,4"
+                       AutomationProperties.HeadingLevel="Level2"
+                       TextWrapping="Wrap" />
+
+            <ListBox x:Name="CommitList"
+                     Grid.Row="12"
+                     MinHeight="80"
+                     MaxHeight="180"
+                     SelectionMode="Single"
+                     TabIndex="7"
+                     ScrollViewer.CanContentScroll="True"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     VirtualizingPanel.IsVirtualizing="True"
+                     VirtualizingPanel.VirtualizationMode="Recycling"
+                     VirtualizingPanel.ScrollUnit="Item" />
+
             <TextBlock x:Name="FilesTitleText"
-                       Grid.Row="9"
+                       Grid.Row="13"
                        Margin="0,8,0,4"
                        AutomationProperties.HeadingLevel="Level2"
                        TextWrapping="Wrap" />
 
             <ListBox x:Name="FileList"
-                     Grid.Row="10"
+                     Grid.Row="14"
                      MinHeight="90"
                      MaxHeight="200"
                      SelectionMode="Single"
-                     TabIndex="5"
+                     TabIndex="8"
                      ScrollViewer.CanContentScroll="True"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                      VirtualizingPanel.IsVirtualizing="True"
@@ -128,64 +178,156 @@
                      VirtualizingPanel.ScrollUnit="Item" />
 
             <TextBlock x:Name="DiffTitleText"
-                       Grid.Row="11"
+                       Grid.Row="15"
                        Margin="0,8,0,4"
                        AutomationProperties.HeadingLevel="Level2"
                        TextWrapping="Wrap" />
 
             <controls:DiffPane x:Name="DiffView"
-                               Grid.Row="12"
+                               Grid.Row="16"
                                MinHeight="140"
                                MaxHeight="320"
-                               TabIndex="6" />
+                               TabIndex="9" />
 
-            <TextBlock x:Name="ReviewTitleText"
-                       Grid.Row="13"
+            <TextBlock x:Name="LineTitleText"
+                       Grid.Row="17"
                        Margin="0,8,0,4"
                        AutomationProperties.HeadingLevel="Level2"
                        TextWrapping="Wrap" />
 
+            <controls:ReadOnlyTextPane x:Name="LineTargetPane"
+                                       Grid.Row="18"
+                                       MinHeight="40"
+                                       MaxHeight="70"
+                                       TabIndex="10"
+                                       AutomationProperties.LiveSetting="Polite" />
+
+            <TextBox x:Name="LineBodyBox"
+                     Grid.Row="19"
+                     MinHeight="60"
+                     MaxHeight="140"
+                     Margin="0,6,0,0"
+                     AcceptsReturn="True"
+                     TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto"
+                     TabIndex="11" />
+
+            <StackPanel Grid.Row="20" Margin="0,8,0,0" Orientation="Horizontal">
+                <Button x:Name="LineCommentButton" Padding="12,6" TabIndex="12" />
+                <Button x:Name="SuggestButton" Margin="8,0,0,0" Padding="12,6" TabIndex="13" />
+            </StackPanel>
+
+            <TextBlock x:Name="ReviewersTitleText"
+                       Grid.Row="21"
+                       Margin="0,12,0,4"
+                       AutomationProperties.HeadingLevel="Level2"
+                       TextWrapping="Wrap" />
+
+            <controls:ReadOnlyTextPane x:Name="ReviewersPane"
+                                       Grid.Row="22"
+                                       MinHeight="40"
+                                       MaxHeight="90"
+                                       TabIndex="14" />
+
+            <Button x:Name="LoadReviewersButton"
+                    Grid.Row="23"
+                    Margin="0,6,0,0"
+                    Padding="12,6"
+                    HorizontalAlignment="Right"
+                    TabIndex="15" />
+
+            <ListBox x:Name="ReviewerUserList"
+                     Grid.Row="24"
+                     MinHeight="70"
+                     MaxHeight="150"
+                     Margin="0,6,0,0"
+                     SelectionMode="Multiple"
+                     TabIndex="16"
+                     ScrollViewer.CanContentScroll="True"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     VirtualizingPanel.IsVirtualizing="True"
+                     VirtualizingPanel.VirtualizationMode="Recycling"
+                     VirtualizingPanel.ScrollUnit="Item" />
+
+            <ListBox x:Name="ReviewerTeamList"
+                     Grid.Row="25"
+                     MinHeight="60"
+                     MaxHeight="120"
+                     Margin="0,6,0,0"
+                     SelectionMode="Multiple"
+                     TabIndex="17"
+                     ScrollViewer.CanContentScroll="True"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                     VirtualizingPanel.IsVirtualizing="True"
+                     VirtualizingPanel.VirtualizationMode="Recycling"
+                     VirtualizingPanel.ScrollUnit="Item" />
+
+            <Button x:Name="RequestReviewButton"
+                    Grid.Row="26"
+                    Margin="0,8,0,0"
+                    Padding="12,6"
+                    HorizontalAlignment="Right"
+                    TabIndex="18" />
+
+            <TextBlock x:Name="ReviewTitleText"
+                       Grid.Row="27"
+                       Margin="0,12,0,4"
+                       AutomationProperties.HeadingLevel="Level2"
+                       TextWrapping="Wrap" />
+
             <TextBox x:Name="ReviewBodyBox"
-                     Grid.Row="14"
+                     Grid.Row="28"
                      MinHeight="70"
                      MaxHeight="160"
                      AcceptsReturn="True"
                      TextWrapping="Wrap"
                      VerticalScrollBarVisibility="Auto"
-                     TabIndex="7" />
+                     TabIndex="19" />
 
-            <StackPanel Grid.Row="15" Margin="0,8,0,0" Orientation="Horizontal">
-                <Button x:Name="ApproveButton" Padding="12,6" TabIndex="8" />
-                <Button x:Name="RequestChangesButton" Margin="8,0,0,0" Padding="12,6" TabIndex="9" />
-                <Button x:Name="CommentButton" Margin="8,0,0,0" Padding="12,6" TabIndex="10" />
+            <StackPanel Grid.Row="29" Margin="0,8,0,0" Orientation="Horizontal">
+                <Button x:Name="ApproveButton" Padding="12,6" TabIndex="20" />
+                <Button x:Name="RequestChangesButton" Margin="8,0,0,0" Padding="12,6" TabIndex="21" />
+                <Button x:Name="CommentButton" Margin="8,0,0,0" Padding="12,6" TabIndex="22" />
             </StackPanel>
 
             <TextBlock x:Name="MergeTitleText"
-                       Grid.Row="16"
+                       Grid.Row="30"
                        Margin="0,12,0,4"
                        AutomationProperties.HeadingLevel="Level2"
                        TextWrapping="Wrap" />
 
             <controls:ReadOnlyTextPane x:Name="MergeStatePane"
-                                       Grid.Row="17"
+                                       Grid.Row="31"
                                        MinHeight="60"
                                        MaxHeight="140"
-                                       TabIndex="11" />
+                                       TabIndex="23" />
+
+            <TextBlock x:Name="MethodLabel"
+                       Grid.Row="32"
+                       Margin="0,8,0,4"
+                       TextWrapping="Wrap" />
+
+            <ComboBox x:Name="MethodCombo"
+                      Grid.Row="33"
+                      MinWidth="260"
+                      Padding="6,4"
+                      HorizontalAlignment="Right"
+                      TabIndex="24" />
 
             <Button x:Name="MergeButton"
-                    Grid.Row="18"
+                    Grid.Row="34"
                     Margin="0,8,0,0"
                     Padding="12,6"
                     HorizontalAlignment="Right"
-                    TabIndex="12"
+                    TabIndex="25"
                     Visibility="Collapsed" />
 
             <controls:ReadOnlyTextPane x:Name="StatusPane"
-                                       Grid.Row="19"
+                                       Grid.Row="35"
                                        Margin="0,8,0,0"
                                        MinHeight="44"
                                        MaxHeight="90"
-                                       TabIndex="13"
+                                       TabIndex="26"
                                        AutomationProperties.LiveSetting="Polite" />
         </Grid>
     </ScrollViewer>

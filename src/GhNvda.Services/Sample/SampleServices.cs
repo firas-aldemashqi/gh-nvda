@@ -5,9 +5,12 @@ using GhNvda.Services.Actions;
 using GhNvda.Services.Code;
 using GhNvda.Services.Issues;
 using GhNvda.Services.Notifications;
+using GhNvda.Services.Organizations;
+using GhNvda.Services.Security;
 using GhNvda.Services.Profiles;
 using GhNvda.Services.PullRequests;
 using GhNvda.Services.Releases;
+using GhNvda.Services.Repositories;
 using GhNvda.Services.Search;
 using GhNvda.Services.Social;
 
@@ -134,6 +137,39 @@ public sealed class SampleIssues : IIssueService
     /// <inheritdoc />
     public Task SetIssueStateAsync(string owner, string name, int number, IssueState state, CancellationToken ct) =>
         Task.CompletedTask;
+
+    /// <inheritdoc />
+    public Task<UpdatedIssue> UpdateIssueAsync(string owner, string name, int number, IssueEditDraft draft, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+
+        if (draft.IsMissingTitle)
+        {
+            throw new GitHubException(GitHubError.Create(
+                GitHubErrorKind.Validation,
+                IssueOperations.Edit,
+                "The draft has no title, and GitHub requires one."));
+        }
+
+        return Task.FromResult(new UpdatedIssue(
+            number,
+            "https://github.com/" + owner + "/" + name + "/issues/" + number,
+            draft.Title,
+            draft.Labels,
+            draft.Assignees));
+    }
+
+    /// <inheritdoc />
+    public Task<PagedResult<SubIssueSummary>> GetSubIssuesAsync(string owner, string name, int number, PagedRequest request, CancellationToken ct) =>
+        Task.FromResult(SampleRepositories.Page(request, SampleData.SubIssues));
+
+    /// <inheritdoc />
+    public Task AddSubIssueAsync(string owner, string name, int number, int subIssueNumber, CancellationToken ct) =>
+        Task.CompletedTask;
+
+    /// <inheritdoc />
+    public Task RemoveSubIssueAsync(string owner, string name, int number, int subIssueNumber, CancellationToken ct) =>
+        Task.CompletedTask;
 }
 
 /// <summary>The notification inbox of the sample session.</summary>
@@ -144,9 +180,21 @@ public sealed class SampleNotifications : INotificationService
     {
         ArgumentNullException.ThrowIfNull(query);
 
+        // The sample rows carry no "done" flag, so the Done list is honestly empty instead of showing
+        // rows that claim a state the fixed data cannot have.
+        if (query.Filter == NotificationFilter.Done)
+        {
+            return Task.FromResult(PagedResult<NotificationSummary>.Empty);
+        }
+
         var rows = query.Filter == NotificationFilter.Unread
             ? SampleData.Notifications.Where(row => row.IsUnread).ToList()
             : SampleData.Notifications.ToList();
+
+        if (NotificationFilters.IsNarrowedHere(query.Filter))
+        {
+            rows = rows.Where(row => NotificationFilters.Matches(query.Filter, row.Reason)).ToList();
+        }
 
         return Task.FromResult(SampleRepositories.Page(query.Request, rows));
     }
@@ -156,6 +204,51 @@ public sealed class SampleNotifications : INotificationService
 
     /// <inheritdoc />
     public Task MarkAllReadAsync(CancellationToken ct) => Task.CompletedTask;
+
+    /// <inheritdoc />
+    public Task MarkDoneAsync(string id, CancellationToken ct) => Task.CompletedTask;
+
+    /// <inheritdoc />
+    public Task UnsubscribeAsync(string id, CancellationToken ct) => Task.CompletedTask;
+}
+
+/// <summary>The organizations of the sample session.</summary>
+public sealed class SampleOrganizations : IOrganizationService
+{
+    /// <inheritdoc />
+    public Task<PagedResult<OrganizationSummary>> GetOrganizationsAsync(PagedRequest request, CancellationToken ct) =>
+        Task.FromResult(SampleRepositories.Page(request, SampleData.Organizations));
+
+    /// <inheritdoc />
+    public Task<OrganizationDetail?> GetOrganizationAsync(string login, CancellationToken ct) =>
+        Task.FromResult<OrganizationDetail?>(SampleData.OrganizationDetail with { Login = login });
+
+    /// <inheritdoc />
+    public Task<PagedResult<RepositorySummary>> GetRepositoriesAsync(string login, PagedRequest request, CancellationToken ct) =>
+        Task.FromResult(SampleRepositories.Page(request, SampleData.Repositories));
+}
+
+/// <summary>The three security alert lists of the sample session.</summary>
+public sealed class SampleSecurity : ISecurityService
+{
+    /// <inheritdoc />
+    public Task<PagedResult<SecurityAlert>> GetAlertsAsync(string owner, string name, SecurityQuery query, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        var rows = query.Kind switch
+        {
+            SecurityAlertKind.Dependabot => SampleData.DependabotAlerts,
+            SecurityAlertKind.CodeScanning => SampleData.CodeScanningAlerts,
+            _ => SampleData.SecretScanningAlerts,
+        };
+
+        var filtered = query.State == SecurityStateFilter.Open
+            ? rows.Where(alert => alert.State == SecurityAlertState.Open).ToList()
+            : rows.ToList();
+
+        return Task.FromResult(SampleRepositories.Page(query.Request, filtered));
+    }
 }
 
 /// <summary>The releases and tags of the sample session.</summary>
@@ -217,6 +310,31 @@ public sealed class SampleCode : ICodeService
                     2,
                     "@@ -70,6 +70,22 @@\n     public IReadOnlyDictionary<KeyGesture, string> Shortcuts { get; } = new Dictionary<KeyGesture, string>\n     {\n         [new KeyGesture(Key.R, ModifierKeys.Control)] = Ar.Common.Refresh,\n+        [new KeyGesture(Key.E, ModifierKeys.Control | ModifierKeys.Shift)] = Ar.Code.File.Last,\n     };\n"),
             }));
+
+    /// <inheritdoc />
+    public Task<RefList?> GetRefsAsync(string owner, string name, CancellationToken ct) =>
+        Task.FromResult<RefList?>(SampleData.Refs);
+
+    /// <inheritdoc />
+    public Task<PagedResult<CommitSummary>> GetCommitsAsync(
+        string owner,
+        string name,
+        string branch,
+        string? path,
+        PagedRequest request,
+        CancellationToken ct) =>
+        Task.FromResult(SampleRepositories.Page(request, SampleData.Commits));
+
+    /// <inheritdoc />
+    public Task<BlameFile?> GetBlameAsync(string owner, string name, string branch, string path, CancellationToken ct) =>
+        Task.FromResult<BlameFile?>(new BlameFile(
+            owner + "/" + name,
+            string.IsNullOrWhiteSpace(branch) ? "main" : branch,
+            string.IsNullOrWhiteSpace(path) ? "README.md" : path,
+            CodeFileState.Text,
+            SampleData.ReadmeText.Length,
+            SampleData.BlameLines.Count,
+            SampleData.BlameLines));
 }
 
 /// <summary>The write side of the sample session's code surface: it opens a file and accepts a commit.</summary>
@@ -252,7 +370,7 @@ public sealed class SampleCodeEdits : ICodeEditService
         Task.FromResult<CreatedBranch?>(new CreatedBranch(branch, "9f1c2ab"));
 }
 
-/// <summary>The workflow runs of the sample session.</summary>
+/// <summary>The Actions of the sample session: its runs, its artifacts and its three writes.</summary>
 public sealed class SampleActions : IActionService
 {
     /// <inheritdoc />
@@ -262,6 +380,24 @@ public sealed class SampleActions : IActionService
     /// <inheritdoc />
     public Task<WorkflowRunDetail> GetRunAsync(string owner, string name, long runId, CancellationToken ct) =>
         Task.FromResult(SampleData.RunDetail);
+
+    /// <inheritdoc />
+    public Task<PagedResult<WorkflowArtifact>> GetArtifactsAsync(
+        string owner,
+        string name,
+        long runId,
+        PagedRequest request,
+        CancellationToken ct) =>
+        Task.FromResult(SampleRepositories.Page(request, SampleData.Artifacts));
+
+    /// <inheritdoc />
+    public Task ReRunAsync(string owner, string name, long runId, CancellationToken ct) => Task.CompletedTask;
+
+    /// <inheritdoc />
+    public Task ReRunFailedJobsAsync(string owner, string name, long runId, CancellationToken ct) => Task.CompletedTask;
+
+    /// <inheritdoc />
+    public Task CancelRunAsync(string owner, string name, long runId, CancellationToken ct) => Task.CompletedTask;
 
     /// <inheritdoc />
     public Task<WorkflowDispatchResult?> DispatchWorkflowAsync(
@@ -359,6 +495,57 @@ public sealed class SamplePullRequests : IPullRequestService
             SampleData.PullRequestDetail.Number,
             "https://github.com/" + owner + "/" + name + "/pull/" + SampleData.PullRequestDetail.Number,
             draft));
+
+    /// <inheritdoc />
+    public Task<PullRequestBranchList> GetBranchesAsync(string owner, string name, CancellationToken ct) =>
+        Task.FromResult(new PullRequestBranchList(SampleData.Branches, "main"));
+
+    /// <inheritdoc />
+    public Task<PullRequestLineComment> AddLineCommentAsync(
+        string owner,
+        string name,
+        int number,
+        PullRequestLineCommentDraft comment,
+        CancellationToken ct) =>
+        Task.FromResult(new PullRequestLineComment(
+            1,
+            comment.Path,
+            comment.Line,
+            comment.Side,
+            SampleData.Viewer,
+            comment.Body,
+            SampleData.Now,
+            "https://github.com/" + owner + "/" + name + "/pull/" + number.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+
+    /// <inheritdoc />
+    public Task<PullRequestThreadState> SetThreadResolvedAsync(
+        string owner,
+        string name,
+        int number,
+        string threadId,
+        bool resolved,
+        CancellationToken ct) =>
+        Task.FromResult(new PullRequestThreadState(threadId, resolved));
+
+    /// <inheritdoc />
+    public Task<PullRequestReviewerCandidates> GetReviewerCandidatesAsync(string owner, string name, CancellationToken ct) =>
+        Task.FromResult(SampleData.ReviewerCandidates);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<PullRequestReviewer>> RequestReviewersAsync(
+        string owner,
+        string name,
+        int number,
+        IReadOnlyList<string> users,
+        IReadOnlyList<string> teams,
+        CancellationToken ct)
+    {
+        var reviewers = users.Select(PullRequestReviewer.User)
+            .Concat(teams.Select(PullRequestReviewer.Team))
+            .ToList();
+
+        return Task.FromResult<IReadOnlyList<PullRequestReviewer>>(reviewers);
+    }
 }
 
 /// <summary>The search of the sample session: the fixed rows, filtered by kind.</summary>
@@ -424,4 +611,131 @@ public sealed class SampleSocial : ISocialService
         var page = SampleRepositories.Page(request, SampleData.Starred);
         return Task.FromResult(new StarredPage(page.Items, page.NextCursor, page.TotalCount, false));
     }
+}
+
+/// <summary>
+/// The write side of the releases surface in the sample session: nothing is sent anywhere, and the release
+/// that comes back is built from what the form asked for, so a screenshot of the screen after a create
+/// shows the sentence and the row the real one would.
+/// </summary>
+public sealed class SampleReleaseWrites : IReleaseWriteService
+{
+    /// <inheritdoc />
+    public Task<ReleaseInfo> CreateAsync(string owner, string name, NewReleaseDraft draft, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+
+        return Task.FromResult(new ReleaseInfo(
+            draft.TagName.Trim(),
+            string.IsNullOrWhiteSpace(draft.Name) ? null : draft.Name.Trim(),
+            draft.IsDraft,
+            draft.IsPrerelease,
+            false,
+            draft.IsDraft ? null : SampleData.Now,
+            SampleData.Now,
+            SampleData.Viewer,
+            string.IsNullOrWhiteSpace(draft.Body) ? null : draft.Body,
+            Array.Empty<ReleaseAsset>(),
+            0)
+        {
+            Id = 5100,
+        });
+    }
+
+    /// <inheritdoc />
+    public Task<ReleaseInfo> UpdateAsync(string owner, string name, long releaseId, ReleaseChanges changes, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+
+        var current = SampleData.Releases[0];
+
+        return Task.FromResult(current with
+        {
+            Name = string.IsNullOrWhiteSpace(changes.Name) ? null : changes.Name.Trim(),
+            Description = string.IsNullOrWhiteSpace(changes.Body) ? null : changes.Body,
+            IsDraft = changes.IsDraft,
+            IsPrerelease = changes.IsPrerelease,
+            PublishedAt = changes.IsDraft ? null : current.PublishedAt ?? SampleData.Now,
+        });
+    }
+
+    /// <inheritdoc />
+    public Task DeleteAsync(string owner, string name, long releaseId, CancellationToken ct) => Task.CompletedTask;
+}
+
+/// <summary>
+/// The write side of the repository surface in the sample session: the forms work, the sentences are the
+/// real ones, and nothing leaves the machine.
+/// </summary>
+public sealed class SampleRepositoryWrites : IRepositoryWriteService
+{
+    /// <summary>The topics the sample settings screen opens with.</summary>
+    private static readonly string[] SampleTopics = { "nvda", "arabic", "accessibility" };
+
+    /// <inheritdoc />
+    public Task<RepositorySummary> CreateAsync(NewRepositoryDraft draft, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(draft);
+
+        return Task.FromResult(new RepositorySummary(
+            900,
+            SampleData.Viewer,
+            draft.Name.Trim(),
+            string.IsNullOrWhiteSpace(draft.Description) ? null : draft.Description,
+            draft.IsPrivate,
+            string.Empty,
+            null,
+            0,
+            SampleData.Now));
+    }
+
+    /// <inheritdoc />
+    public Task<RepositorySummary> ForkAsync(string owner, string name, string? forkName, CancellationToken ct)
+    {
+        var fork = string.IsNullOrWhiteSpace(forkName) ? name : forkName!.Trim();
+
+        return Task.FromResult(new RepositorySummary(
+            901,
+            SampleData.Viewer,
+            fork,
+            "تفريعة من " + owner + "/" + name,
+            false,
+            "main",
+            "C#",
+            0,
+            SampleData.Now));
+    }
+
+    /// <inheritdoc />
+    public Task<RepositorySummary> UpdateSettingsAsync(string owner, string name, RepositorySettingsChange change, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        return Task.FromResult(SampleData.Repositories[0] with
+        {
+            Description = string.IsNullOrWhiteSpace(change.Description) ? null : change.Description,
+            IsPrivate = change.IsPrivate,
+        });
+    }
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<string>> GetTopicsAsync(string owner, string name, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<string>>(SampleTopics);
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<CollaboratorInfo>> GetCollaboratorsAsync(string owner, string name, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<CollaboratorInfo>>(new[]
+        {
+            new CollaboratorInfo(SampleData.Viewer, RepositoryPermissions.Admin),
+            new CollaboratorInfo("salma", RepositoryPermissions.Push),
+            new CollaboratorInfo("omar", RepositoryPermissions.Triage),
+        });
+
+    /// <inheritdoc />
+    public Task SetCollaboratorAsync(string owner, string name, string login, string permission, CancellationToken ct) =>
+        Task.CompletedTask;
+
+    /// <inheritdoc />
+    public Task RemoveCollaboratorAsync(string owner, string name, string login, CancellationToken ct) =>
+        Task.CompletedTask;
 }

@@ -21,4 +21,10 @@ public static class NotificationOperations
 
     /// <summary>The Windows notifications: the background poll and the switch that turns it on and off.</summary>
     public const string Toasts = LogOperations.NotificationToasts;
+
+    /// <summary>Marking one notification done, which is GitHub's own archive.</summary>
+    public const string Done = LogOperations.NotifyDone;
+
+    /// <summary>Unsubscribing from one notification's thread.</summary>
+    public const string Unsubscribe = LogOperations.NotifyUnsubscribe;
 }

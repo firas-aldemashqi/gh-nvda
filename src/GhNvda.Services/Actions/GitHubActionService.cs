@@ -119,6 +119,59 @@ public sealed partial class GitHubActionService : IActionService
             jobs);
     }
 
+    /// <inheritdoc />
+    public async Task<PagedResult<WorkflowArtifact>> GetArtifactsAsync(
+        string owner,
+        string name,
+        long runId,
+        PagedRequest request,
+        CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(owner);
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(runId);
+        ArgumentNullException.ThrowIfNull(request);
+
+        var pageSize = Math.Clamp(request.PageSize, 1, MaxPageSize);
+        var page = PageOf(request.Cursor);
+
+        var query = new Dictionary<string, string?>
+        {
+            ["per_page"] = pageSize.ToString(CultureInfo.InvariantCulture),
+            ["page"] = page.ToString(CultureInfo.InvariantCulture),
+        };
+
+        var response = await _client
+            .GetAsync<ArtifactsResponse>(ArtifactsPath(owner, name, runId), query, ct)
+            .ConfigureAwait(false);
+
+        var items = new List<WorkflowArtifact>();
+
+        foreach (var node in response.Artifacts ?? new List<ArtifactNode>())
+        {
+            if (node.Id == 0)
+            {
+                continue;
+            }
+
+            items.Add(new WorkflowArtifact(
+                node.Id,
+                node.Name ?? string.Empty,
+                node.SizeInBytes,
+                node.Expired,
+                node.CreatedAt,
+                node.ExpiresAt,
+                node.ArchiveDownloadUrl));
+        }
+
+        var loaded = (long)page * pageSize;
+        var next = loaded < response.TotalCount && items.Count > 0
+            ? (page + 1).ToString(CultureInfo.InvariantCulture)
+            : null;
+
+        return new PagedResult<WorkflowArtifact>(items, next, response.TotalCount);
+    }
+
     private async Task<IReadOnlyList<WorkflowJob>> GetJobsAsync(string owner, string name, long runId, CancellationToken ct)
     {
         var jobs = new List<WorkflowJob>();
@@ -191,6 +244,9 @@ public sealed partial class GitHubActionService : IActionService
     private static string JobsPath(string owner, string name, long runId) =>
         RunPath(owner, name, runId) + "/jobs";
 
+    private static string ArtifactsPath(string owner, string name, long runId) =>
+        RunPath(owner, name, runId) + "/artifacts";
+
     /// <summary>The runs endpoint: a total and a page of runs.</summary>
     internal sealed class RunsResponse
     {
@@ -208,6 +264,37 @@ public sealed partial class GitHubActionService : IActionService
         public int TotalCount { get; set; }
 
         public List<JobNode>? Jobs { get; set; }
+    }
+
+    /// <summary>The artifacts endpoint: a total and a page of artifacts.</summary>
+    internal sealed class ArtifactsResponse
+    {
+        [JsonPropertyName("total_count")]
+        public int TotalCount { get; set; }
+
+        public List<ArtifactNode>? Artifacts { get; set; }
+    }
+
+    /// <summary>One artifact, as the artifacts endpoint reports it.</summary>
+    internal sealed class ArtifactNode
+    {
+        public long Id { get; set; }
+
+        public string? Name { get; set; }
+
+        [JsonPropertyName("size_in_bytes")]
+        public long SizeInBytes { get; set; }
+
+        public bool Expired { get; set; }
+
+        [JsonPropertyName("created_at")]
+        public DateTimeOffset? CreatedAt { get; set; }
+
+        [JsonPropertyName("expires_at")]
+        public DateTimeOffset? ExpiresAt { get; set; }
+
+        [JsonPropertyName("archive_download_url")]
+        public string? ArchiveDownloadUrl { get; set; }
     }
 
     /// <summary>One workflow run, as both the list and the run screen read it.</summary>

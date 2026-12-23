@@ -18,4 +18,16 @@ public static class ReleaseOperations
 
     /// <summary>Downloading one file of a release.</summary>
     public const string Download = LogOperations.ReleaseDownload;
+
+    /// <summary>Creating one release. Added by the releases and repositories write pass.</summary>
+    public const string Create = LogOperations.ReleaseCreate;
+
+    /// <summary>Editing one release. Added by the releases and repositories write pass.</summary>
+    public const string Update = LogOperations.ReleaseUpdate;
+
+    /// <summary>Deleting one release. Added by the releases and repositories write pass.</summary>
+    public const string Delete = LogOperations.ReleaseDelete;
+
+    /// <summary>Uploading one file to a release. Added by the releases and repositories write pass.</summary>
+    public const string UploadAsset = LogOperations.ReleaseAssetUpload;
 }

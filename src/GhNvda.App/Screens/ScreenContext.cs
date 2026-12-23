@@ -6,13 +6,20 @@ using GhNvda.Contracts.Navigation;
 using GhNvda.Services.Actions;
 using GhNvda.Services.Assistant;
 using GhNvda.Services.Code;
+using GhNvda.Services.Discussions;
+using GhNvda.Services.Gists;
 using GhNvda.Services.Issues;
 using GhNvda.Services.Notifications;
+using GhNvda.Services.Organizations;
+using GhNvda.Services.Security;
 using GhNvda.Services.Profiles;
+using GhNvda.Services.Projects;
 using GhNvda.Services.Releases;
 using GhNvda.Services.PullRequests;
+using GhNvda.Services.Repositories;
 using GhNvda.Services.Search;
 using GhNvda.Services.Social;
+using GhNvda.Services.Wiki;
 
 namespace GhNvda.App.Screens;
 
@@ -44,8 +51,18 @@ public sealed class ScreenContext
         ISearchService search,
         ISocialService social,
         IPullRequestService pullRequests,
+        IOrganizationService organizations,
+        ISecurityService security,
         AssistantSession assistant,
-        AgentToolRunner tools)
+        AgentToolRunner tools,
+        IActionDownloader actionDownloads,
+        IReleaseWriteService releaseWrites,
+        IRepositoryWriteService repositoryWrites,
+        IAssetUploader uploads,
+        IDiscussionService discussions,
+        IProjectService projects,
+        IWikiService wiki,
+        IGistService gists)
     {
         Auth = auth;
         Tokens = tokens;
@@ -66,8 +83,18 @@ public sealed class ScreenContext
         Search = search;
         Social = social;
         PullRequests = pullRequests;
+        Organizations = organizations;
+        Security = security;
         Assistant = assistant;
         Tools = tools;
+        ActionDownloads = actionDownloads;
+        ReleaseWrites = releaseWrites;
+        RepositoryWrites = repositoryWrites;
+        Uploads = uploads;
+        Discussions = discussions;
+        Projects = projects;
+        Wiki = wiki;
+        Gists = gists;
     }
 
     /// <summary>Runs an operation between two log entries and records its failure.</summary>
@@ -97,11 +124,33 @@ public sealed class ScreenContext
     /// <summary>The workflow runs of one repository, and one run with its jobs and steps.</summary>
     public IActionService Actions { get; }
 
+    /// <summary>
+    /// Reads the log of one job or one step and brings an artifact of a run down. Both leave the JSON API
+    /// for a redirect to a storage host, so they are not part of <see cref="Actions"/>.
+    /// </summary>
+    public IActionDownloader ActionDownloads { get; }
+
     /// <summary>The releases and tags of one repository, and one release with its files.</summary>
     public IReleaseService Releases { get; }
 
     /// <summary>Brings one release file to this machine, reporting bytes as they arrive.</summary>
     public IAssetDownloader Downloads { get; }
+
+    /// <summary>
+    /// The write side of the releases surface: creating a release, editing one, deleting one. Only the
+    /// release form and the release detail screen are handed this, so a screen that only lists releases
+    /// cannot publish one.
+    /// </summary>
+    public IReleaseWriteService ReleaseWrites { get; }
+
+    /// <summary>
+    /// The write side of the repository surface: creating a repository, forking one, its settings and its
+    /// collaborators.
+    /// </summary>
+    public IRepositoryWriteService RepositoryWrites { get; }
+
+    /// <summary>Sends one file from this machine to a release, reporting bytes as they go.</summary>
+    public IAssetUploader Uploads { get; }
 
     /// <summary>The notification inbox, for the screen and for the background poll.</summary>
     public INotificationService Notifications { get; }
@@ -127,8 +176,26 @@ public sealed class ScreenContext
     /// <summary>The star, the watch reason and the owner follow of one repository, and the starred list.</summary>
     public ISocialService Social { get; }
 
+    /// <summary>The organizations the account belongs to, and one organization with its repositories.</summary>
+    public IOrganizationService Organizations { get; }
+
+    /// <summary>The three security alert lists of one repository.</summary>
+    public ISecurityService Security { get; }
+
     /// <summary>One search field over repositories, issues, pull requests and code.</summary>
     public ISearchService Search { get; }
+
+    /// <summary>The discussions of one repository, one discussion with its thread, and the two writes.</summary>
+    public IDiscussionService Discussions { get; }
+
+    /// <summary>The projects linked to one repository, and the items of one project.</summary>
+    public IProjectService Projects { get; }
+
+    /// <summary>One page of one repository's wiki, which this build reads and cannot edit.</summary>
+    public IWikiService Wiki { get; }
+
+    /// <summary>The signed-in account's gists, one gist with its files, and the two writes.</summary>
+    public IGistService Gists { get; }
 
     /// <summary>The assistant: one conversation, three providers and the fallback rules between them.</summary>
     public AssistantSession Assistant { get; }

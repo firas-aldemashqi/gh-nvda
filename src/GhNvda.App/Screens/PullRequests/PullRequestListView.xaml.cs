@@ -43,11 +43,16 @@ public partial class PullRequestListView : UserControl, IScreen, IFocusTarget
         MoreButton.Content = Ar.Pr.List.More;
         AutomationProperties.SetName(MoreButton, Ar.Pr.List.More);
 
+        NewButton.Content = Ar.Pr.Compose.New;
+        AutomationProperties.SetName(NewButton, Ar.Pr.Compose.New);
+        AutomationProperties.SetHelpText(NewButton, Ar.Pr.Compose.Hint.Form);
+
         RepositoryLineText.Text = parameter is null
             ? string.Empty
             : PullRequestText.RepositoryLine(parameter.FullName);
 
         RefreshButton.Click += (_, _) => _ = LoadPageAsync(reset: true, CancellationToken.None);
+        NewButton.Click += (_, _) => OpenCompose();
         MoreButton.Click += (_, _) => _ = LoadPageAsync(reset: false, CancellationToken.None);
         PullRequestList.SelectionChanged += OnSelectionChanged;
         PullRequestList.KeyDown += OnListKeyDown;
@@ -291,9 +296,30 @@ public partial class PullRequestListView : UserControl, IScreen, IFocusTarget
         }
     }
 
+    /// <summary>
+    /// Opens the new-pull-request form for this repository. It is the one action on this screen that
+    /// leaves the screen, and it writes nothing by itself: the form asks before anything is opened.
+    /// </summary>
+    private void OpenCompose()
+    {
+        if (_parameter is null)
+        {
+            ShowStatus(Ar.Pr.List.NoRepository);
+            AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Pr.List.NoRepository, AnnouncementPriority.Polite));
+            return;
+        }
+
+        _ = Context.Navigate(new NavigationEntry(
+            ScreenIds.PullRequestCompose,
+            ShellRegionId.Detail,
+            Ar.Pr.Compose.Title,
+            new PullRequestComposeParameter(_parameter.Owner, _parameter.Name)));
+    }
+
     private void ShowWithoutRepository()
     {
         RefreshButton.IsEnabled = false;
+        NewButton.IsEnabled = false;
         MoreButton.Visibility = Visibility.Collapsed;
         ShowStatus(Ar.Pr.List.NoRepository);
         AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Pr.List.NoRepository, AnnouncementPriority.Polite));
@@ -303,6 +329,7 @@ public partial class PullRequestListView : UserControl, IScreen, IFocusTarget
     {
         _rows.Reset();
         PullRequestList.Items.Clear();
+        NewButton.IsEnabled = false;
         MoreButton.Visibility = Visibility.Collapsed;
         ShowStatus(Ar.App.Demo.SignedOut);
         AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.App.Demo.SignedOut, AnnouncementPriority.Polite));

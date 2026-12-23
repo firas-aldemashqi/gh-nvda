@@ -33,6 +33,8 @@ public partial class ReleaseDetailView : UserControl, IScreen, IFocusTarget
     private string? _savedPath;
     private CancellationTokenSource? _cancellation;
     private bool _downloading;
+    private bool _uploading;
+    private ReleaseInfo? _detail;
 
     /// <summary>Creates the screen for one release of one repository.</summary>
     public ReleaseDetailView(ScreenContext context, ReleaseDetailParameter release)
@@ -63,6 +65,21 @@ public partial class ReleaseDetailView : UserControl, IScreen, IFocusTarget
         OpenFolderButton.Content = Ar.Progress.Download.OpenFolder;
         AutomationProperties.SetName(OpenFolderButton, Ar.Progress.Download.OpenFolder);
 
+        // The three actions on the release itself. They stay disabled until the release has loaded and
+        // until an account exists: a demo session has no token, so every one of them would fail.
+        EditButton.Content = Ar.Release.Write.EditButton;
+        AutomationProperties.SetName(EditButton, Ar.Release.Write.EditButton);
+        EditButton.IsEnabled = false;
+
+        DeleteButton.Content = Ar.Release.Write.Delete;
+        AutomationProperties.SetName(DeleteButton, Ar.Release.Write.Delete);
+        DeleteButton.IsEnabled = false;
+
+        UploadButton.Content = Ar.Release.Write.UploadButton;
+        AutomationProperties.SetName(UploadButton, Ar.Release.Write.UploadButton);
+        AutomationProperties.SetHelpText(UploadButton, Ar.Release.Write.UploadHint);
+        UploadButton.IsEnabled = false;
+
         // The bar's own milestones are spoken through the screen, so the shell announces them the same
         // way it announces everything else this screen says.
         Progress.AnnouncementRequested += (_, request) => AnnouncementRequested?.Invoke(this, request);
@@ -72,6 +89,9 @@ public partial class ReleaseDetailView : UserControl, IScreen, IFocusTarget
         DownloadButton.Click += (_, _) => _ = DownloadAsync();
         CancelButton.Click += (_, _) => CancelDownload();
         OpenFolderButton.Click += (_, _) => OpenFolder();
+        EditButton.Click += (_, _) => OpenEditForm();
+        DeleteButton.Click += (_, _) => _ = DeleteReleaseAsync();
+        UploadButton.Click += (_, _) => _ = UploadAssetAsync();
     }
 
     /// <inheritdoc />
@@ -137,7 +157,7 @@ public partial class ReleaseDetailView : UserControl, IScreen, IFocusTarget
 
     private async Task ReloadAsync(CancellationToken ct)
     {
-        if (_downloading)
+        if (_downloading || _uploading)
         {
             return;
         }
@@ -183,6 +203,9 @@ public partial class ReleaseDetailView : UserControl, IScreen, IFocusTarget
 
     private void Fill(ReleaseInfo detail)
     {
+        _detail = detail;
+        SetReleaseActionsEnabled(true);
+
         HeadingText.Text = Strings.Format(Ar.Release.Detail.Title, Bidi.Isolate(detail.DisplayName));
         MetadataPane.SetReadableText(string.Join(Environment.NewLine, ReleaseText.DetailLines(detail)));
         NotesPane.SetReadableText(
@@ -218,6 +241,8 @@ public partial class ReleaseDetailView : UserControl, IScreen, IFocusTarget
 
     private void ShowNotFound()
     {
+        _detail = null;
+        SetReleaseActionsEnabled(false);
         _selectedAsset = null;
         AssetList.Items.Clear();
         AssetList.Visibility = Visibility.Collapsed;
@@ -352,7 +377,7 @@ public partial class ReleaseDetailView : UserControl, IScreen, IFocusTarget
 
     private void CancelDownload()
     {
-        if (!_downloading || _cancellation is null)
+        if (_cancellation is null)
         {
             return;
         }
@@ -386,6 +411,233 @@ public partial class ReleaseDetailView : UserControl, IScreen, IFocusTarget
             ShowDownloadStatus(message);
             Announce(message, assertive: true);
         }
+    }
+
+    /// <summary>Opens the form over this release's own values, so an edit starts from what exists.</summary>
+    private void OpenEditForm()
+    {
+        if (_detail is not { } detail)
+        {
+            return;
+        }
+
+        var entry = new NavigationEntry(
+            ScreenIds.ReleaseCompose,
+            ShellRegionId.Detail,
+            Ar.Release.Write.Edit.Title,
+            new ReleaseComposeParameter(
+                _release.Owner,
+                _release.Name,
+                detail.Id,
+                detail.TagName,
+                detail.Name,
+                detail.Description,
+                detail.IsDraft,
+                detail.IsPrerelease));
+
+        _ = _context.Navigate(entry);
+    }
+
+    /// <summary>
+    /// Deletes this release after one question, then goes back to the repository's releases: the screen
+    /// that is left describes a release that no longer exists, and a reader who stayed on it would hear the
+    /// facts of something deleted.
+    /// </summary>
+    private async Task DeleteReleaseAsync()
+    {
+        if (_detail is not { } detail || _downloading || _uploading)
+        {
+            return;
+        }
+
+        var confirmed = ConfirmDialog.Ask(
+            Window.GetWindow(this),
+            Ar.Release.Write.DeleteTitle,
+            ReleaseWriteText.ConfirmDelete(detail, _release.FullName),
+            Ar.Release.Write.Delete);
+
+        if (!confirmed)
+        {
+            DeleteButton.Focus();
+            return;
+        }
+
+        SetReleaseActionsEnabled(false);
+        DownloadButton.IsEnabled = false;
+        ShowDownloadStatus(Ar.Release.Write.Sending);
+
+        try
+        {
+            await _context.Runner
+                .RunAsync(
+                    ReleaseOperations.Delete,
+                    async token =>
+                    {
+                        await _context.ReleaseWrites.DeleteAsync(_release.Owner, _release.Name, detail.Id, token).ConfigureAwait(false);
+                        return true;
+                    },
+                    CancellationToken.None)
+                .ConfigureAwait(true);
+
+            var sentence = ReleaseWriteText.Deleted(detail.DisplayName, detail.TagName);
+            Announce(sentence, assertive: true);
+
+            await _context.Navigate(new NavigationEntry(
+                ScreenIds.ReleasesList,
+                ShellRegionId.List,
+                Ar.Release.List.Title,
+                new ReleaseListParameter(_release.Owner, _release.Name))).ConfigureAwait(true);
+        }
+        catch (GitHubException failure)
+        {
+            var message = ErrorText.Body(failure.Error);
+            ShowDownloadStatus(Ar.Release.Write.DeleteFailed + Environment.NewLine + message);
+            Announce(message, assertive: true);
+            ErrorDialog.Show(Window.GetWindow(this), failure.Error);
+            SetReleaseActionsEnabled(true);
+        }
+        catch (OperationCanceledException)
+        {
+            ShowDownloadStatus(Ar.Device.Cancelled);
+            SetReleaseActionsEnabled(true);
+        }
+    }
+
+    /// <summary>
+    /// Sends one file from this machine to this release. The file is chosen with the system picker, its
+    /// name and size are said back before anything is sent, and the upload reports bytes the same way a
+    /// download does: four milestones through the pane, the exact figure on the line under it.
+    /// </summary>
+    private async Task UploadAssetAsync()
+    {
+        if (_detail is not { } detail || _downloading || _uploading)
+        {
+            return;
+        }
+
+        var picker = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = Ar.Release.Write.UploadButton,
+            CheckFileExists = true,
+            Multiselect = false,
+        };
+
+        var chosen = picker.ShowDialog(Window.GetWindow(this));
+
+        if (chosen != true || string.IsNullOrWhiteSpace(picker.FileName))
+        {
+            ShowDownloadStatus(Ar.Release.Write.UploadNoFile);
+            Announce(Ar.Release.Write.UploadNoFile, assertive: false);
+            return;
+        }
+
+        var path = picker.FileName;
+        var fileName = System.IO.Path.GetFileName(path);
+        var size = new System.IO.FileInfo(path).Length;
+
+        var confirmed = ConfirmDialog.Ask(
+            Window.GetWindow(this),
+            Ar.Release.Write.UploadTitle,
+            ReleaseWriteText.ConfirmUpload(fileName, size, detail.DisplayName),
+            Ar.Release.Write.UploadButton);
+
+        if (!confirmed)
+        {
+            UploadButton.Focus();
+            return;
+        }
+
+        var started = ReleaseWriteText.UploadStarted(fileName);
+
+        _uploading = true;
+        _cancellation = new CancellationTokenSource();
+        SetReleaseActionsEnabled(false);
+        DownloadButton.IsEnabled = false;
+        CancelButton.Content = Ar.Progress.Download.Cancel;
+        AutomationProperties.SetName(CancelButton, Ar.Progress.Download.Cancel);
+        CancelButton.Visibility = Visibility.Visible;
+        CancelButton.IsEnabled = true;
+
+        Progress.Begin(started);
+        ShowDownloadStatus(started);
+        Announce(started, assertive: false);
+
+        var lastPercent = -1;
+        var progress = new Progress<long>(sent =>
+        {
+            var percent = size > 0 ? (int)Math.Clamp(sent * 100 / size, 0, 100) : 0;
+
+            if (percent != lastPercent && (percent % 5 == 0 || percent == 100))
+            {
+                lastPercent = percent;
+                Progress.Report(percent, started);
+            }
+
+            ShowDownloadStatus(ReleaseWriteText.UploadProgress(sent, size, percent));
+        });
+
+        try
+        {
+            var request = new AssetUploadRequest(_release.Owner, _release.Name, detail.Id, path);
+
+            await _context.Runner
+                .RunAsync(
+                    ReleaseOperations.UploadAsset,
+                    async token =>
+                    {
+                        await _context.Uploads.UploadAsync(request, progress, token).ConfigureAwait(false);
+                        return true;
+                    },
+                    _cancellation.Token)
+                .ConfigureAwait(true);
+
+            var finished = ReleaseWriteText.UploadFinished(fileName);
+            Progress.Complete(finished);
+            ShowDownloadStatus(finished);
+            Announce(finished, assertive: true);
+
+            // The asset list is re-read, so the file that arrived is a row like the ones already there.
+            await ReloadAsync(CancellationToken.None).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException)
+        {
+            var cancelled = Ar.Release.Write.UploadCancelled;
+            Progress.Reset();
+            ShowDownloadStatus(cancelled);
+            Announce(cancelled, assertive: false);
+        }
+        catch (GitHubException failure)
+        {
+            var failed = ReleaseWriteText.UploadFailed(fileName);
+            var message = ErrorText.Body(failure.Error);
+
+            Progress.Reset();
+            ShowDownloadStatus(failed + Environment.NewLine + message);
+            Announce(message, assertive: true);
+            ErrorDialog.Show(Window.GetWindow(this), failure.Error);
+        }
+        finally
+        {
+            _uploading = false;
+            _cancellation?.Dispose();
+            _cancellation = null;
+            CancelButton.Visibility = Visibility.Collapsed;
+            SetReleaseActionsEnabled(_detail is not null);
+            DownloadButton.IsEnabled = _selectedAsset is not null;
+        }
+    }
+
+    /// <summary>
+    /// Enables or disables the three actions together. A demo session has no token, so they stay off and
+    /// the screen never offers a button that can only fail.
+    /// </summary>
+    private void SetReleaseActionsEnabled(bool enabled)
+    {
+        var allowed = enabled && !_context.IsDemoSession;
+
+        EditButton.IsEnabled = allowed;
+        DeleteButton.IsEnabled = allowed;
+        UploadButton.IsEnabled = allowed;
     }
 
     private void ShowDownloadStatus(string text) => DownloadStatusPane.SetReadableText(text);

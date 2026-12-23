@@ -17,7 +17,7 @@ namespace GhNvda.Services.PullRequests;
 /// <see cref="ChangedFile"/>, and <see cref="CodeText.UnifiedDiff"/> already turns one into the shape the
 /// one diff pane reads. A second diff builder would be a second place for a lost line to hide.
 /// </summary>
-public static class PullRequestText
+public static partial class PullRequestText
 {
     /// <summary>The state of a pull request in one Arabic phrase, with a draft said as a draft.</summary>
     public static string State(PullRequestState state, bool isDraft)

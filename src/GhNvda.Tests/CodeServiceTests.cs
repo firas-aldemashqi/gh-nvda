@@ -1,6 +1,7 @@
 using System.Net;
 using GhNvda.Contracts.Formatting;
 using GhNvda.Contracts.Localization;
+using GhNvda.Contracts.Models;
 using GhNvda.Services.Api;
 using GhNvda.Services.Code;
 using Xunit;
@@ -346,6 +347,255 @@ public class CodeServiceTests
         Assert.Equal(Strings.Format(Ar.Progress.Unit.Megabyte, "1"), SizeText.Format(1024 * 1024));
         Assert.Equal(Strings.Format(Ar.Progress.Unit.Kilobyte, "1"), SizeText.Format(1025));
         Assert.Equal(Strings.Format(Ar.Progress.Unit.Kilobyte, "1"), SizeText.Format(1024));
+    }
+
+    private const string BranchesReply = """
+    {"data":{"repository":{"refs":{"totalCount":2,"pageInfo":{"hasNextPage":false,"endCursor":null},
+      "nodes":[{"name":"refs/heads/main"},{"name":"refs/heads/arabic-errors"}]}}}}
+    """;
+
+    private const string TagsReply = """
+    {"data":{"repository":{"refs":{"totalCount":1,"pageInfo":{"hasNextPage":false,"endCursor":null},
+      "nodes":[{"name":"refs/tags/v1.0.0"}]}}}}
+    """;
+
+    private const string CommitsReply = """
+    [
+      {"sha":"9f1c2ab77aa1","commit":{"message":"Fix the parser\n\nBody","author":{"name":"Firas K","date":"2026-12-20T10:00:00Z"},"committer":{"name":"Firas K","date":"2026-12-20T10:05:00Z"}},"author":{"login":"firas"}},
+      {"sha":"41d7e60bb212","commit":{"message":"Translate the errors","author":{"name":"Salma","date":"2026-12-19T09:00:00Z"},"committer":{"name":"Salma","date":"2026-12-19T09:00:00Z"}},"author":null}
+    ]
+    """;
+
+    private const string BlameReply = """
+    {"data":{"repository":{
+      "head":{"__typename":"Commit","blame":{"ranges":[
+        {"startingLine":1,"endingLine":2,"commit":{"oid":"9f1c2ab77aa1","messageHeadline":"Fix the parser","committedDate":"2026-12-20T10:00:00Z","author":{"name":"Firas K","user":{"login":"firas"}}}},
+        {"startingLine":3,"endingLine":3,"commit":{"oid":"41d7e60bb212","messageHeadline":"Translate the errors","committedDate":"2026-12-19T09:00:00Z","author":{"name":"Salma","user":null}}}
+      ]}},
+      "blob":{"__typename":"Blob","byteSize":24,"isBinary":false,"isTruncated":false,"text":"line one\nline two\nline three\n"}
+    }}}
+    """;
+
+    [Fact]
+    public async Task TheRefsAreBothKindsAndTheirFullNamesAreStripped()
+    {
+        var (service, handler) = Create();
+        handler.Reply(HttpStatusCode.OK, BranchesReply);
+        handler.Reply(HttpStatusCode.OK, TagsReply);
+
+        var refs = await service.GetRefsAsync("octocat", "hello-world", CancellationToken.None);
+
+        Assert.NotNull(refs);
+        Assert.Equal(new[] { "main", "arabic-errors", "v1.0.0" }, refs!.Refs.Select(reference => reference.Name));
+        Assert.Equal(CodeRefKind.Branch, refs.Refs[0].Kind);
+        Assert.Equal(CodeRefKind.Tag, refs.Refs[2].Kind);
+        Assert.Equal(2, refs.BranchCount);
+        Assert.Equal(1, refs.TagCount);
+        Assert.False(refs.Truncated);
+
+        // One request per kind, each naming its own prefix.
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Contains("refs/heads/", handler.Requests[0].Body, StringComparison.Ordinal);
+        Assert.Contains("refs/tags/", handler.Requests[1].Body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ARepositoryWithMoreRefsThanTheAppReadsSaysSo()
+    {
+        var (service, handler) = Create();
+
+        // Three full pages for the branches, each pointing at the next: the app stops at its own limit
+        // and reports the list as incomplete instead of presenting it as the whole one.
+        for (var page = 0; page < 3; page++)
+        {
+            handler.Reply(HttpStatusCode.OK, """
+            {"data":{"repository":{"refs":{"totalCount":400,"pageInfo":{"hasNextPage":true,"endCursor":"next"},
+              "nodes":[{"name":"refs/heads/b1"},{"name":"refs/heads/b2"}]}}}}
+            """);
+        }
+
+        handler.Reply(HttpStatusCode.OK, TagsReply);
+
+        var refs = await service.GetRefsAsync("octocat", "hello-world", CancellationToken.None);
+
+        Assert.NotNull(refs);
+        Assert.True(refs!.Truncated);
+        Assert.Equal(6, refs.BranchCount);
+    }
+
+    [Fact]
+    public async Task ACommitListMapsItsRowsAndStopsAtAShortPage()
+    {
+        var (service, handler) = Create();
+        handler.Reply(HttpStatusCode.OK, CommitsReply);
+
+        var page = await service.GetCommitsAsync("octocat", "hello-world", "main", null, new PagedRequest(50), CancellationToken.None);
+
+        Assert.Equal(2, page.Items.Count);
+        Assert.Equal("9f1c2ab77aa1", page.Items[0].Sha);
+        Assert.Equal("Fix the parser", page.Items[0].Title);
+        Assert.Equal("firas", page.Items[0].AuthorLogin);
+        Assert.Equal(new DateTimeOffset(2026, 12, 20, 10, 5, 0, TimeSpan.Zero), page.Items[0].CommittedAt);
+
+        // No account on the second commit: the git author name is what the row has, and it says that
+        // rather than an empty author.
+        Assert.Equal("Salma", page.Items[1].AuthorLogin);
+
+        // A short page is the last page: no next page is offered for the reader to ask for.
+        Assert.Null(page.NextCursor);
+        Assert.Equal(2, page.TotalCount);
+
+        var query = Uri.UnescapeDataString(handler.Requests[0].Uri.Query);
+        Assert.Contains("sha=main", query, StringComparison.Ordinal);
+        Assert.DoesNotContain("path=", query, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AFileHistoryAsksForThePathAndOffersTheNextPageAfterAFullOne()
+    {
+        var (service, handler) = Create();
+        handler.Reply(HttpStatusCode.OK, CommitsReply);
+
+        var page = await service.GetCommitsAsync(
+            "octocat",
+            "hello-world",
+            "main",
+            "/src/app.cs",
+            new PagedRequest(2),
+            CancellationToken.None);
+
+        var query = Uri.UnescapeDataString(handler.Requests[0].Uri.Query);
+
+        // The path is what makes this list a history, and its leading slash is not part of it.
+        Assert.Contains("path=src/app.cs", query, StringComparison.Ordinal);
+        Assert.Contains("per_page=2", query, StringComparison.Ordinal);
+
+        // Two rows for a page of two means there may be more, and the next page is page 2.
+        Assert.Equal("2", page.NextCursor);
+    }
+
+    [Fact]
+    public async Task TheBlamePairsEveryRangeWithItsOwnLineText()
+    {
+        var (service, handler) = Create();
+        handler.Reply(HttpStatusCode.OK, BlameReply);
+
+        var blame = await service.GetBlameAsync("octocat", "hello-world", "main", "src/app.cs", CancellationToken.None);
+
+        Assert.NotNull(blame);
+        Assert.Equal(CodeFileState.Text, blame!.State);
+        Assert.Equal(3, blame.LineCount);
+        Assert.Equal(3, blame.Lines.Count);
+
+        Assert.Equal(1, blame.Lines[0].Number);
+        Assert.Equal("line one", blame.Lines[0].Text);
+        Assert.Equal("firas", blame.Lines[0].AuthorLogin);
+        Assert.Equal(2, blame.Lines[1].Number);
+        Assert.Equal("line two", blame.Lines[1].Text);
+
+        // The second range has no GitHub account behind it, so the git author name is what the row says.
+        Assert.Equal("Salma", blame.Lines[2].AuthorLogin);
+        Assert.Equal("line three", blame.Lines[2].Text);
+    }
+
+    [Fact]
+    public async Task ABlamedBinaryFileHasNoLinesAndSaysWhy()
+    {
+        var (service, handler) = Create();
+        handler.Reply(HttpStatusCode.OK, """
+        {"data":{"repository":{
+          "head":{"__typename":"Commit","blame":{"ranges":[]}},
+          "blob":{"__typename":"Blob","byteSize":2048,"isBinary":true,"isTruncated":false,"text":null}
+        }}}
+        """);
+
+        var blame = await service.GetBlameAsync("octocat", "hello-world", "main", "logo.png", CancellationToken.None);
+
+        Assert.NotNull(blame);
+        Assert.Equal(CodeFileState.Binary, blame!.State);
+        Assert.Empty(blame.Lines);
+        Assert.Equal(2048, blame.ByteSize);
+    }
+
+    [Fact]
+    public async Task ABlamedPathThatIsNotThereIsNotAFile()
+    {
+        var (service, handler) = Create();
+        handler.Reply(HttpStatusCode.OK, """
+        {"data":{"repository":{"head":null,"blob":null}}}
+        """);
+
+        var blame = await service.GetBlameAsync("octocat", "hello-world", "main", "gone.cs", CancellationToken.None);
+
+        Assert.Null(blame);
+    }
+
+    [Fact]
+    public void ACommitRowIsItsShortHashItsAuthorItsTimeAndItsFirstLine()
+    {
+        var commit = new CommitSummary(
+            "9f1c2ab77aa1bb22",
+            "Fix the parser\n\nBody",
+            "firas",
+            new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero));
+
+        var text = CodeText.DescribeCommit(commit);
+
+        Assert.Contains("9f1c2ab", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("9f1c2ab77aa1bb22", text, StringComparison.Ordinal);
+        Assert.Contains("Fix the parser", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Body", text, StringComparison.Ordinal);
+        Assert.Equal("\u2066abc\u2069", CodeText.ShortSha("abc"));
+    }
+
+    [Fact]
+    public void ARefRowSaysWhetherItIsABranchOrATag()
+    {
+        // The name is GitHub's data, so it arrives isolated: the test compares the sentence around it and
+        // the name itself, which is what a reader hears.
+        var branch = CodeText.DescribeRef(new CodeRef("main", CodeRefKind.Branch));
+        var tag = CodeText.DescribeRef(new CodeRef("v1.0.0", CodeRefKind.Tag));
+
+        Assert.Contains("main", branch, StringComparison.Ordinal);
+        Assert.Contains("v1.0.0", tag, StringComparison.Ordinal);
+        Assert.NotEqual(branch, tag);
+        Assert.Equal(Strings.Format(Ar.Code.Ref.Branch, Bidi.Isolate("main")), branch);
+        Assert.Equal(Strings.Format(Ar.Code.Ref.Tag, Bidi.Isolate("v1.0.0")), tag);
+    }
+
+    [Fact]
+    public void TheNewCodeSentencesCarryLatinDigitsOnly()
+    {
+        var blame = new BlameFile(
+            "octocat/hello-world",
+            "main",
+            "src/app.cs",
+            CodeFileState.Text,
+            2048,
+            12,
+            new[] { new BlameLine(12, "9f1c2ab77aa1", "Fix the parser", "firas", new DateTimeOffset(2026, 12, 20, 10, 0, 0, TimeSpan.Zero), "let x = 1;") });
+
+        var refs = new RefList(
+            "octocat/hello-world",
+            new[] { new CodeRef("main", CodeRefKind.Branch), new CodeRef("v1.0.0", CodeRefKind.Tag) },
+            Truncated: true);
+
+        var texts = new List<string>(CodeText.BlameMetadataLines(blame))
+        {
+            CodeText.DescribeBlameLine(blame.Lines[0]),
+            CodeText.RefCountLine(refs),
+            CodeText.HistoryLine("src/app.cs"),
+            CodeText.StateSentence(CodeFileState.TooLarge, 1024 * 1024),
+        };
+
+        foreach (var text in texts)
+        {
+            foreach (var character in text)
+            {
+                Assert.False(character is >= '\u0660' and <= '\u0669', "Arabic-Indic digit in: " + text);
+                Assert.False(character is >= '\u06F0' and <= '\u06F9', "Arabic-Indic digit in: " + text);
+            }
+        }
     }
 
     private static (GitHubCodeService Service, StubHttpMessageHandler Handler) Create()

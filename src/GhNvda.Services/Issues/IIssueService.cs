@@ -48,4 +48,35 @@ public interface IIssueService
 
     /// <summary>Opens or closes one issue. Closing needs push or triage access, which GitHub enforces.</summary>
     Task SetIssueStateAsync(string owner, string name, int number, IssueState state, CancellationToken ct);
+
+    /// <summary>
+    /// Replaces the title, the description, the labels and the assignees of one issue, and returns what
+    /// GitHub says the issue now carries. An empty label list or assignee list removes them all, which is
+    /// what the documented update endpoint does with an empty array; a blank title is rejected before any
+    /// request leaves the app. Editing needs write access, which GitHub enforces.
+    /// https://docs.github.com/en/rest/issues/issues#update-an-issue
+    /// </summary>
+    Task<UpdatedIssue> UpdateIssueAsync(string owner, string name, int number, IssueEditDraft draft, CancellationToken ct);
+
+    /// <summary>
+    /// One page of the sub-issues of one issue. GitHub reports a sub-issue as an issue, so each row is its
+    /// number, title, state and address. A repository or a plan without sub-issues answers 404, which the
+    /// screen reports as "not available here" instead of as an empty list.
+    /// https://docs.github.com/en/rest/issues/sub-issues#list-sub-issues
+    /// </summary>
+    Task<PagedResult<SubIssueSummary>> GetSubIssuesAsync(string owner, string name, int number, PagedRequest request, CancellationToken ct);
+
+    /// <summary>
+    /// Makes one existing issue a sub-issue of another. GitHub's endpoint takes the database id of the
+    /// child, not its number, so the number the reader typed is resolved to that id first; a number that
+    /// does not exist fails with <see cref="GitHubErrorKind.NotFound"/> before anything is written.
+    /// https://docs.github.com/en/rest/issues/sub-issues#add-sub-issue
+    /// </summary>
+    Task AddSubIssueAsync(string owner, string name, int number, int subIssueNumber, CancellationToken ct);
+
+    /// <summary>
+    /// Stops one issue being a sub-issue of another. Both issues stay as they are; only the relation goes.
+    /// https://docs.github.com/en/rest/issues/sub-issues#remove-sub-issue
+    /// </summary>
+    Task RemoveSubIssueAsync(string owner, string name, int number, int subIssueNumber, CancellationToken ct);
 }

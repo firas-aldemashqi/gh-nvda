@@ -239,6 +239,10 @@ public class NotificationWatcherTests
         public Task MarkReadAsync(string id, CancellationToken ct) => Task.CompletedTask;
 
         public Task MarkAllReadAsync(CancellationToken ct) => Task.CompletedTask;
+
+        public Task MarkDoneAsync(string id, CancellationToken ct) => Task.CompletedTask;
+
+        public Task UnsubscribeAsync(string id, CancellationToken ct) => Task.CompletedTask;
     }
 
     private sealed class FakePublisher : IToastPublisher

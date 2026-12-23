@@ -19,6 +19,7 @@ public class IssueWriteScreensTests
     {
         Path.Combine("Screens", "Issues", "IssueComposeView"),
         Path.Combine("Screens", "Issues", "IssueDetailView"),
+        Path.Combine("Screens", "Issues", "IssueEditView"),
     };
 
     /// <summary>The controls a reader lands on, which are the ones that must be named and numbered.</summary>

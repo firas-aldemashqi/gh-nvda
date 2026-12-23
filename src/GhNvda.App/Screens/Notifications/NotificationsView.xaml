@@ -6,8 +6,9 @@
              FlowDirection="RightToLeft"
              Language="ar-SY">
     <!--
-        The notification inbox. Tab order is the reading order: the filter, the two commands, refresh,
-        the list, load more, the status pane, then the Windows-notification switch.
+        The notification inbox. Tab order is the reading order: the filter, refresh, the four thread
+        commands, the two inbox commands, the list, load more, the status pane, then the
+        Windows-notification switch and the note that explains the one command GitHub's API cannot do.
         The list virtualises by item, so a reader arrowing through a long inbox keeps its place while
         rows arrive, and the load-more button appends instead of rebuilding.
     -->
@@ -16,7 +17,9 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -27,24 +30,30 @@
                    TextWrapping="Wrap" />
 
         <StackPanel Grid.Row="1" Margin="0,8,0,0" Orientation="Horizontal">
-            <ComboBox x:Name="FilterCombo" MinWidth="160" Padding="6,4" TabIndex="0" />
-            <Button x:Name="MarkOneButton" Margin="8,0,0,0" Padding="12,6" TabIndex="1" />
-            <Button x:Name="MarkAllButton" Margin="8,0,0,0" Padding="12,6" TabIndex="2" />
-            <Button x:Name="RefreshButton" Margin="8,0,0,0" Padding="12,6" TabIndex="3" />
+            <ComboBox x:Name="FilterCombo" MinWidth="180" Padding="6,4" TabIndex="0" />
+            <Button x:Name="RefreshButton" Margin="8,0,0,0" Padding="12,6" TabIndex="1" />
+        </StackPanel>
+
+        <StackPanel Grid.Row="2" Margin="0,8,0,0" Orientation="Horizontal">
+            <Button x:Name="MarkOneButton" Padding="12,6" TabIndex="2" />
+            <Button x:Name="MarkUnreadButton" Margin="8,0,0,0" Padding="12,6" TabIndex="3" />
+            <Button x:Name="DoneButton" Margin="8,0,0,0" Padding="12,6" TabIndex="4" />
+            <Button x:Name="UnsubscribeButton" Margin="8,0,0,0" Padding="12,6" TabIndex="5" />
+            <Button x:Name="MarkAllButton" Margin="8,0,0,0" Padding="12,6" TabIndex="6" />
         </StackPanel>
 
         <controls:ReadOnlyTextPane x:Name="StatusPane"
-                                   Grid.Row="2"
+                                   Grid.Row="3"
                                    Margin="0,8,0,8"
                                    MinHeight="66"
                                    MaxHeight="120"
-                                   TabIndex="6"
+                                   TabIndex="9"
                                    AutomationProperties.LiveSetting="Polite" />
 
         <ListBox x:Name="NotificationList"
-                 Grid.Row="3"
+                 Grid.Row="4"
                  SelectionMode="Single"
-                 TabIndex="4"
+                 TabIndex="7"
                  ScrollViewer.CanContentScroll="True"
                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                  VirtualizingPanel.IsVirtualizing="True"
@@ -53,19 +62,25 @@
                  VirtualizingPanel.IsVirtualizingWhenGrouping="True" />
 
         <Button x:Name="MoreButton"
-                Grid.Row="4"
+                Grid.Row="5"
                 Margin="0,8,0,0"
                 Padding="12,6"
                 HorizontalAlignment="Right"
-                TabIndex="5"
+                TabIndex="8"
                 Visibility="Collapsed" />
 
-        <StackPanel Grid.Row="5" Margin="0,8,0,0">
-            <CheckBox x:Name="ToastsCheck" Padding="4" TabIndex="7" />
+        <StackPanel Grid.Row="6" Margin="0,8,0,0">
+            <CheckBox x:Name="ToastsCheck" Padding="4" TabIndex="10" />
             <TextBlock x:Name="ToastsNote"
                        Margin="0,4,0,0"
                        TextWrapping="Wrap"
                        Visibility="Collapsed" />
         </StackPanel>
+
+        <TextBlock x:Name="UnreadNote"
+                   Grid.Row="7"
+                   Margin="0,6,0,0"
+                   TextWrapping="Wrap"
+                   Foreground="Gray" />
     </Grid>
 </UserControl>

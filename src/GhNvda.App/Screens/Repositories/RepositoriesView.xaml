@@ -6,16 +6,18 @@
              FlowDirection="RightToLeft"
              Language="ar-SY">
     <!--
-        One screen, six parts: the title, the status line, the paged list, the load-more button, the
-        button that opens the selected repository's owner profile, and the status line's pane.
+        One screen, nine parts: the title, the status line, the paged list, the load-more button, the
+        button that opens the selected repository's owner profile, the three buttons that write (a new
+        repository, a fork of the selected one, and its settings), and the status line's pane.
         The list virtualises by item, so a reader that arrows down keeps its place while rows arrive.
-        Tab order is the reading order: list, more, owner profile, status.
+        Tab order is the reading order: list, more, owner profile, the three writes, status.
     -->
     <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
@@ -30,7 +32,7 @@
                                    Margin="0,8,0,8"
                                    MinHeight="44"
                                    MaxHeight="90"
-                                   TabIndex="3"
+                                   TabIndex="6"
                                    AutomationProperties.LiveSetting="Polite" />
 
         <ListBox x:Name="RepositoryList"
@@ -60,5 +62,11 @@
                 Padding="12,6"
                 HorizontalAlignment="Left"
                 TabIndex="2" />
+
+        <StackPanel Grid.Row="5" Margin="0,8,0,0" Orientation="Horizontal">
+            <Button x:Name="NewRepositoryButton" Padding="12,6" TabIndex="3" />
+            <Button x:Name="ForkButton" Margin="8,0,0,0" Padding="12,6" TabIndex="4" />
+            <Button x:Name="SettingsButton" Margin="8,0,0,0" Padding="12,6" TabIndex="5" />
+        </StackPanel>
     </Grid>
 </UserControl>

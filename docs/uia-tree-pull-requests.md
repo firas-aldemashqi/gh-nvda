@@ -12,9 +12,10 @@ the navigation sits on the right and a mixed Arabic sentence keeps its parts in 
 | Order | Control | Role | Name (Arabic) | Notes |
 | --- | --- | --- | --- | --- |
 | 1 | `RefreshButton` | button | تحديث | `Ctrl+R` does the same |
-| 2 | `PullRequestList` | list | طلبات الدمج | help text: اضغط Enter لفتح طلب الدمج. |
-| 3 | `MoreButton` | button | تحميل المزيد | hidden until a next page exists |
-| 4 | `StatusPane` | read-only field | الحالة | polite live region |
+| 2 | `NewButton` | button | طلب دمج جديد | opens `pr.compose` in the detail region |
+| 3 | `PullRequestList` | list | طلبات الدمج | help text: اضغط Enter لفتح طلب الدمج. |
+| 4 | `MoreButton` | button | تحميل المزيد | hidden until a next page exists |
+| 5 | `StatusPane` | read-only field | الحالة | polite live region |
 | — | `TitleText` | heading, level 1 | طلبات الدمج | not in the tab order |
 | — | `RepositoryLineText` | text | المستودع: owner/name | the Latin name is isolated |
 
@@ -39,20 +40,33 @@ The screen is one scrolling column, and the Tab order is the reading order.
 | 2 | `DescriptionPane` | read-only field | الوصف |
 | 3 | `ConversationList` | list | المحادثة |
 | 4 | `MessagePane` | read-only field | نص الرسالة |
-| 5 | `CommitList` | list | الإيداعات |
-| 6 | `FileList` | list | الملفات المتغيرة |
-| 7 | `DiffView` | read-only field | الفرق |
-| 8 | `ReviewBodyBox` | edit field | نص المراجعة |
-| 9 | `ApproveButton` | button | إرسال موافقة |
-| 10 | `RequestChangesButton` | button | إرسال طلب تغييرات |
-| 11 | `CommentButton` | button | إرسال تعليق |
-| 12 | `MergeStatePane` | read-only field | دمج طلب الدمج |
-| 13 | `MergeButton` | button | دمج طلب الدمج |
-| 14 | `StatusPane` | read-only field | الحالة |
+| 5 | `ThreadList` | list | محادثات المراجعة |
+| 6 | `ThreadPane` | read-only field | نص المحادثة |
+| 7 | `ResolveButton` | button | حل المحادثة / إلغاء حل المحادثة |
+| 8 | `CommitList` | list | الإيداعات |
+| 9 | `FileList` | list | الملفات المتغيرة |
+| 10 | `DiffView` | read-only field | الفرق |
+| 11 | `LineTargetPane` | read-only field | السطر المحدد |
+| 12 | `LineBodyBox` | edit field | نص التعليق على السطر |
+| 13 | `LineCommentButton` | button | إضافة تعليق على السطر |
+| 14 | `SuggestButton` | button | اقتراح تغيير |
+| 15 | `ReviewersPane` | read-only field | المطلوب منهم المراجعة |
+| 16 | `LoadReviewersButton` | button | اختيار المراجعين |
+| 17 | `ReviewerUserList` | list, multi-select | الحسابات |
+| 18 | `ReviewerTeamList` | list, multi-select | الفرق |
+| 19 | `RequestReviewButton` | button | طلب مراجعة |
+| 20 | `ReviewBodyBox` | edit field | نص المراجعة |
+| 21 | `ApproveButton` | button | إرسال موافقة |
+| 22 | `RequestChangesButton` | button | إرسال طلب تغييرات |
+| 23 | `CommentButton` | button | إرسال تعليق |
+| 24 | `MergeStatePane` | read-only field | دمج طلب الدمج |
+| 25 | `MethodCombo` | combo box | طريقة الدمج |
+| 26 | `MergeButton` | button | دمج طلب الدمج |
+| 27 | `StatusPane` | read-only field | الحالة |
 
-Headings, in order: the pull-request heading (level 1), then الوصف، المحادثة، الإيداعات، الملفات المتغيرة،
-الفرق، إرسال مراجعة، and دمج طلب الدمج (level 2 each). They are not in the tab order; NVDA reaches them
-with heading navigation.
+Headings, in order: the pull-request heading (level 1), then الوصف، المحادثة، محادثات المراجعة، الإيداعات،
+الملفات المتغيرة، الفرق، التعليق على سطر، طلب مراجعة، إرسال مراجعة، and دمج طلب الدمج (level 2 each). They
+are not in the tab order; NVDA reaches them with heading navigation.
 
 ### The metadata block
 
@@ -94,6 +108,52 @@ The diff of the selected file is `DiffPane`, the one diff view the app has: numb
 `@` or a space, never a side-by-side table. A file GitHub sent no patch for says so in one Arabic
 sentence instead of showing an empty box.
 
+### The review conversations
+
+A row is one conversation on the diff, and its name says where it sits and whether it is resolved:
+
+```
+محادثة 1، src/app.cs، السطر 12، مفتوحة
+محادثة 2، docs/uia-tree-code.md، السطر 41، محلولة
+```
+
+`ThreadPane` carries every comment of the conversation in hand, who wrote it and when, one block each.
+`ResolveButton` is one button whose label follows the selection: it says حل المحادثة on an open one and
+إلغاء حل المحادثة on a resolved one, so the label never promises the wrong direction. The row is redrawn
+from GitHub's answer, so a conversation GitHub still reports as open reads as open.
+
+### One line of the diff
+
+`DiffView` is a read-only text field with a real caret. The reader moves the caret with the arrow keys,
+and `LineTargetPane` says which line a comment would land on:
+
+```
+السطر 12، سطر مضاف
+```
+
+A hunk header carries no line of either file, so it is not a target: both buttons are disabled and the
+pane says so. `SuggestButton` is disabled as well on a removed line, because GitHub refuses a suggestion
+on the old side of the diff.
+
+`LineBodyBox` is a real edit field. `LineCommentButton` asks a question that names the line and the file
+before anything is sent:
+
+```
+سيُضاف تعليقك على السطر 12 في الملف src/app.cs، وسيراه من يفتح الطلب. هل تريد إضافته الآن؟
+```
+
+`SuggestButton` opens an editor that starts on the line as it stands, because a suggestion is an edit of
+that line rather than a sentence about it. What it sends is one comment whose body carries GitHub's own
+suggestion block, which is the only way GitHub renders a change the reader can apply.
+
+### Asking for a review
+
+`ReviewersPane` says who GitHub is asking right now, or that nobody is. `LoadReviewersButton` reads who
+can review and fills the two lists; it is a button and not a load on open, so opening a pull request costs
+no request it does not need. The two lists are multi-select, Space toggles a row, and `RequestReviewButton`
+asks a question that names every reviewer before anything is sent. A repository owned by a person has no
+teams, and the team list stays empty instead of failing the whole load.
+
 ### Review
 
 `ReviewBodyBox` is a real edit field, so NVDA types into it normally. Each of the three buttons asks a
@@ -119,6 +179,9 @@ This is the only irreversible action in the app, and the tree is shaped around t
 الفرع متأخر عن الفرع الأساسي، فيجب تحديثه قبل الدمج.
 ```
 
+- `MethodCombo` lists the three methods GitHub documents, opens on the method GitHub would use for this
+  account, and is disabled when the merge is refused. Changing it re-words `MergeStatePane` and the
+  confirmation, and nothing else: a method cannot make a refused merge possible;
 - when a merge is possible, `MergeStatePane` carries what would happen, and the button asks a question
   that repeats it before anything is sent:
 
@@ -131,12 +194,37 @@ This is the only irreversible action in the app, and the tree is shaped around t
 ```
 
 Only the confirm button in that dialog sends the request. A merge GitHub refuses produces
-«لم يتم الدمج» plus the error dialog, and never the sentence that says it merged.
+«لم يتم الدمج» plus one Arabic sentence that names the reason GitHub gave: a protection rule, a method the
+repository does not allow, a missing approval, an expected check, an unresolved conversation, a branch that
+moved, a conflict, or a pull request that was already merged. GitHub's own English message is classified
+and dropped, and only the error log keeps it.
+
+## Opening a pull request: `pr.compose`
+
+| Order | Control | Role | Name (Arabic) |
+| --- | --- | --- | --- |
+| 1 | `HeadCombo` | combo box | الفرع المصدر |
+| 2 | `BaseCombo` | combo box | الفرع الأساسي |
+| 3 | `TitleBox` | edit field | عنوان طلب الدمج، مطلوب |
+| 4 | `BodyBox` | edit field | وصف طلب الدمج |
+| 5 | `DraftCheck` | check box | افتح الطلب مسودة |
+| 6 | `CreateButton` | button | فتح طلب الدمج |
+| 7 | `StatusPane` | read-only field | الحالة |
+
+The form opens on the repository's default branch as its base and on the first other branch as its head,
+because a pull request from a branch into itself is refused. The draft switch starts on: a draft asks
+nobody for a review, and a request that reached a reviewer's inbox by accident cannot be recalled. The
+question before anything is sent repeats the repository, both branches, the title and that state, one fact
+per line. A title that is empty and two identical branches are refused in Arabic with focus moved to the
+field that fixes them.
 
 ## What is not built here
 
 - No filter or sort on the list: it opens on the open pull requests in GitHub's own order, newest
   activity first.
-- No line comments, no suggestion blocks, no review dismissal, no draft reviews.
+- No review dismissal, no draft reviews, no multi-line suggestions: a suggestion replaces the one line the
+  caret is on, and the editor it opens can hold several lines, which GitHub applies as a replacement of
+  that one line.
+- No reviewer removal: a review can be asked for, and GitHub's own page is where one is taken back.
 - No branch update from the app: a branch that is behind is reported, and updating it stays a job for
   GitHub's own page.

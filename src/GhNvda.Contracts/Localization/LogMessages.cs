@@ -59,4 +59,22 @@ public static class LogMessages
 
     /// <summary>An assistant request failed. One argument: the classified failure kind.</summary>
     public const string AssistantFailed = "Log.Message.AssistantFailed";
+
+    /// <summary>Notifications were marked done. One argument: how many.</summary>
+    public const string MarkedDone = "Log.Message.MarkedDone";
+
+    /// <summary>The account was unsubscribed from one thread. One argument: the subject title.</summary>
+    public const string Unsubscribed = "Log.Message.Unsubscribed";
+
+    /// <summary>An issue's title, body, labels or assignees were changed. One argument: the issue number.</summary>
+    public const string IssueEdited = "Log.Message.IssueEdited";
+
+    /// <summary>A sub-issue was added or removed. One argument: the sub-issue number.</summary>
+    public const string SubIssueChanged = "Log.Message.SubIssueChanged";
+
+    /// <summary>Security alerts finished loading. One argument: how many.</summary>
+    public const string SecurityAlertsLoaded = "Log.Message.SecurityAlertsLoaded";
+
+    /// <summary>Organizations finished loading. One argument: how many.</summary>
+    public const string OrganizationsLoaded = "Log.Message.OrganizationsLoaded";
 }

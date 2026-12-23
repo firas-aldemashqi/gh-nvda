@@ -12,9 +12,16 @@ namespace GhNvda.Services.Notifications;
 /// below is quoted from GitHub's own page for it.
 ///
 /// https://docs.github.com/en/rest/activity/notifications
-///   GET    /notifications                    the list; "all" includes read ones, "per_page" is capped at 50
+///   GET    /notifications                    the list; "all" includes read ones, "participating" narrows it
+///                                            to the threads the account takes part in, "is_done" asks for
+///                                            the archive, and "per_page" is capped at 50
 ///   PATCH  /notifications/threads/{thread_id} marks one thread read, answers 205 with no body
+///   DELETE /notifications/threads/{thread_id} marks one thread done, answers 204 with no body
+///   DELETE /notifications/threads/{thread_id}/subscription unsubscribes, answers 204 with no body
 ///   PUT    /notifications                    marks every notification read, answers 202 or 205
+///
+/// GitHub documents no endpoint that marks a thread unread again, so the app does not offer one that
+/// would pretend: the notification screen says so in Arabic and points at GitHub's own inbox.
 ///
 /// What the payload carries, from the same page's example response: <c>id</c> (a string),
 /// <c>unread</c>, <c>reason</c>, <c>updated_at</c>, <c>subject { title, url, type }</c> and
@@ -46,26 +53,37 @@ public sealed class GitHubNotificationService : INotificationService
         var pageSize = Math.Clamp(query.Request.PageSize, 1, MaxPageSize);
         var page = PageNumber(query.Request.Cursor);
 
-        // REST pages by number, so the page number is the cursor this list carries. "all" is left out
-        // for the unread filter rather than sent as false, which is the documented default.
+        // REST pages by number, so the page number is the cursor this list carries. A filter is left out
+        // rather than sent as false, which is the documented default: the unread inbox is what a request
+        // without "all" asks for, and "is_done" alone would answer with nothing.
         var parameters = new Dictionary<string, string?>
         {
-            ["all"] = query.Filter == NotificationFilter.All ? "true" : null,
+            ["all"] = query.Filter is NotificationFilter.All or NotificationFilter.Done ? "true" : null,
+            ["participating"] = query.Filter == NotificationFilter.Participating ? "true" : null,
+            ["is_done"] = query.Filter == NotificationFilter.Done ? "true" : null,
             ["per_page"] = NumberText.Format(pageSize),
             ["page"] = NumberText.Format(page),
         };
 
         var rows = await _client.GetAsync<List<NotificationPayload>>(ListPath, parameters, ct).ConfigureAwait(false);
-
+        var received = rows?.Count ?? 0;
         var items = new List<NotificationSummary>();
 
         foreach (var row in rows ?? new List<NotificationPayload>())
         {
+            // The three reason filters are narrowed here, because GitHub's list endpoint has no reason
+            // parameter. A page can therefore arrive with fewer rows than it carried, and the next page
+            // is still the next page: the count that decides it is what GitHub sent, not what survived.
+            if (!NotificationFilters.Matches(query.Filter, row.Reason))
+            {
+                continue;
+            }
+
             items.Add(ToSummary(row));
         }
 
         // A full page means another one may follow; a short page is the end. There is no total to ask for.
-        var next = items.Count == pageSize ? NumberText.Format(page + 1) : null;
+        var next = received == pageSize ? NumberText.Format(page + 1) : null;
 
         return new PagedResult<NotificationSummary>(items, next, 0);
     }
@@ -77,6 +95,28 @@ public sealed class GitHubNotificationService : INotificationService
 
         await _client
             .SendAsync<NotificationAck>(HttpMethod.Patch, ThreadPath + Uri.EscapeDataString(id), body: null, ct)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task MarkDoneAsync(string id, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+
+        // GitHub's "mark a thread as done" is a DELETE on the thread itself, which is why it is not the
+        // same call as marking it read: a done thread leaves the inbox and lives in the Done list.
+        await _client
+            .SendAsync<NotificationAck>(HttpMethod.Delete, ThreadPath + Uri.EscapeDataString(id), body: null, ct)
+            .ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task UnsubscribeAsync(string id, CancellationToken ct)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(id);
+
+        await _client
+            .SendAsync<NotificationAck>(HttpMethod.Delete, ThreadPath + Uri.EscapeDataString(id) + "/subscription", body: null, ct)
             .ConfigureAwait(false);
     }
 

@@ -1,0 +1,77 @@
+<UserControl x:Class="GhNvda.App.Screens.Organizations.OrganizationView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="clr-namespace:GhNvda.App.Controls"
+             PreviewKeyDown="OnPreviewKeyDown"
+             FlowDirection="RightToLeft"
+             Language="ar-SY">
+    <!--
+        One organization, hosted in the detail region: its facts one labelled line each, the action that
+        opens it on GitHub, and its repositories as a paged list.
+        Tab order is the reading order: the facts, the GitHub action, the repository list, load more, the
+        status line.
+    -->
+    <Grid Margin="6" KeyboardNavigation.TabNavigation="Local">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <TextBlock x:Name="HeadingText"
+                   Grid.Row="0"
+                   AutomationProperties.HeadingLevel="Level1"
+                   FontSize="20"
+                   TextWrapping="Wrap" />
+
+        <Border Grid.Row="1" Margin="0,10,0,0" Style="{StaticResource Style.Card}">
+            <controls:ReadOnlyTextPane x:Name="MetadataPane"
+                                       MinHeight="120"
+                                       MaxHeight="220"
+                                       TabIndex="0"
+                                       AutomationProperties.LiveSetting="Polite" />
+        </Border>
+
+        <StackPanel Grid.Row="2" Margin="0,4,0,0" Orientation="Horizontal">
+            <Button x:Name="OpenOnGitHubButton" Padding="12,6" TabIndex="1" />
+        </StackPanel>
+
+        <TextBlock x:Name="RepositoriesHeading"
+                   Grid.Row="3"
+                   Margin="0,12,0,6"
+                   Style="{StaticResource Style.SectionHeader}"
+                   AutomationProperties.HeadingLevel="Level2" />
+
+        <ListBox x:Name="RepositoryList"
+                 Grid.Row="4"
+                 SelectionMode="Single"
+                 ItemContainerStyle="{StaticResource Style.Row}"
+                 ItemTemplate="{StaticResource Template.InfoRow}"
+                 TabIndex="2"
+                 ScrollViewer.CanContentScroll="True"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 VirtualizingPanel.IsVirtualizing="True"
+                 VirtualizingPanel.VirtualizationMode="Recycling"
+                 VirtualizingPanel.ScrollUnit="Item" />
+
+        <Button x:Name="MoreButton"
+                Grid.Row="5"
+                Margin="0,8,0,0"
+                Padding="12,6"
+                HorizontalAlignment="Right"
+                TabIndex="3"
+                Visibility="Collapsed" />
+
+        <controls:ReadOnlyTextPane x:Name="StatusPane"
+                                   Grid.Row="6"
+                                   Margin="0,8,0,0"
+                                   MinHeight="44"
+                                   MaxHeight="90"
+                                   TabIndex="4"
+                                   AutomationProperties.LiveSetting="Polite" />
+    </Grid>
+</UserControl>

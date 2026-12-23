@@ -9,19 +9,24 @@ Notation as in `uia-tree-shell.md`.
 Group "المنطقة الرئيسية"                                    region 3
   Text "الإشعارات"                                          heading level 1, Ar.Notify.Title
   ComboBox "تصفية الإشعارات"                                 Ar.Notify.List.Filter.Control
-    ListItem "غير المقروء"   ListItem "الكل"                  the selected one is what the list shows
-  Button "تعليم الإشعار كمقروء"                               Ar.Notify.MarkOne, enabled only for an unread selection
-  Button "تعليم الكل كمقروء"                                  Ar.Notify.MarkRead, enabled while anything is unread
+    ListItem "غير المقروء"   ListItem "المشاركة"   ListItem "الإشارات"
+    ListItem "المكلَّف بها"   ListItem "طلبات المراجعة"   ListItem "الكل"   ListItem "المنتهية"
   Button "تحديث"
+  Button "تعليم الإشعار كمقروء"                               Ar.Notify.MarkOne, enabled only for an unread selection
+  Button "تعليم الإشعار كغير مقروء"                            shown disabled, see below
+  Button "تعليم الإشعار كمنتهٍ"                                Ar.Notify.Done, enabled with a selection
+  Button "إلغاء الاشتراك في الموضوع"                            Ar.Notify.Unsubscribe, enabled with a selection
+  Button "تعليم الكل كمقروء"                                  Ar.Notify.MarkRead, enabled while anything is unread
   Edit "الحالة" (read-only, live polite)
   List "الإشعارات"                                          Ar.Notify.Title
     ListItem "إشعار عن Greetings، من نوع بلاغ، في مستودع octocat/Hello-World، وصل 22 كانون الأول 2026، 19:40، غير مقروء"
   Button "عرض المزيد من الإشعارات"                           visible only while a next page exists
-  CheckBox "إظهار الإشعارات في ويندوز"                        checked, and the only control on this screen that is not about the list
+  CheckBox "إظهار الإشعارات في ويندوز"                        checked, and the only control here that is not about the list
+  Text "لا تعرف واجهة GitHub البرمجية طريقًا لتعليم الموضوع غير مقروء بعد قراءته..."   the reason the button above is disabled
 ```
 
-- Tab order: filter (0), mark one (1), mark all (2), refresh (3), list (4), load more (5), status (6),
-  the Windows-notification switch (7).
+- Tab order: filter (0), refresh (1), mark read (2), mark unread (3), mark done (4), unsubscribe (5),
+  mark all (6), list (7), load more (8), status (9), the Windows-notification switch (10).
 - `HelpText` on the list: "اضغط Enter لفتح الإشعار".
 - The row name is `Ar.Notify.List.Item.A11y` and carries all five facts in one sentence: what it is
   about, its type, its repository, when it arrived, and its state in words. The subject title and the
@@ -43,6 +48,35 @@ through them instead of hearing one long block:
 The third line is the state in words (`Notify.Detail.Unread` / `Notify.Detail.Read`), and the fourth is
 why it arrived (`Notify.Reason.*`, one sentence per reason GitHub documents).
 
+## The seven filters
+
+| Filter | How it is asked for |
+| --- | --- |
+| غير المقروء | GitHub's own default inbox: the request carries no `all` |
+| المشاركة | `participating=true`, which is the documented parameter for the threads the account takes part in |
+| الإشارات | the inbox, narrowed by reason: `mention` and `team_mention` |
+| المكلَّف بها | the inbox, narrowed by reason: `assign` |
+| طلبات المراجعة | the inbox, narrowed by reason: `review_requested` |
+| الكل | `all=true`, read and unread together |
+| المنتهية | `all=true&is_done=true`, which is GitHub's own archive |
+
+Three of these are narrowed on this side because GitHub's list endpoint has no reason parameter, so a
+page can arrive with fewer rows than it carried and the next page is still the next page. Changing the
+filter starts again from the first page and announces the new count once.
+
+## The thread commands
+
+- **تعليم كمقروء** is `PATCH /notifications/threads/{id}` and answers 205.
+- **تعليم كمنتهٍ** is `DELETE /notifications/threads/{id}` and answers 204: the thread leaves the inbox
+  and is listed only under المنتهية. The row is taken out of the list, because a row that stayed would
+  say the inbox still holds it.
+- **إلغاء الاشتراك في الموضوع** is `DELETE /notifications/threads/{id}/subscription`, after a question
+  that names the thread and its repository. It stops the notifications for that conversation; a mention
+  or a new comment subscribes the account again, which is GitHub's own rule and what the sentence says.
+- **تعليم كغير مقروء** is shown disabled, with the reason under the list. GitHub documents no endpoint
+  that marks a thread unread again, so the app does not offer a button that would fail; the note says the
+  change can be made in GitHub's own inbox.
+
 ## States the same screen shows
 
 | State | What appears |
@@ -53,6 +87,11 @@ why it arrived (`Notify.Reason.*`, one sentence per reason GitHub documents).
 | More loaded | status `Notify.List.LoadedMore`; announced with `A11y.Announce.LoadedMore`; selection kept |
 | Nothing unread | status two lines: `Empty.Notifications.Title` then `Empty.Notifications.Body`; announced politely |
 | Nothing at all under the whole filter | status two lines: `Notify.Empty.All.Title` then `Notify.Empty.All.Body` |
+| Nothing under a reason filter | status two lines: `Notify.Empty.Filter.Title` then `Notify.Empty.Filter.Body` |
+| Nothing done | status two lines: `Notify.Empty.Done.Title` then `Notify.Empty.Done.Body` |
+| One notification marked done | status `Notify.DoneMarked`; the row leaves the list |
+| Unsubscribed | status `Notify.Unsubscribed`; the row stays, because the thread still exists |
+| A done or unsubscribe failure | status `Notify.Error.Done` or `Notify.Error.Unsubscribe` with the classified reason, `ErrorDialog` |
 | One notification marked read | status `Notify.Read.Kept` under the unread filter, `Notify.Read.Done` under the whole inbox; announced politely |
 | Everything marked read | status `Notify.Read.AllDone` with the count; announced politely |
 | Nothing unread to mark | status `Notify.Read.None`; announced politely |
@@ -66,7 +105,8 @@ why it arrived (`Notify.Reason.*`, one sentence per reason GitHub documents).
 ## Behaviour
 
 - Changing the filter reloads from the first page and announces the new count once. `Ctrl+R` refreshes
-  without moving focus. `Ctrl+M` marks the selected notification read; `Ctrl+Shift+M` marks them all.
+  without moving focus. `Ctrl+M` marks the selected notification read; `Ctrl+Shift+M` marks them all;
+  `Ctrl+D` marks the selected one done; `Ctrl+U` unsubscribes from it after the question.
 - Enter on a row opens the thing it is about: an issue opens `issues.detail` in the detail region
   (region 4) and moves focus into it; anything else opens on github.com in the browser.
 - Opening a notification also marks it read, which is what clicking one in GitHub's own inbox does. If
