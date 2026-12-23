@@ -74,10 +74,6 @@ function Save-Window([IntPtr]$hwnd, [string]$path) {
     $graphics.Dispose()
     $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
     $bitmap.Dispose()
-        return 'PrintWindow returned false'
-    }
-    $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
-    $bitmap.Dispose()
 
     if (-not (Test-Path $path)) { return 'the screenshot was not written' }
     $bytes = (Get-Item $path).Length
