@@ -1139,9 +1139,44 @@ section is the fix: a session that renders rows.
 **Numbers from this tree**
 
 - `dotnet build GhNvda.sln -c Debug -warnaserror -p:EnableWindowsTargeting=true`: 0 warnings, 0 errors.
-- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 613 passed, 0 failed, 0 skipped.
+- `dotnet test src/GhNvda.Tests/GhNvda.Tests.csproj`: 620 passed, 0 failed, 0 skipped.
 - Catalog: 1152 keys, validator 0 errors.
 
 What is still not proven: no screenshot has been taken with the sample session yet — this machine has no
 Windows desktop. The rows, the marker, the switch and the section hook are compiled and covered by tests;
 the first Windows run of the capture step is what shows the thirteen pictures.
+
+
+## 30. The --section defect: thirteen screenshots of one window
+
+The Windows run of the capture step produced fourteen files and twelve of them were byte-identical: every
+section shot showed the repository list. Each shot passed its own check (a picture was written, the report
+said right-to-left), so the step reported success while photographing the same window thirteen times.
+
+The cause was ordering, not the switch. `--section` navigated correctly, and then the shell's own load step
+ran afterwards and opened the configured start section over it. A request made before the window had loaded
+was silently replaced by a preference.
+
+- **A request wins over the setting, in one place.** The sidebar's thirteen sections moved into
+  `GhNvda.Services.Shell.ShellSections` — the id, the title's catalog key and whether the section needs a
+  repository — and `ShellSections.Start(requested, configured)` is the rule: the requested section, then the
+  configured one, then the first. The shell builds its sidebar from that table and opens the start section
+  through that rule, so the list the tests see is the list the app shows and there is no second place for
+  the ordering to be wrong.
+- **A section that cannot open says so.** `ShellSections.CanOpen(id, hasRepository)` refuses the sections
+  that belong to a repository when there is none, and `ShellView.OpenSection` returns false rather than
+  opening whatever was already on screen. The sample session opens inside `firas/qalam`, so every one of
+  the thirteen has what it needs.
+- **The picture is checked against the app's own answer.** The layout report now carries `ScreenId`, the id
+  of the screen in the list region, and the app rewrites the report on every navigation. The capture step
+  compares it with the section it asked for and records a mismatch as a skip by name instead of counting it
+  as a success. A picture cannot say which screen it shows; this file can.
+- **The test that would have caught it runs here.** `ShellSectionsTests` walks all thirteen ids: each one is
+  known, each one opens when it is requested over a different configured section, the repository sections
+  refuse to open without a repository, every title key is in the catalog, and the ids the capture step names
+  are the ids the shell has. Two of those are source checks on `ShellView.xaml.cs`: the sidebar comes from
+  the table, and the start section is decided by the rule with the request first — the two lines whose
+  absence produced twelve identical pictures.
+
+What is still not proven: the fix has not been seen on Windows. The rule, the table, the refusals and the
+report field are compiled and covered here; the next capture run is what shows thirteen different pictures.

@@ -193,12 +193,24 @@ $sections = @(
 $skipped = @()
 foreach ($section in $sections) {
     $shot = Shoot @('--sample-data', '--section', $section[0]) (Join-Path $out $section[1])
-    if ($shot.StartsWith('ok')) {
-        "$($section[1]): $shot" | Out-File $report -Append
-    }
-    else {
+
+    # The picture cannot say which screen it shows, so the app's own layout report does: it carries the id of
+    # the screen in the list region, rewritten on every navigation. A shot whose report names a different
+    # screen is a photograph of the wrong window, which is how thirteen "different" sections once came out
+    # identical; it is recorded and skipped, never counted as a success.
+    $layoutPath = Join-Path $out ((Split-Path -Leaf $section[1]) -replace '\.png$', '.layout.json')
+    $shown = if (Test-Path $layoutPath) { (Get-Content $layoutPath -Raw | ConvertFrom-Json).ScreenId } else { '' }
+
+    if (-not $shot.StartsWith('ok')) {
         "skipped $($section[0]): $shot" | Out-File $report -Append
         $skipped += $section[0]
+    }
+    elseif ($shown -ne $section[0]) {
+        "skipped $($section[0]): the window showed '$shown', not the section that was asked for" | Out-File $report -Append
+        $skipped += $section[0]
+    }
+    else {
+        "$($section[1]): $shot, screen $shown" | Out-File $report -Append
     }
 }
 

@@ -1,5 +1,6 @@
 using System.IO;
 using GhNvda.Contracts.Localization;
+using GhNvda.Services.Shell;
 using Xunit;
 
 namespace GhNvda.Tests;
@@ -32,7 +33,7 @@ public class ShellChromeTests
         var ids = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "AppSourceFull", "Shell", "ScreenIds.cs"));
         var factory = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "AppSourceFull", "Shell", "ScreenFactory.cs"));
 
-        Assert.Contains("Ar.Nav.Accounts, ScreenIds.Accounts", code, StringComparison.Ordinal);
+        Assert.True(ShellSections.Knows("accounts.panel"), "the sidebar no longer lists the accounts section");
         Assert.Contains("Accounts = \"accounts.panel\"", ids, StringComparison.Ordinal);
         Assert.Contains("new AccountsView(_context)", factory, StringComparison.Ordinal);
     }

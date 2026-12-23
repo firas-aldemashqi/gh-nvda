@@ -3,6 +3,7 @@ using GhNvda.Contracts.Localization;
 using GhNvda.Contracts.Models;
 using GhNvda.Services.Profiles;
 using GhNvda.Services.Repositories;
+using GhNvda.Services.Shell;
 using Xunit;
 
 namespace GhNvda.Tests;
@@ -117,10 +118,9 @@ public class ProfileScreensTests
     [Fact]
     public void TheProfileIsReachableFromTheSidebarTheFactoryAndBothPlacesThatShowAUser()
     {
-        Assert.Contains(
-            "new SectionNode(Ar.Nav.Profile, ScreenIds.Profile)",
-            Source("AppSourceFull", "Shell", "ShellView.xaml.cs"),
-            StringComparison.Ordinal);
+        // The sidebar is built from the section table, so the question is whether that table still holds
+        // the profile section, not whether a literal line survives in the shell's source.
+        Assert.True(ShellSections.Knows("profile.view"), "the sidebar no longer lists the profile section");
 
         var factory = Source("AppSourceFull", "Shell", "ScreenFactory.cs");
         Assert.Contains("case ScreenIds.Profile:", factory, StringComparison.Ordinal);

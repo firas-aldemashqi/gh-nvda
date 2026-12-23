@@ -195,10 +195,13 @@ public partial class App : Application
         shell.FocusFirstRegion();
 
         // A screenshot run names the section it wants; every other launch opens on the shell's own start
-        // section, exactly as before.
-        if (section is { Length: > 0 })
+        // section, exactly as before. The layout report is rewritten on every navigation, so the file the
+        // capture step reads always names the screen that is actually on the window.
+        services.Navigation.CurrentChanged += (_, _) => WriteLayoutReport(window);
+
+        if (section is { Length: > 0 } && !shell.OpenSection(section))
         {
-            shell.OpenSection(section);
+            services.Logger.Warning(LogOperations.AppStartup, LogMessages.AppStarted, section);
         }
 
         // The background poll that turns a new GitHub notification into a Windows notification. It does

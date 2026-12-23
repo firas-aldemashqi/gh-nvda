@@ -27,6 +27,7 @@
     <None Include="..\..\Directory.Build.props" Link="Directory.Build.props" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\GhNvda.Installer\GhNvda.Installer.csproj" Link="PackagingSource\GhNvda.Installer.csproj" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\tools\make-release.ps1" Link="PackagingSource\make-release.ps1" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\tools\capture-screenshots.ps1" Link="PackagingSource\capture-screenshots.ps1" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\GhNvda.Installer\InstallEngine.cs" Link="PackagingSource\InstallEngine.cs" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

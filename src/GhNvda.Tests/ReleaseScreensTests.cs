@@ -1,6 +1,7 @@
 using System.IO;
 using GhNvda.Contracts.Localization;
 using GhNvda.Services;
+using GhNvda.Services.Shell;
 using Xunit;
 
 namespace GhNvda.Tests;
@@ -16,10 +17,10 @@ public class ReleaseScreensTests
     [Fact]
     public void TheSidebarsReleasesSectionOpensTheRealScreen()
     {
-        var shell = Source("AppSourceFull", "Shell", "ShellView.xaml.cs");
-
-        Assert.Contains("new SectionNode(Ar.Nav.Releases, ScreenIds.ReleasesList)", shell, StringComparison.Ordinal);
-        Assert.DoesNotContain("new SectionNode(Ar.Nav.Releases, ScreenIds.NotBuilt)", shell, StringComparison.Ordinal);
+        // The sidebar is built from the section table; the releases section must still be the real screen
+        // there, not the stand-in.
+        Assert.True(ShellSections.Knows("releases.list"), "the sidebar no longer lists the releases section");
+        Assert.Equal("releases.list", ShellSections.Start(null, "releases.list").ScreenId);
     }
 
     [Fact]

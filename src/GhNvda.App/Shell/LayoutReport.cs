@@ -65,11 +65,22 @@ public static class LayoutReport
             window.ActualWidth,
             window.ActualHeight,
             hosted?.GetType().Name ?? string.Empty,
+            Screen(window),
             regions);
 
         var json = JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true });
         File.WriteAllText(path, json);
     }
+
+    /// <summary>
+    /// The screen id the shell is showing, so a capture can prove the window it photographed is the one it
+    /// asked for. Thirteen screenshots of thirteen sections that were all the same window is exactly the
+    /// defect this field exists to catch: the picture cannot tell, this can.
+    /// </summary>
+    private static string Screen(Window window) =>
+        window is MainWindow main && main.RootHost.Content is ShellView shell
+            ? shell.CurrentScreenId ?? string.Empty
+            : string.Empty;
 
     /// <summary>
     /// The regions of the hosted screen: what it publishes, or, for a screen that publishes nothing, the
@@ -143,6 +154,7 @@ public static class LayoutReport
         double Width,
         double Height,
         string Screen,
+        string ScreenId,
         IReadOnlyList<RegionEntry> Regions);
 
     /// <summary>One region: its direction and where it sits inside the window.</summary>

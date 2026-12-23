@@ -20,6 +20,7 @@ using GhNvda.Contracts.Navigation;
 using GhNvda.Services.Auth;
 using GhNvda.Services.Navigation;
 using GhNvda.Services.Sample;
+using GhNvda.Services.Shell;
 using GhNvda.Services.Search;
 using GhNvda.Services.Notifications;
 
@@ -47,6 +48,7 @@ public partial class ShellView : UserControl, ILayoutRegions
     private string? _currentBranch;
     private SearchKind _searchKind = SearchKind.Repositories;
     private PullRequestDetailParameter? _currentPullRequest;
+    private string? _requestedSection;
     private string? _currentReleaseTag;
 
     /// <summary>Creates the shell for one signed-in account.</summary>
@@ -103,22 +105,13 @@ public partial class ShellView : UserControl, ILayoutRegions
     private bool IsDemoSession =>
         string.Equals(_account.Login, PlaceholderAuthService.DemoLogin, StringComparison.Ordinal);
 
-    private static IReadOnlyList<SectionNode> Sections { get; } = new[]
-    {
-        new SectionNode(Ar.Nav.Repositories, ScreenIds.RepositoriesList),
-        new SectionNode(Ar.Nav.Starred, ScreenIds.StarredList),
-        new SectionNode(Ar.Nav.Repository, ScreenIds.RepositoryDetail),
-        new SectionNode(Ar.Nav.Issues, ScreenIds.IssuesList),
-        new SectionNode(Ar.Nav.PullRequests, ScreenIds.PullRequestsList),
-        new SectionNode(Ar.Nav.Code, ScreenIds.CodeTree),
-        new SectionNode(Ar.Nav.Actions, ScreenIds.ActionRuns),
-        new SectionNode(Ar.Nav.Releases, ScreenIds.ReleasesList),
-        new SectionNode(Ar.Nav.Notifications, ScreenIds.NotificationsList),
-        new SectionNode(Ar.Nav.Profile, ScreenIds.Profile),
-        new SectionNode(Ar.Log.Title, ScreenIds.ErrorLog),
-        new SectionNode(Ar.Nav.Accounts, ScreenIds.Accounts),
-        new SectionNode(Ar.Nav.Settings, ScreenIds.Settings),
-    };
+    /// <summary>
+    /// The sidebar, built from the one list in the services layer, so the sections the app shows and the
+    /// sections the tests know about cannot drift apart.
+    /// </summary>
+    private static IReadOnlyList<SectionNode> Sections { get; } = ShellSections.All
+        .Select(section => new SectionNode(Strings.Get(section.TitleKey), section.ScreenId))
+        .ToList();
 
     /// <summary>
     /// Raised when the account is gone from this machine and the app has to show the sign-in screen
@@ -130,10 +123,36 @@ public partial class ShellView : UserControl, ILayoutRegions
     public IReadOnlyList<LayoutRegion> LayoutRegions { get; }
 
     /// <summary>
+    /// The screen the list region is showing, by screen id. Null before the first navigation.
+    /// </summary>
+    public string? CurrentScreenId => _listEntry?.ScreenId;
+
+    /// <summary>
     /// Opens one sidebar section by its screen id. The screenshot step uses it to photograph a section
     /// without a mouse; every other caller goes through the sidebar itself.
+    ///
+    /// The request is remembered as well as applied, because the shell's own load step runs after this and
+    /// used to open the configured start section over it, which is how thirteen screenshots of thirteen
+    /// sections all photographed the repository list. Returns false when the section cannot be opened, so a
+    /// caller can say which one it was instead of photographing whatever was already on screen.
     /// </summary>
-    public void OpenSection(string screenId) => NavigateSection(screenId);
+    public bool OpenSection(string screenId)
+    {
+        _requestedSection = screenId;
+
+        if (!ShellSections.CanOpen(screenId, _currentRepository is not null))
+        {
+            return false;
+        }
+
+        if (_loaded)
+        {
+            return NavigateSection(screenId);
+        }
+
+        // Not loaded yet: OnLoaded opens it, through the same rule, once the sidebar exists.
+        return true;
+    }
 
     /// <summary>Puts focus in the sidebar, so the first thing the reader lands on is the app's navigation.</summary>
     public void FocusFirstRegion()
@@ -159,7 +178,9 @@ public partial class ShellView : UserControl, ILayoutRegions
             Announce(Ar.App.Demo.Banner, assertive: false);
         }
 
-        SelectSection(SectionForStart(_services.Settings.StartSection));
+        // A request wins over the configured start section: the screenshot step asks for one section and
+        // the shell must open that one, not the one the user chose in settings.
+        SelectSection(SectionForStart(ShellSections.Start(_requestedSection, _services.Settings.StartSection).ScreenId));
     }
 
     /// <summary>
@@ -276,7 +297,7 @@ public partial class ShellView : UserControl, ILayoutRegions
     /// before it, as the profile section was, cannot silently move a shortcut onto another screen. The
     /// title is used only when more than one section shares an id, which happens with the stand-ins.
     /// </summary>
-    private void NavigateSection(string screenId, string? title = null)
+    private bool NavigateSection(string screenId, string? title = null)
     {
         foreach (var section in Sections)
         {
@@ -292,8 +313,10 @@ public partial class ShellView : UserControl, ILayoutRegions
 
             SelectSection(section);
             Navigate(section);
-            return;
+            return true;
         }
+
+        return false;
     }
 
     /// <summary>Selects one sidebar entry without navigating, so the list and the content cannot disagree.</summary>
