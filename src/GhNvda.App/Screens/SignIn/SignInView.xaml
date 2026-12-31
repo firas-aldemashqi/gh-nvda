@@ -21,10 +21,13 @@
                                        Margin="0,8,0,0"
                                        MinHeight="96" />
 
-            <Button x:Name="ConnectButton"
-                    Margin="0,12,0,0"
-                    Padding="18,8"
-                    HorizontalAlignment="Right" />
+            <StackPanel Margin="0,12,0,0" Orientation="Horizontal">
+                <Button x:Name="ConnectButton"
+                        Padding="18,8" />
+                <Button x:Name="CliButton"
+                        Margin="8,0,0,0"
+                        Padding="14,8" />
+            </StackPanel>
 
             <Border x:Name="DevicePanel"
                     Margin="0,12,0,0"
@@ -70,8 +73,7 @@
 
             <controls:ReadOnlyTextPane x:Name="StatusPane"
                                        Margin="0,16,0,0"
-                                       MinHeight="52"
-                                       AutomationProperties.LiveSetting="Polite" />
+                                       MinHeight="52" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

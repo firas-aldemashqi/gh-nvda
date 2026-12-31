@@ -21,9 +21,33 @@ public class ShellChromeTests
         Assert.DoesNotContain("TreeView", xaml, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"SectionsList\"", xaml, StringComparison.Ordinal);
 
-        // One flat list box, arrow keys and Enter are its own behaviour, and each item says where it is.
-        Assert.Contains("Ar.A11y.List.Item", code, StringComparison.Ordinal);
+        // One flat list box using UIA PositionInSet/SizeOfSet (avoiding duplicate NVDA position speech)
+        // and activating on Enter/Space rather than firing API calls on every arrow press.
+        Assert.Contains("SetPositionInSet", code, StringComparison.Ordinal);
+        Assert.Contains("SetSizeOfSet", code, StringComparison.Ordinal);
+        Assert.Contains("OnSectionsListKeyDown", code, StringComparison.Ordinal);
         Assert.DoesNotContain("SectionsTree", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StartupRestoresSavedSessionsAndWiresSignInAnnouncements()
+    {
+        var app = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "AppSourceFull", "App.xaml.cs"));
+
+        Assert.Contains("TryRestoreSessionAsync", app, StringComparison.Ordinal);
+        Assert.Contains("view.AnnouncementRequested +=", app, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ShellRegionsUseLandmarkBorderWithRealAutomationPeers()
+    {
+        var xaml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "AppXaml", "Shell", "ShellView.xaml"));
+
+        Assert.Contains("accessibility:LandmarkBorder x:Name=\"TopBarRegion\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("accessibility:LandmarkBorder x:Name=\"SidebarRegion\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("accessibility:LandmarkBorder x:Name=\"ListRegion\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("accessibility:LandmarkBorder x:Name=\"DetailRegion\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("accessibility:LandmarkBorder x:Name=\"StatusBarRegion\"", xaml, StringComparison.Ordinal);
     }
 
     [Fact]

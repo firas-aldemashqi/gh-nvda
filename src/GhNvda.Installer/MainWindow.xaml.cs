@@ -159,6 +159,8 @@ public partial class MainWindow : Window
         }
     }
 
+    private WizardPage? _lastFocusedPage;
+
     private void ShowPage()
     {
         WelcomePanel.Visibility = _wizard.Page == WizardPage.Welcome ? Visibility.Visible : Visibility.Collapsed;
@@ -184,14 +186,18 @@ public partial class MainWindow : Window
         if (_wizard.Page == WizardPage.Finish)
         {
             InstallPathText.Text = Strings.Format(Ar.Install.Wizard.Finish.Path, _wizard.Options().InstallDirectory);
-            PrimaryButton.Focus();
-            return;
         }
 
-        PrimaryButton.Focus();
+        // Only move focus when actually switching pages so toggling radio buttons or checkboxes never
+        // steals focus away from the control an NVDA user just activated.
+        if (_lastFocusedPage != _wizard.Page)
+        {
+            _lastFocusedPage = _wizard.Page;
+            PrimaryButton.Focus();
+        }
     }
 
-    private void StartInstall()
+    private async void StartInstall()
     {
         _installing = true;
         ShowPage();
@@ -207,13 +213,14 @@ public partial class MainWindow : Window
 
         try
         {
-            // The payload lives inside this executable. It is unpacked into a temporary folder of our own,
-            // installed from there, and removed again in the finally below, whether the install finishes
-            // or fails.
-            using var payload = EmbeddedPayload.Open();
-            var engine = new InstallEngine(payload.Directory);
+            await Task.Run(() =>
+            {
+                using var payload = EmbeddedPayload.Open();
+                var engine = new InstallEngine(payload.Directory);
 
-            engine.Install(options, progress, plan => StatusBox.Text = DescribePlan(plan));
+                engine.Install(options, progress, plan =>
+                    Dispatcher.BeginInvoke(new Action(() => StatusBox.Text = DescribePlan(plan))));
+            }).ConfigureAwait(true);
 
             _wizard.Complete();
             Progress.Value = 100;

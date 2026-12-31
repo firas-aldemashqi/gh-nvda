@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:accessibility="clr-namespace:GhNvda.App.Accessibility">
 
     <!--
         The app's one look. Plain, quiet and legible: no images, no icons that carry meaning without words,
@@ -152,12 +153,13 @@
     </Style>
 
     <!-- One row of information: a title line, a metadata line, then the state in words. -->
+    <!-- DecorativeBorder hides redundant inner visual children from UIA because ListBoxItem carries Spoken. -->
     <DataTemplate x:Key="Template.InfoRow">
-        <Border Style="{StaticResource Style.Card}">
+        <accessibility:DecorativeBorder Style="{StaticResource Style.Card}">
             <StackPanel>
                 <TextBlock Text="{Binding Title}" Style="{StaticResource Style.Body}" FontWeight="SemiBold" />
                 <TextBlock Text="{Binding Metadata}" Style="{StaticResource Style.Meta}" Margin="0,3,0,0" />
-                <ItemsControl ItemsSource="{Binding Badges}" Margin="0,4,0,0">
+                <ItemsControl ItemsSource="{Binding Badges}" Margin="0,4,0,0" Focusable="False">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel />
@@ -172,7 +174,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </StackPanel>
-        </Border>
+        </accessibility:DecorativeBorder>
     </DataTemplate>
 
 </ResourceDictionary>

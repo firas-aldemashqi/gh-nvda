@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using GhNvda.App.Accessibility;
 using GhNvda.App.Composition;
 using GhNvda.App.Controls;
@@ -30,6 +31,7 @@ using GhNvda.Services.Sample;
 using GhNvda.Services.Shell;
 using GhNvda.Services.Search;
 using GhNvda.Services.Notifications;
+using GhNvda.Services.Updates;
 
 namespace GhNvda.App.Shell;
 
@@ -45,8 +47,8 @@ public partial class ShellView : UserControl, ILayoutRegions
 
     private ShellRegionId _currentRegion = ShellRegionId.Sidebar;
     private string? _lastAnnouncement;
-    private bool _suppressSectionChange;
     private bool _loaded;
+    private bool _checkingUpdates;
     private IScreen? _listScreen;
     private IScreen? _detailScreen;
     private NavigationEntry? _listEntry;
@@ -193,6 +195,12 @@ public partial class ShellView : UserControl, ILayoutRegions
         // A request wins over the configured start section: the screenshot step asks for one section and
         // the shell must open that one, not the one the user chose in settings.
         SelectSection(SectionForStart(ShellSections.Start(_requestedSection, _services.Settings.StartSection).ScreenId));
+
+        // Check for a newer public release quietly once on startup for real sessions (never in demo/sample).
+        if (!IsDemoSession && !_services.ScreenContext.IsSampleSession)
+        {
+            _ = CheckForUpdatesAsync(interactive: false);
+        }
     }
 
     /// <summary>
@@ -226,6 +234,7 @@ public partial class ShellView : UserControl, ILayoutRegions
 
         AutomationProperties.SetName(SearchBox, Ar.A11y.Field.Search);
         AutomationProperties.SetHelpText(SearchBox, Ar.Search.Field.Hint);
+        AutomationProperties.SetAcceleratorKey(SearchBox, "Ctrl+F");
 
         AccountButton.Content = _account.DisplayLabel;
         AutomationProperties.SetName(AccountButton, Strings.Format(Ar.Auth.SignIn.SignedAs, _account.DisplayLabel));
@@ -244,14 +253,16 @@ public partial class ShellView : UserControl, ILayoutRegions
         RepositorySwitcherButton.Click += (_, _) => NavigateSection(ScreenIds.RepositoriesList);
 
         AutomationProperties.SetName(SectionsList, Ar.A11y.Landmark.Navigation);
+        AutomationProperties.SetHelpText(SectionsList, Ar.Nav.Hint.Sidebar);
         AutomationProperties.SetName(ListHost, Ar.A11y.Landmark.Main);
         AutomationProperties.SetName(DetailHost, Ar.A11y.Landmark.Details);
         AutomationProperties.SetName(StatusText, Ar.A11y.Landmark.Status);
     }
 
     /// <summary>
-    /// Builds the sidebar as one flat list. Each item's accessible name is its title followed by its
-    /// position, so a reader that arrows through the list hears where it is without asking.
+    /// Builds the sidebar as one flat list. Arrow keys move focus across sections without firing
+    /// network requests on every step; Enter, Space, or clicking opens the highlighted section.
+    /// PositionInSet and SizeOfSet are exposed via UIA so NVDA announces the index once without duplicating it.
     /// </summary>
     private void BuildSidebar()
     {
@@ -267,11 +278,14 @@ public partial class ShellView : UserControl, ILayoutRegions
                 Tag = section,
             };
 
-            AutomationProperties.SetName(item, Strings.Format(Ar.A11y.List.Item, section.Title, index + 1, count));
+            AutomationProperties.SetName(item, section.Title);
+            AutomationProperties.SetPositionInSet(item, index + 1);
+            AutomationProperties.SetSizeOfSet(item, count);
             SectionsList.Items.Add(item);
         }
 
-        SectionsList.SelectionChanged += OnSectionSelected;
+        SectionsList.PreviewKeyDown += OnSectionsListKeyDown;
+        SectionsList.PreviewMouseLeftButtonUp += OnSectionsListMouseUp;
     }
 
     private void BuildFocusTargets()
@@ -283,17 +297,42 @@ public partial class ShellView : UserControl, ILayoutRegions
         _focusTargets[ShellRegionId.StatusBar] = () => StatusText;
     }
 
-    private void OnSectionSelected(object sender, SelectionChangedEventArgs e)
+    private void OnSectionsListKeyDown(object sender, KeyEventArgs e)
     {
-        if (_suppressSectionChange)
+        if (e.Key is not (Key.Enter or Key.Space))
         {
             return;
         }
 
         if (SectionsList.SelectedItem is ListBoxItem { Tag: SectionNode node })
         {
+            e.Handled = true;
             Navigate(node);
         }
+    }
+
+    private void OnSectionsListMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject source && FindAncestor<ListBoxItem>(source) is { Tag: SectionNode node })
+        {
+            Navigate(node);
+        }
+    }
+
+    private static T? FindAncestor<T>(DependencyObject current)
+        where T : DependencyObject
+    {
+        while (current is not null)
+        {
+            if (current is T match)
+            {
+                return match;
+            }
+
+            current = VisualTreeHelper.GetParent(current);
+        }
+
+        return null;
     }
 
     private void SelectSection(SectionNode node)
@@ -324,7 +363,6 @@ public partial class ShellView : UserControl, ILayoutRegions
             }
 
             SelectSection(section);
-            Navigate(section);
             return true;
         }
 
@@ -338,9 +376,7 @@ public partial class ShellView : UserControl, ILayoutRegions
         {
             if (SectionsList.Items[index] is ListBoxItem { Tag: SectionNode candidate } && ReferenceEquals(candidate, node))
             {
-                _suppressSectionChange = true;
                 SectionsList.SelectedIndex = index;
-                _suppressSectionChange = false;
                 return true;
             }
         }
@@ -789,13 +825,33 @@ public partial class ShellView : UserControl, ILayoutRegions
 
         parts.Add(Ar.Nav.Hint.Regions);
 
-        StatusText.SetReadableText(string.Join(Environment.NewLine, parts));
+        var updatedText = string.Join(Environment.NewLine, parts);
+        if (StatusText.IsKeyboardFocusWithin)
+        {
+            var previousCaret = StatusText.CaretIndex;
+            StatusText.Text = updatedText;
+            StatusText.CaretIndex = Math.Min(previousCaret, updatedText.Length);
+        }
+        else
+        {
+            StatusText.SetReadableText(updatedText);
+        }
     }
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         var modifiers = Keyboard.Modifiers;
+
+        if (key == Key.F1 && modifiers == ModifierKeys.None)
+        {
+            var active = FocusUtility.ContainsFocus(DetailRegion) && _detailScreen is not null
+                ? _detailScreen
+                : _listScreen;
+            ShortcutsDialog.Show(Window.GetWindow(this), active?.AccessibleName, active?.Shortcuts);
+            e.Handled = true;
+            return;
+        }
 
         if (key == Key.F6)
         {
@@ -826,6 +882,13 @@ public partial class ShellView : UserControl, ILayoutRegions
             return;
         }
 
+        if (key == Key.U && (modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+        {
+            _ = CheckForUpdatesAsync(interactive: true);
+            e.Handled = true;
+            return;
+        }
+
         if ((modifiers & ModifierKeys.Alt) == ModifierKeys.Alt && key == Key.Left)
         {
             _ = StepAsync(backwards: true);
@@ -837,6 +900,62 @@ public partial class ShellView : UserControl, ILayoutRegions
         {
             _ = StepAsync(backwards: false);
             e.Handled = true;
+        }
+    }
+
+    private async Task CheckForUpdatesAsync(bool interactive)
+    {
+        if (_checkingUpdates)
+        {
+            return;
+        }
+
+        _checkingUpdates = true;
+
+        try
+        {
+            if (interactive)
+            {
+                Announce(Ar.Update.Status.Checking, assertive: false);
+            }
+
+            var result = await _services.Updates
+                .CheckForUpdateAsync(GitHubUpdateService.CurrentVersion, GitHubUpdateService.DetectEdition(), CancellationToken.None)
+                .ConfigureAwait(true);
+
+            var status = result.StatusArguments.Count == 0
+                ? Strings.Get(result.StatusKey)
+                : Strings.FormatKey(result.StatusKey, result.StatusArguments.ToArray());
+
+            if (result.Succeeded && result.IsUpdateAvailable)
+            {
+                Announce(status, assertive: false);
+
+                if (interactive)
+                {
+                    var launched = UpdateDialog.Show(Window.GetWindow(this), _services.Updates, result);
+                    if (launched)
+                    {
+                        Application.Current?.Shutdown();
+                    }
+                }
+            }
+            else if (interactive)
+            {
+                Announce(status, assertive: !result.Succeeded);
+            }
+        }
+        catch (Exception exception)
+        {
+            _services.Logger.Error(LogOperations.UpdateCheck, exception);
+            if (interactive)
+            {
+                Announce(Ar.Update.Status.Failed, assertive: true);
+            }
+        }
+        finally
+        {
+            _checkingUpdates = false;
         }
     }
 
@@ -859,9 +978,39 @@ public partial class ShellView : UserControl, ILayoutRegions
         }
     }
 
+    private ShellRegionId ResolveCurrentRegion()
+    {
+        if (FocusUtility.ContainsFocus(TopBarRegion))
+        {
+            return ShellRegionId.TopBar;
+        }
+
+        if (FocusUtility.ContainsFocus(SidebarRegion))
+        {
+            return ShellRegionId.Sidebar;
+        }
+
+        if (FocusUtility.ContainsFocus(ListRegion))
+        {
+            return ShellRegionId.List;
+        }
+
+        if (FocusUtility.ContainsFocus(DetailRegion))
+        {
+            return ShellRegionId.Detail;
+        }
+
+        if (FocusUtility.ContainsFocus(StatusBarRegion))
+        {
+            return ShellRegionId.StatusBar;
+        }
+
+        return _currentRegion;
+    }
+
     private void CycleRegion(bool backwards)
     {
-        _currentRegion = ShellRegions.Next(_currentRegion, backwards);
+        _currentRegion = ShellRegions.Next(ResolveCurrentRegion(), backwards);
 
         if (!_focusTargets.TryGetValue(_currentRegion, out var target))
         {

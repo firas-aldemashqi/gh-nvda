@@ -1,28 +1,28 @@
 name: build
 
-# The build loop: every push compiles the solution and runs the tests on a Windows runner, so compile
-# errors reach us without the user's machine. The screenshot step is best effort and never fails the
-# build; if a WPF window cannot be rendered in the runner session, the job log says so.
-#
-# What a green run does NOT prove: it does not prove the WPF windows, because a runner session is not a
-# desktop and a window that renders there is not a window a person can use; it does not prove the NVDA
-# announcements, because no screen reader runs on this runner; it does not prove an install, because the
-# release job builds the installer and never runs it; and it does not prove a toast, because a Windows
-# notification needs the AppUserModelID the installer registers and a signed-in desktop to show it.
-# Those four are checked on a real machine, by hand, with NVDA listening.
+# Builds, tests, verifies RTL layout screenshots, packages Light and Full Inno Setup 6 installers
+# with SHA256SUMS.txt, and publishes official GitHub Releases on version tags (v*).
 on:
   push:
+    branches: [ main ]
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [ main ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
     runs-on: windows-latest
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
 
       - name: Install the .NET 10 SDK
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
 
@@ -38,7 +38,6 @@ jobs:
           dotnet test GhNvda.sln -c Debug --no-build --logger "trx;LogFileName=tests.trx"
           $exit = $LASTEXITCODE
 
-          # One line per failing test, so a failure is readable in the job log without opening the trx.
           $files = Get-ChildItem -Path . -Recurse -Filter tests.trx -ErrorAction SilentlyContinue
           foreach ($file in $files) {
             [xml]$trx = Get-Content $file.FullName
@@ -52,9 +51,6 @@ jobs:
 
           exit $exit
 
-      # Not best effort any more: the step photographs the sign-in window and the shell, and fails when
-      # either one is missing, empty, or not right-to-left. A green run therefore means the pixels were
-      # looked at, not that the app merely compiled.
       - name: Capture screenshots and prove the direction
         id: screenshots
         shell: pwsh
@@ -62,7 +58,7 @@ jobs:
 
       - name: Upload screenshots
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: screenshots
           path: screenshots
@@ -70,33 +66,115 @@ jobs:
 
       - name: Upload test results
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v4
         with:
           name: test-results
           path: '**/tests.trx'
           if-no-files-found: warn
 
   release:
-    # The installer is only built when the tree compiled and every test passed: needs makes that a
-    # condition, not a hope, so a broken build can never produce a release file.
     needs: build
     runs-on: windows-latest
     steps:
       - name: Check out
-        uses: actions/checkout@v7
+        uses: actions/checkout@v4
 
       - name: Install the .NET 10 SDK
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
 
-      - name: Build the single-file installer
+      - name: Publish Full and Light editions and build Inno Setup 6 installers
         shell: pwsh
-        run: ./tools/make-release.ps1 -Configuration Release
+        run: |
+          $ErrorActionPreference = 'Stop'
 
-      - name: Upload the installer
-        uses: actions/upload-artifact@v7
+          $props = Get-Content 'Directory.Build.props' -Raw
+          $appVersion = ([regex]::Match($props, '<Version>([^<]+)</Version>')).Groups[1].Value.Trim()
+          if ([string]::IsNullOrWhiteSpace($appVersion)) {
+            throw 'Directory.Build.props has no <Version>'
+          }
+
+          New-Item -ItemType Directory -Force -Path dist, publish/full, publish/light | Out-Null
+
+          # 1. النسخة الكاملة (Full): تتضمن .NET 10 Desktop Runtime
+          dotnet publish src/GhNvda.App/GhNvda.App.csproj `
+            -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=false `
+            -p:DebugType=none -p:DebugSymbols=false `
+            -o publish/full
+          if ($LASTEXITCODE -ne 0) { throw 'Full edition publish failed' }
+          'full' | Set-Content -Path publish/full/edition.txt -Encoding ASCII
+
+          # 2. النسخة الخفيفة (Light): تعتمد على .NET 10 Desktop Runtime المثبّت في النظام
+          dotnet publish src/GhNvda.App/GhNvda.App.csproj `
+            -c Release -r win-x64 --self-contained false `
+            -p:PublishSingleFile=false `
+            -p:DebugType=none -p:DebugSymbols=false `
+            -o publish/light
+          if ($LASTEXITCODE -ne 0) { throw 'Light edition publish failed' }
+          'light' | Set-Content -Path publish/light/edition.txt -Encoding ASCII
+
+          # 3. تثبيت أو إيجاد Inno Setup 6
+          $iscc = 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          if (-not (Test-Path $iscc)) {
+            throw 'Inno Setup compiler (ISCC.exe) not found.'
+          }
+
+          $innoDir = Split-Path $iscc -Parent
+          $builtInArabic = Join-Path $innoDir 'Languages\Arabic.isl'
+          if (Test-Path $builtInArabic) {
+            $arabicArg = '/DArabicIslFile=compiler:Languages\Arabic.isl'
+          } else {
+            $arabicArg = '/DArabicIslFile=Arabic.isl'
+          }
+
+          # المثبّت الكامل (GhNvda-Setup.exe)
+          & $iscc "/DMyAppVersion=$appVersion" "/DPublishDir=..\publish\full" "/DOutputDir=..\dist" "/DOutputBaseName=GhNvda-Setup" $arabicArg "installer\GhNvda.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed for Full Setup ($LASTEXITCODE)" }
+
+          # المثبّت الخفيف (GhNvda-Light-Setup.exe)
+          & $iscc "/DMyAppVersion=$appVersion" "/DPublishDir=..\publish\light" "/DOutputDir=..\dist" "/DOutputBaseName=GhNvda-Light-Setup" "/DEditionSuffixAr= (النسخة الخفيفة)" "/DIsLightInstaller=1" $arabicArg "installer\GhNvda.iss"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed for Light Setup ($LASTEXITCODE)" }
+
+          if (-not (Test-Path 'dist/GhNvda-Setup.exe') -or -not (Test-Path 'dist/GhNvda-Light-Setup.exe')) {
+            throw 'Expected installer executables were not generated.'
+          }
+
+          $hLight = (Get-FileHash dist/GhNvda-Light-Setup.exe -Algorithm SHA256).Hash
+          $hFull = (Get-FileHash dist/GhNvda-Setup.exe -Algorithm SHA256).Hash
+          @(
+            "$hLight  GhNvda-Light-Setup.exe",
+            "$hFull  GhNvda-Setup.exe"
+          ) | Set-Content -Path dist/SHA256SUMS.txt -Encoding UTF8
+
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Upload Light and Full installers
+        uses: actions/upload-artifact@v4
         with:
-          name: installer
-          path: dist/GhNvda-Setup-*-win-x64.exe
+          name: GhNvda-Installers-win-x64
+          path: dist/*
           if-no-files-found: error
+
+      - name: Publish Official GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if (Test-Path 'RELEASE_NOTES.md') {
+            Copy-Item 'RELEASE_NOTES.md' 'release-notes.md'
+          } else {
+            "### عميل GitHub العربي لـ NVDA ($tag)" | Set-Content -Path release-notes.md -Encoding UTF8
+          }
+          gh release create $tag `
+            dist/GhNvda-Light-Setup.exe `
+            dist/GhNvda-Setup.exe `
+            dist/SHA256SUMS.txt `
+            --title "عميل GitHub لـ NVDA $tag" `
+            --notes-file release-notes.md

@@ -699,6 +699,14 @@ public static partial class Ar
 
     public static class Auth
     {
+        public static class Cli
+        {
+            public const string Button = "تسجيل الدخول عبر GitHub CLI";
+            public const string Help = "يستورد الجلسة المسجّلة في أداة gh على هذا الجهاز بضغطة واحدة.";
+            public const string NotFound = "أداة GitHub CLI غير مثبتة أو غير مسجّلة الدخول على هذا الجهاز.";
+            public const string Reading = "جارٍ قراءة الجلسة من GitHub CLI";
+        }
+
         public static class Demo
         {
             public const string AccountLabel = "حساب تجريبي";
@@ -727,6 +735,7 @@ public static partial class Ar
             public const string Expired = "انتهت الجلسة. سجّل الدخول مرة أخرى.";
             public const string Restore = "جارٍ استعادة الجلسة";
             public const string Restored = "تمت استعادة الجلسة للحساب {0}";
+            public const string SaveFailed = "تعذر حفظ بيانات تسجيل الدخول على هذا الجهاز.";
         }
 
         public static class SignIn
@@ -1125,6 +1134,8 @@ public static partial class Ar
 
         public static class Code
         {
+            public const string AutoCopied = "تم نسخ الرمز {0}. افتح صفحة GitHub وألصقه لتأكيد الدخول.";
+            public const string AutoReady = "تم نسخ الرمز {0} وفتح صفحة GitHub. الصقه بـ Ctrl+V وأكد الدخول.";
             public const string Copied = "تم نسخ الرمز";
             public const string Copy = "نسخ الرمز";
             public const string Hint = "ثمانية حروف أو أرقام، بينها شرطة في الوسط";
@@ -2188,6 +2199,7 @@ public static partial class Ar
             public const string OrganizationsLoaded = "حُمّلت {0} منظمة";
             public const string RetryScheduled = "أعيدت المحاولة بعد {0} ثانية";
             public const string SecurityAlertsLoaded = "حُمّل {0} تنبيه أمان";
+            public const string SessionRestored = "تمت استعادة الجلسة المحفوظة للحساب {0}";
             public const string SettingsNotSaved = "تعذر حفظ الإعداد، فبقيت القيمة السابقة";
             public const string SignedIn = "تم تسجيل الدخول باسم {0}";
             public const string SignedOut = "تم تسجيل الخروج";
@@ -2196,7 +2208,10 @@ public static partial class Ar
             public const string ToastsOn = "فُعّلت إشعارات ويندوز";
             public const string ToastsRaised = "أُعلن عن {0} إشعار جديد في ويندوز";
             public const string TokenRefreshed = "جُدّد رمز الوصول";
+            public const string TokenUnreadable = "تعذر فك تشفير رمز الدخول المحفوظ";
             public const string Unsubscribed = "أُلغي الاشتراك في {0}";
+            public const string UpdateAvailable = "يتوفر إصدار جديد: {0}";
+            public const string UpdateChecked = "تم التحقق من التحديثات";
         }
 
         public static class Operation
@@ -2216,8 +2231,10 @@ public static partial class Ar
             public const string AssistantChat = "المحادثة مع المساعد";
             public const string AssistantKey = "مفتاح المساعد";
             public const string AssistantModels = "تحميل نماذج المساعد";
+            public const string AuthCli = "تسجيل الدخول عبر GitHub CLI";
             public const string AuthDemo = "دخول تجريبي";
             public const string AuthDeviceFlow = "تسجيل الدخول برمز";
+            public const string AuthRestore = "استعادة الجلسة المحفوظة";
             public const string AuthSignOut = "تسجيل الخروج";
             public const string AuthToken = "تسجيل الدخول برمز وصول";
             public const string CodeBlame = "تحميل مسؤولية الأسطر";
@@ -2290,6 +2307,8 @@ public static partial class Ar
             public const string SocialStar = "تغيير النجمة";
             public const string SocialStarred = "تحميل النجوم";
             public const string SocialWatch = "تغيير سبب المراقبة";
+            public const string UpdateCheck = "التحقق من التحديثات";
+            public const string UpdateDownload = "تنزيل التحديث";
             public const string WikiPage = "صفحة ويكي";
             public const string WikiPageCreate = "إنشاء صفحة ويكي";
             public const string WikiPageDelete = "حذف صفحة ويكي";
@@ -2327,6 +2346,7 @@ public static partial class Ar
         {
             public const string Items = "استخدم الأسهم للتنقل داخل القائمة";
             public const string Regions = "اضغط F6 للانتقال إلى منطقة أخرى";
+            public const string Sidebar = "استخدم الأسهم للتنقل واضغط Enter لفتح القسم";
         }
 
         public static class Landmark
@@ -3776,6 +3796,14 @@ public static partial class Ar
             public const string Accessibility = "إمكانية الوصول";
             public const string Account = "الحساب";
             public const string General = "عام";
+            public const string Updates = "التحديثات";
+        }
+
+        public static class Updates
+        {
+            public const string Check = "التحقق من التحديثات الآن";
+            public const string CheckHelp = "يفحص أحدث إصدار منشور على GitHub ويطابق نوع النسخة المثبّتة.";
+            public const string Current = "الإصدار الحالي: {0} ({1})";
         }
 
         public static class Value
@@ -3784,6 +3812,33 @@ public static partial class Ar
             public const string DaysPlural = "{0} أيام";
             public const string Off = "معطّلة";
             public const string On = "مفعّلة";
+        }
+    }
+
+    public static class Shortcuts
+    {
+        public const string None = "لا توجد اختصارات إضافية لهذه الشاشة.";
+        public const string Title = "اختصارات لوحة المفاتيح";
+
+        public static class Global
+        {
+            public const string Heading = "الاختصارات العامة";
+        }
+
+        public static class Item
+        {
+            public const string Back = "Alt+Left: الرجوع إلى الشاشة السابقة";
+            public const string Forward = "Alt+Right: التقدم إلى الشاشة التالية";
+            public const string Help = "F1: عرض قائمة الاختصارات";
+            public const string Log = "Ctrl+L: فتح سجل الأخطاء";
+            public const string Regions = "F6 أو Shift+F6: التنقل بين المناطق الخمس";
+            public const string Search = "Ctrl+F: الانتقال إلى حقل البحث";
+            public const string Updates = "Ctrl+U: التحقق من التحديثات";
+        }
+
+        public static class Screen
+        {
+            public const string Heading = "اختصارات الشاشة الحالية";
         }
     }
 
@@ -3882,6 +3937,41 @@ public static partial class Ar
         public const string RateLimit = "رصيد الطلبات: {0} من {1}";
         public const string Release = "الإصدار: {0}";
         public const string Repository = "المستودع: {0}";
+    }
+
+    public static class Update
+    {
+        public static class Dialog
+        {
+            public const string Install = "تنزيل وتثبيت التحديث";
+            public const string Later = "لاحقًا";
+            public const string NoNotes = "لا توجد ملاحظات إضافية لهذا الإصدار.";
+            public const string Notes = "ملاحظات الإصدار";
+            public const string OpenPage = "فتح صفحة الإصدار";
+            public const string Summary = "الإصدار الجديد: {0}\nالإصدار الحالي: {1}\nالنسخة: {2}\nحجم الملف: {3}";
+            public const string Title = "يتوفر تحديث جديد";
+        }
+
+        public static class Edition
+        {
+            public const string Full = "النسخة الكاملة";
+            public const string Light = "النسخة الخفيفة";
+        }
+
+        public static class Status
+        {
+            public const string Available = "يتوفر إصدار جديد {0}، وأنت تستخدم {1}.";
+            public const string Checking = "جارٍ التحقق من التحديثات";
+            public const string Downloading = "جارٍ تنزيل التحديث {0}";
+            public const string Failed = "تعذر التحقق من التحديثات. تحقق من اتصال الإنترنت.";
+            public const string HashMismatch = "فشل التحقق من بصمة الملف. تم إلغاء التحديث حفاظًا على الأمان.";
+            public const string LaunchFailed = "تعذر تشغيل مثبّت التحديث.";
+            public const string Launching = "جارٍ تشغيل مثبّت التحديث وإعادة تشغيل التطبيق";
+            public const string NoAsset = "لم يُعثر على ملف التثبيت المناسب لهذه النسخة في الإصدار الجديد.";
+            public const string NoReleases = "لا توجد إصدارات منشورة بعد.";
+            public const string UpToDate = "لديك أحدث إصدار ({0}).";
+            public const string Verifying = "جارٍ التحقق من سلامة ملف التحديث";
+        }
     }
 
     public static class Wiki

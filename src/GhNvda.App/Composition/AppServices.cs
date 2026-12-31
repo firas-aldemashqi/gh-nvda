@@ -32,6 +32,7 @@ using GhNvda.Services.PullRequests;
 using GhNvda.Services.Search;
 using GhNvda.Services.Social;
 using GhNvda.Services.Settings;
+using GhNvda.Services.Updates;
 using GhNvda.Services.Wiki;
 
 namespace GhNvda.App.Composition;
@@ -62,6 +63,7 @@ public sealed class AppServices
         ISignInCoordinator signIn,
         WindowsToastPublisher toasts,
         NotificationWatcher watcher,
+        GitHubUpdateService updates,
         ScreenContext screenContext)
     {
         Logger = logger;
@@ -82,6 +84,7 @@ public sealed class AppServices
         SignIn = signIn;
         Toasts = toasts;
         Watcher = watcher;
+        Updates = updates;
         ScreenContext = screenContext;
     }
 
@@ -142,6 +145,9 @@ public sealed class AppServices
     /// <summary>The background poll that turns a new GitHub notification into a Windows notification.</summary>
     public NotificationWatcher Watcher { get; }
 
+    /// <summary>Auto-updater checking public GitHub Releases matching the installed edition.</summary>
+    public GitHubUpdateService Updates { get; }
+
     /// <summary>
     /// Starts watching one account's notifications. A demo session is not a GitHub account, so it is not
     /// watched; a machine without the registered app identity is not watched either, because a toast it
@@ -188,7 +194,7 @@ public sealed class AppServices
         ProgressPane.AnnounceMilestones = settings.AnnounceProgress;
 
         // WP1: the token is DPAPI-encrypted, per user, one file per account under %LOCALAPPDATA%.
-        var tokens = new ProtectedFileTokenStore(AppPaths.CredentialsDirectory, new DpapiSecretProtector());
+        var tokens = new ProtectedFileTokenStore(AppPaths.CredentialsDirectory, new DpapiSecretProtector(), logger);
 
         // The OAuth client id is configuration, never a literal in the source: BUILD.md explains how to
         // register the app. A missing id is reported in Arabic instead of failing somewhere deeper.
@@ -289,6 +295,7 @@ public sealed class AppServices
         // refused one is answered with the sentence naming the permission it needed.
         assistant.Tools = agentTools;
 
+        var updates = new GitHubUpdateService(logger);
         var navigation = new NavigationService();
 
         // The screens read the real services, so a signed-in account opens its repositories and their
@@ -296,12 +303,13 @@ public sealed class AppServices
         var screenContext = new ScreenContext(runner, logger, logger, repositories, issues, auth, tokens, code, actions, releases, downloads, notifications, settings, toasts, profiles, edits, search, social, pullRequests, organizations, security, assistant, agentTools, actionDownloads, releaseWrites, repositoryWrites, uploads, discussions, projects, wiki, gists)
         {
             IsSampleSession = sampleData,
+            Updates = updates,
         };
         var screens = new ScreenFactory(screenContext);
 
         // The demo session is an inspection hook for the shell, not a sign-in: it stays available so the
         // screens can be walked through without a GitHub account, and it never shows GitHub data.
-        var signIn = new SignInCoordinator(auth, PlaceholderServices.CreateDemoSession(), logger, runner);
+        var signIn = new SignInCoordinator(auth, PlaceholderServices.CreateDemoSession(), logger, runner, session);
 
         return new AppServices(
             logger,
@@ -321,6 +329,7 @@ public sealed class AppServices
             signIn,
             toasts,
             watcher,
+            updates,
             screenContext);
     }
 }

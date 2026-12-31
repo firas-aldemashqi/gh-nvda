@@ -7,7 +7,22 @@ using GhNvda.Contracts.Logging;
 using GhNvda.Contracts.Models;
 using GhNvda.Services.Api;
 
+using GhNvda.Services.Credentials;
+
 namespace GhNvda.Services.Auth;
+
+/// <summary>Result of attempting to restore a saved session at application startup.</summary>
+public sealed record SessionRestoreResult(AccountInfo? Account, bool Expired)
+{
+    /// <summary>No saved session exists on this machine.</summary>
+    public static SessionRestoreResult None { get; } = new(null, false);
+
+    /// <summary>A saved session existed but its token expired and could not be renewed.</summary>
+    public static SessionRestoreResult SessionExpired { get; } = new(null, true);
+
+    /// <summary>A saved session was restored and is ready to open the shell.</summary>
+    public static SessionRestoreResult Restored(AccountInfo account) => new(account, false);
+}
 
 /// <summary>
 /// The real sign-in. The device flow is the primary route and a pasted token is the fallback; both end
@@ -203,8 +218,7 @@ public sealed class GitHubAuthService : IAuthService, IDisposable
                 scopes,
                 null);
 
-            await _tokens.SaveAsync(stored).ConfigureAwait(false);
-            await _settings.SetLastAccountAsync(stored.Login, ct).ConfigureAwait(false);
+            await PersistSessionAsync(stored, LogOperations.AuthToken, ct).ConfigureAwait(false);
             _logger.Info(LogOperations.AuthToken, LogMessages.SignedIn, stored.Login);
 
             return AuthResult.Success(ToAccountInfo(user));
@@ -215,19 +229,78 @@ public sealed class GitHubAuthService : IAuthService, IDisposable
         }
     }
 
+    /// <summary>
+    /// Imports an authenticated session from the local GitHub CLI (<c>gh auth token</c>) and validates
+    /// it against GitHub before saving it to the encrypted token store.
+    /// </summary>
+    public async Task<AuthResult> SignInWithCliAsync(GitHubCliTokenReader reader, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
+
+        var token = await reader.TryReadTokenAsync(ct).ConfigureAwait(false);
+
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            return AuthResult.Failure(GitHubError.Create(
+                GitHubErrorKind.NotConfigured,
+                LogOperations.AuthCli,
+                "GitHub CLI is not installed or not authenticated."));
+        }
+
+        return await SignInWithTokenAsync(token, ct).ConfigureAwait(false);
+    }
+
     /// <inheritdoc />
     public async Task<AccountInfo?> GetCurrentAsync(CancellationToken ct)
     {
-        var login = _settings.LastAccountLogin;
+        var stored = await LoadCurrentTokenAsync(ct).ConfigureAwait(false);
 
-        if (string.IsNullOrWhiteSpace(login))
+        if (stored is null || IsIrrecoverablyExpired(stored))
         {
             return null;
         }
 
-        var stored = await _tokens.LoadAsync(login).ConfigureAwait(false);
+        return new AccountInfo(stored.Login, null, null, null);
+    }
 
-        return stored is null ? null : new AccountInfo(stored.Login, null, null, null);
+    /// <summary>
+    /// Restores the saved session at startup. If an expiring access token has a refresh token, it is
+    /// renewed through <paramref name="tokenProvider"/>. If the machine is offline, the saved account is
+    /// still restored so the shell opens without forcing a new sign-in.
+    /// </summary>
+    public async Task<SessionRestoreResult> RestoreSessionAsync(IAccessTokenProvider? tokenProvider, CancellationToken ct)
+    {
+        var stored = await LoadCurrentTokenAsync(ct).ConfigureAwait(false);
+
+        if (stored is null)
+        {
+            return SessionRestoreResult.None;
+        }
+
+        if (IsIrrecoverablyExpired(stored))
+        {
+            return SessionRestoreResult.SessionExpired;
+        }
+
+        if (tokenProvider is not null && NeedsRefresh(stored))
+        {
+            try
+            {
+                await tokenProvider.GetTokenAsync(ct).ConfigureAwait(false);
+            }
+            catch (GitHubException failure) when (failure.Error.Kind == GitHubErrorKind.Auth)
+            {
+                _logger.Warning(LogOperations.AuthRestore, LogMessages.TokenUnreadable);
+                return SessionRestoreResult.SessionExpired;
+            }
+            catch (Exception)
+            {
+                // Offline or transient failure: allow the user into the shell rather than forcing sign-in.
+            }
+        }
+
+        _logger.Info(LogOperations.AuthRestore, LogMessages.SessionRestored, stored.Login);
+        return SessionRestoreResult.Restored(new AccountInfo(stored.Login, null, null, null));
     }
 
     /// <inheritdoc />
@@ -361,14 +434,96 @@ public sealed class GitHubAuthService : IAuthService, IDisposable
             reply.RefreshToken,
             reply.RefreshTokenExpiresIn is > 0 ? _utcNow().AddSeconds(reply.RefreshTokenExpiresIn.Value) : null);
 
-        await _tokens.SaveAsync(stored).ConfigureAwait(false);
-        await _settings.SetLastAccountAsync(stored.Login, ct).ConfigureAwait(false);
+        try
+        {
+            await PersistSessionAsync(stored, LogOperations.AuthDeviceFlow, ct).ConfigureAwait(false);
+        }
+        catch (GitHubException failure)
+        {
+            return Fail(progress, failure.Error);
+        }
 
         _logger.Info(LogOperations.AuthDeviceFlow, LogMessages.SignedIn, stored.Login);
         progress.Report(DeviceFlowState.Completed());
 
         return AuthResult.Success(ToAccountInfo(user));
     }
+
+    private async Task PersistSessionAsync(StoredToken stored, string operation, CancellationToken ct)
+    {
+        try
+        {
+            await _tokens.SaveAsync(stored).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            _logger.Error(operation, exception);
+            throw new GitHubException(GitHubError.Create(
+                GitHubErrorKind.Unknown,
+                operation,
+                "Failed to save the encrypted session token to disk."));
+        }
+
+        await _settings.SetLastAccountAsync(stored.Login, ct).ConfigureAwait(false);
+
+        if (_settings.LastSaveFailed)
+        {
+            _logger.Warning(LogOperations.SettingsSave, LogMessages.SettingsNotSaved);
+        }
+    }
+
+    private async Task<StoredToken?> LoadCurrentTokenAsync(CancellationToken ct)
+    {
+        var login = _settings.LastAccountLogin;
+
+        if (!string.IsNullOrWhiteSpace(login))
+        {
+            var stored = await _tokens.LoadAsync(login).ConfigureAwait(false);
+            if (stored is not null)
+            {
+                return stored;
+            }
+        }
+
+        // Recovery path: if settings.json was reset or could not be saved, recover the newest valid token file.
+        if (_tokens is ProtectedFileTokenStore fileStore)
+        {
+            var accountIds = await fileStore.ListAccountIdsAsync().ConfigureAwait(false);
+
+            foreach (var accountId in accountIds)
+            {
+                var recovered = await _tokens.LoadAsync(accountId).ConfigureAwait(false);
+                if (recovered is not null)
+                {
+                    await _settings.SetLastAccountAsync(recovered.Login, ct).ConfigureAwait(false);
+                    return recovered;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private bool IsIrrecoverablyExpired(StoredToken stored)
+    {
+        var now = _utcNow();
+        if (stored.ExpiresAt is null || stored.ExpiresAt > now)
+        {
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(stored.RefreshToken))
+        {
+            return true;
+        }
+
+        return stored.RefreshTokenExpiresAt is { } refreshExpires && refreshExpires <= now;
+    }
+
+    private bool NeedsRefresh(StoredToken stored) =>
+        stored.ExpiresAt is { } expiresAt
+        && expiresAt <= _utcNow().AddMinutes(2)
+        && !string.IsNullOrEmpty(stored.RefreshToken);
 
     /// <summary>
     /// GET /user, which is also the only honest way to accept a pasted token: GitHub answers 200 for a
@@ -409,7 +564,7 @@ public sealed class GitHubAuthService : IAuthService, IDisposable
     }
 
     private static IReadOnlyList<string> SplitScopes(string scopes) =>
-        scopes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        scopes.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     private static AccountInfo ToAccountInfo(UserPayload user)
     {

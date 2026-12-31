@@ -85,7 +85,11 @@ public static class ErrorDialog
         grid.Children.Add(close);
 
         window.Content = grid;
-        window.Loaded += (_, _) => messagePane.Focus();
+        window.Loaded += (_, _) =>
+        {
+            messagePane.Focus();
+            new UiAutomationAnnouncer(() => window).AnnounceError(message);
+        };
         window.ShowDialog();
     }
 }

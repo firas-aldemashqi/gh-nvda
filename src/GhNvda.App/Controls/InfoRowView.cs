@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
+using GhNvda.App.Accessibility;
 
 namespace GhNvda.App.Controls;
 
@@ -8,8 +10,8 @@ namespace GhNvda.App.Controls;
 /// One block of information as the app shows it: a title line, a metadata line, and the state in words.
 ///
 /// It exists so the same shape appears everywhere a fact is presented, and so the reader gets one clean
-/// name for the whole row: the title, the metadata and the badges are plain text that is not focusable,
-/// and the row itself carries the one sentence a reader hears for it.
+/// name for the whole row: the card itself is keyboard-focusable with a real UIA peer carrying the
+/// complete Arabic sentence, while the inner visual lines are marked Raw so NVDA does not read them twice.
 ///
 /// Nothing here is the only carrier of meaning: the badges are words, and the colours behind them say
 /// nothing a reader needs.
@@ -20,17 +22,19 @@ public static class InfoRowView
     public static FrameworkElement Create(string title, string metadata, IReadOnlyList<string> badges, string spoken)
     {
         var stack = new StackPanel();
-
         stack.Children.Add(Text(title, "Style.Body", FontWeights.SemiBold));
         stack.Children.Add(Text(metadata, "Style.Meta", FontWeights.Normal, new Thickness(0, 3, 0, 0)));
         stack.Children.Add(Badges(badges));
 
-        var card = new Border
+        var card = new LandmarkBorder
         {
             Style = Style("Style.Card"),
             Child = stack,
+            Focusable = true,
+            HideChildrenFromAutomation = true,
+            ControlType = System.Windows.Automation.Peers.AutomationControlType.ListItem,
         };
-
+        KeyboardNavigation.SetIsTabStop(card, true);
         AutomationProperties.SetName(card, spoken);
         return card;
     }

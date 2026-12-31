@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using GhNvda.Contracts.Abstractions;
+using GhNvda.Contracts.Localization;
+using GhNvda.Contracts.Logging;
 using GhNvda.Contracts.Models;
 
 namespace GhNvda.Services.Credentials;
@@ -29,17 +31,52 @@ public sealed class ProtectedFileTokenStore : ITokenStore
 
     private readonly string _directory;
     private readonly ISecretProtector _protector;
+    private readonly IAppLogger? _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     /// <summary>Creates the store in one folder, encrypting with one protector.</summary>
-    public ProtectedFileTokenStore(string directory, ISecretProtector protector)
+    public ProtectedFileTokenStore(string directory, ISecretProtector protector, IAppLogger? logger = null)
     {
         _directory = directory;
         _protector = protector;
+        _logger = logger;
     }
 
     /// <summary>The folder the encrypted tokens live in, so the app can show the user where they are.</summary>
     public string Directory => _directory;
+
+    /// <summary>
+    /// Lists saved account ids by scanning token files in the credentials directory, newest first.
+    /// Used as a recovery path when settings.json lost LastAccountLogin while an encrypted token still exists.
+    /// </summary>
+    public async Task<IReadOnlyList<string>> ListAccountIdsAsync()
+    {
+        await _gate.WaitAsync().ConfigureAwait(false);
+
+        try
+        {
+            if (!System.IO.Directory.Exists(_directory))
+            {
+                return Array.Empty<string>();
+            }
+
+            return System.IO.Directory
+                .EnumerateFiles(_directory, "*" + Extension)
+                .Select(path => new FileInfo(path))
+                .OrderByDescending(info => info.LastWriteTimeUtc)
+                .Select(info => Path.GetFileNameWithoutExtension(info.Name))
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .ToList();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return Array.Empty<string>();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
 
     /// <inheritdoc />
     public async Task<StoredToken?> LoadAsync(string accountId)
@@ -178,6 +215,8 @@ public sealed class ProtectedFileTokenStore : ITokenStore
         }
         catch (Exception exception) when (exception is CryptographicException or PlatformNotSupportedException or DllNotFoundException)
         {
+            // Log only that decryption failed, never any secret or ciphertext bytes.
+            _logger?.Warning(LogOperations.AuthRestore, LogMessages.TokenUnreadable);
             return null;
         }
 
@@ -187,6 +226,7 @@ public sealed class ProtectedFileTokenStore : ITokenStore
         }
         catch (JsonException)
         {
+            _logger?.Warning(LogOperations.AuthRestore, LogMessages.TokenUnreadable);
             return null;
         }
     }
