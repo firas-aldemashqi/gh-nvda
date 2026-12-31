@@ -98,7 +98,11 @@ public static class ConfirmDialog
         grid.Children.Add(buttons);
 
         window.Content = grid;
-        window.Loaded += (_, _) => questionPane.Focus();
+        window.Loaded += (_, _) =>
+        {
+            questionPane.Focus();
+            new UiAutomationAnnouncer(() => window).Announce(question);
+        };
         window.ShowDialog();
 
         return answer;

@@ -24,6 +24,7 @@ public partial class SignInView : UserControl, IScreen, ILayoutRegions
 {
     private readonly AppServices _services;
     private CancellationTokenSource? _flow;
+    private string _verificationUrl = "https://github.com/login/device";
 
     /// <summary>Creates the screen over the composed services.</summary>
     public SignInView(AppServices services)
@@ -69,19 +70,35 @@ public partial class SignInView : UserControl, IScreen, ILayoutRegions
     /// <summary>Puts focus on the primary action.</summary>
     public void FocusFirstElement() => ConnectButton.Focus();
 
+    /// <summary>Shows and announces a status notice (for example when a previous session expired).</summary>
+    public void ShowNotice(string text, bool assertive = false)
+    {
+        ShowStatus(text);
+        AnnouncementRequested?.Invoke(
+            this,
+            new AnnouncementRequest(text, assertive ? AnnouncementPriority.Assertive : AnnouncementPriority.Polite));
+    }
+
     /// <inheritdoc />
     public Task LoadAsync(CancellationToken ct) => Task.CompletedTask;
 
     private void Localize()
     {
         TitleText.Text = Ar.Auth.SignIn.Title;
+        AutomationProperties.SetName(IntroPane, Ar.Auth.SignIn.Title);
         IntroPane.SetReadableText(Ar.Auth.SignIn.Body);
         // The heading, then one line per scope the app asks for. The list comes from AuthScopes, so the
         // screen and the request cannot disagree, and every line is a sentence in Arabic.
+        AutomationProperties.SetName(ScopesPane, Ar.Device.Scope.Title);
         ScopesPane.SetReadableText(ScopeText.Section(AuthScopes.PersonalAccount));
 
         ConnectButton.Content = Ar.Auth.SignIn.Button;
         AutomationProperties.SetName(ConnectButton, Ar.Auth.SignIn.Button);
+
+        CliButton.Content = Ar.Auth.Cli.Button;
+        AutomationProperties.SetName(CliButton, Ar.Auth.Cli.Button);
+        AutomationProperties.SetHelpText(CliButton, Ar.Auth.Cli.Help);
+        CliButton.Visibility = _services.SignIn.CanUseGitHubCli ? Visibility.Visible : Visibility.Collapsed;
 
         DeviceInstructionsText.Text = Ar.Device.Body;
         AutomationProperties.SetName(CodePane, Ar.Device.Code.Label);
@@ -114,6 +131,7 @@ public partial class SignInView : UserControl, IScreen, ILayoutRegions
     private void Wire()
     {
         ConnectButton.Click += (_, _) => _ = StartDeviceFlowAsync();
+        CliButton.Click += (_, _) => _ = UseGitHubCliAsync();
         CancelButton.Click += (_, _) => CancelFlow();
         CopyCodeButton.Click += (_, _) => CopyCode();
         OpenPageButton.Click += (_, _) => OpenVerificationPage();
@@ -139,7 +157,30 @@ public partial class SignInView : UserControl, IScreen, ILayoutRegions
         }
         catch (OperationCanceledException)
         {
-            ShowStatus(Ar.Device.Cancelled);
+            ShowNotice(Ar.Device.Cancelled);
+        }
+        finally
+        {
+            SetBusy(false);
+        }
+    }
+
+    private async Task UseGitHubCliAsync()
+    {
+        ShowNotice(Ar.Auth.Cli.Reading);
+        SetBusy(true);
+
+        try
+        {
+            var result = await _services.SignIn.UseGitHubCliAsync(CancellationToken.None).ConfigureAwait(true);
+
+            if (!result.Succeeded && result.Error?.Kind == GitHubErrorKind.NotConfigured)
+            {
+                ShowNotice(Ar.Auth.Cli.NotFound, assertive: true);
+                return;
+            }
+
+            Finish(result);
         }
         finally
         {
@@ -153,7 +194,7 @@ public partial class SignInView : UserControl, IScreen, ILayoutRegions
 
         if (string.IsNullOrWhiteSpace(token))
         {
-            ShowStatus(Ar.Auth.SignIn.Token.Required);
+            ShowNotice(Ar.Auth.SignIn.Token.Required, assertive: true);
             TokenBox.Focus();
             return;
         }
@@ -202,7 +243,6 @@ public partial class SignInView : UserControl, IScreen, ILayoutRegions
         var message = ErrorText.Body(error);
 
         ShowStatus(message);
-        AnnouncementRequested?.Invoke(this, new AnnouncementRequest(message, AnnouncementPriority.Assertive));
         ErrorDialog.Show(Window.GetWindow(this), error);
     }
 
@@ -215,15 +255,30 @@ public partial class SignInView : UserControl, IScreen, ILayoutRegions
                 break;
 
             case DeviceFlowStateKind.CodeReady:
+                var userCode = state.UserCode ?? string.Empty;
+                _verificationUrl = string.IsNullOrWhiteSpace(state.VerificationUri)
+                    ? "https://github.com/login/device"
+                    : state.VerificationUri;
+
                 DevicePanel.Visibility = Visibility.Visible;
-                CodePane.SetReadableText(state.UserCode ?? string.Empty);
-                ExpiresText.Text = Strings.Format(Ar.Device.Polling.Countdown, state.PollIntervalSeconds ?? 0);
-                ShowStatus(Ar.Device.Polling.Status);
-                AnnouncementRequested?.Invoke(
-                    this,
-                    new AnnouncementRequest(
-                        Strings.Format(Ar.A11y.Announce.DeviceCode, state.UserCode ?? string.Empty),
-                        AnnouncementPriority.Assertive));
+                CodePane.SetReadableText(userCode);
+
+                var minutesRemaining = state.ExpiresAt is { } expiresAt
+                    ? Math.Max(1, (int)Math.Ceiling((expiresAt - DateTimeOffset.UtcNow).TotalMinutes))
+                    : 15;
+                ExpiresText.Text = Strings.Format(Ar.Device.Polling.Countdown, minutesRemaining);
+
+                var copied = TryCopyToClipboard(userCode);
+                var opened = copied && TryOpenBrowser(_verificationUrl);
+
+                var announcement = opened
+                    ? Strings.Format(Ar.Device.Code.AutoReady, Bidi.Isolate(userCode))
+                    : copied
+                        ? Strings.Format(Ar.Device.Code.AutoCopied, Bidi.Isolate(userCode))
+                        : Strings.Format(Ar.A11y.Announce.DeviceCode, Bidi.Isolate(userCode));
+
+                ShowStatus(announcement + Environment.NewLine + Ar.Device.Polling.Status);
+                AnnouncementRequested?.Invoke(this, new AnnouncementRequest(announcement, AnnouncementPriority.Assertive));
                 CopyCodeButton.Focus();
                 break;
 
@@ -236,7 +291,7 @@ public partial class SignInView : UserControl, IScreen, ILayoutRegions
                 break;
 
             case DeviceFlowStateKind.Expired:
-                ShowStatus(Ar.Device.Expired.Body);
+                ShowNotice(Ar.Device.Expired.Body, assertive: true);
                 break;
 
             case DeviceFlowStateKind.Completed:
@@ -269,29 +324,42 @@ public partial class SignInView : UserControl, IScreen, ILayoutRegions
             return;
         }
 
-        try
+        if (TryCopyToClipboard(code))
         {
-            Clipboard.SetText(code);
             ShowStatus(Ar.Device.Code.Copied);
             AnnouncementRequested?.Invoke(
                 this,
                 new AnnouncementRequest(Ar.A11y.Announce.Copied, AnnouncementPriority.Polite));
         }
-        catch (Exception exception)
-        {
-            _services.Logger.Error(LogOperations.AuthDeviceFlow, exception);
-        }
     }
 
-    private void OpenVerificationPage()
+    private bool TryCopyToClipboard(string text)
     {
         try
         {
-            Process.Start(new ProcessStartInfo("https://github.com/login/device") { UseShellExecute = true });
+            Clipboard.SetText(text);
+            return true;
         }
         catch (Exception exception)
         {
             _services.Logger.Error(LogOperations.AuthDeviceFlow, exception);
+            return false;
+        }
+    }
+
+    private void OpenVerificationPage() => _ = TryOpenBrowser(_verificationUrl);
+
+    private bool TryOpenBrowser(string url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception exception)
+        {
+            _services.Logger.Error(LogOperations.AuthDeviceFlow, exception);
+            return false;
         }
     }
 
@@ -300,6 +368,7 @@ public partial class SignInView : UserControl, IScreen, ILayoutRegions
     private void SetBusy(bool busy)
     {
         ConnectButton.IsEnabled = !busy;
+        CliButton.IsEnabled = !busy;
         TokenButton.IsEnabled = !busy;
         DemoButton.IsEnabled = !busy;
     }

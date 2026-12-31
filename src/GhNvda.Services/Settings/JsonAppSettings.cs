@@ -27,6 +27,7 @@ public sealed class JsonAppSettings : IAppSettings
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
     private readonly string _path;
+    private readonly object _gate = new();
     private SettingsDocument _document = new();
 
     /// <summary>Creates the store for one file path.</summary>
@@ -57,21 +58,24 @@ public sealed class JsonAppSettings : IAppSettings
     /// <inheritdoc />
     public Task LoadAsync(CancellationToken ct)
     {
-        try
+        lock (_gate)
         {
-            if (File.Exists(_path))
+            try
             {
-                var json = File.ReadAllText(_path);
-                var loaded = JsonSerializer.Deserialize<SettingsDocument>(json);
-                if (loaded is not null)
+                if (File.Exists(_path))
                 {
-                    _document = loaded;
+                    var json = File.ReadAllText(_path);
+                    var loaded = JsonSerializer.Deserialize<SettingsDocument>(json);
+                    if (loaded is not null)
+                    {
+                        _document = loaded;
+                    }
                 }
             }
-        }
-        catch
-        {
-            _document = new SettingsDocument();
+            catch
+            {
+                _document = new SettingsDocument();
+            }
         }
 
         return Task.CompletedTask;
@@ -80,22 +84,27 @@ public sealed class JsonAppSettings : IAppSettings
     /// <inheritdoc />
     public Task SaveAsync(CancellationToken ct)
     {
-        try
+        lock (_gate)
         {
-            var folder = Path.GetDirectoryName(_path);
-            if (!string.IsNullOrEmpty(folder))
+            try
             {
-                Directory.CreateDirectory(folder);
-            }
+                var folder = Path.GetDirectoryName(_path);
+                if (!string.IsNullOrEmpty(folder))
+                {
+                    Directory.CreateDirectory(folder);
+                }
 
-            File.WriteAllText(_path, JsonSerializer.Serialize(_document, Options));
-            LastSaveFailed = false;
-        }
-        catch
-        {
-            // Settings that cannot be written are not worth stopping the app for, but the screen has to
-            // know: a switch the user flipped and lost is exactly what a blind user cannot notice.
-            LastSaveFailed = true;
+                var temporary = _path + ".tmp";
+                File.WriteAllText(temporary, JsonSerializer.Serialize(_document, Options));
+                File.Move(temporary, _path, overwrite: true);
+                LastSaveFailed = false;
+            }
+            catch
+            {
+                // Settings that cannot be written are not worth stopping the app for, but the screen has to
+                // know: a switch the user flipped and lost is exactly what a blind user cannot notice.
+                LastSaveFailed = true;
+            }
         }
 
         return Task.CompletedTask;

@@ -104,6 +104,10 @@ public static class LogOperationNames
         LogOperations.GistDetail => Ar.Log.Operation.GistDetail,
         LogOperations.GistCreate => Ar.Log.Operation.GistCreate,
         LogOperations.GistUpdate => Ar.Log.Operation.GistUpdate,
+        LogOperations.AuthCli => Ar.Log.Operation.AuthCli,
+        LogOperations.AuthRestore => Ar.Log.Operation.AuthRestore,
+        LogOperations.UpdateCheck => Ar.Log.Operation.UpdateCheck,
+        LogOperations.UpdateDownload => Ar.Log.Operation.UpdateDownload,
         _ => null,
     };
 }
@@ -380,4 +384,16 @@ public static partial class LogOperations
 
     /// <summary>Changing one gist's description or one of its files. Added by the community pass.</summary>
     public const string GistUpdate = "gist.update";
+
+    /// <summary>Importing an authenticated session from the local GitHub CLI (gh).</summary>
+    public const string AuthCli = "auth.cli";
+
+    /// <summary>Restoring a previously saved session at startup.</summary>
+    public const string AuthRestore = "auth.restore";
+
+    /// <summary>Checking GitHub Releases for a newer version of the application.</summary>
+    public const string UpdateCheck = "update.check";
+
+    /// <summary>Downloading and launching an application update installer.</summary>
+    public const string UpdateDownload = "update.download";
 }

@@ -19,6 +19,7 @@ using GhNvda.Services.PullRequests;
 using GhNvda.Services.Repositories;
 using GhNvda.Services.Search;
 using GhNvda.Services.Social;
+using GhNvda.Services.Updates;
 using GhNvda.Services.Wiki;
 
 namespace GhNvda.App.Screens;
@@ -117,6 +118,9 @@ public sealed class ScreenContext
 
     /// <summary>Where the account's token lives. The panel reads it to describe it, never to show it.</summary>
     public ITokenStore Tokens { get; }
+
+    /// <summary>Auto-updater checking public GitHub Releases matching the installed edition.</summary>
+    public GitHubUpdateService? Updates { get; init; }
 
     /// <summary>The tree and files of one repository, and one commit with its diff.</summary>
     public ICodeService Code { get; }

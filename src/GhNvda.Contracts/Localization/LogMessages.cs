@@ -77,4 +77,16 @@ public static class LogMessages
 
     /// <summary>Organizations finished loading. One argument: how many.</summary>
     public const string OrganizationsLoaded = "Log.Message.OrganizationsLoaded";
+
+    /// <summary>A previously saved session was restored at startup. One argument: the login.</summary>
+    public const string SessionRestored = "Log.Message.SessionRestored";
+
+    /// <summary>A stored token file could not be decrypted or parsed.</summary>
+    public const string TokenUnreadable = "Log.Message.TokenUnreadable";
+
+    /// <summary>An update check completed.</summary>
+    public const string UpdateChecked = "Log.Message.UpdateChecked";
+
+    /// <summary>A newer release was found. One argument: the latest version.</summary>
+    public const string UpdateAvailable = "Log.Message.UpdateAvailable";
 }

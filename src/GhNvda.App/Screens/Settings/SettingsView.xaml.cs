@@ -8,6 +8,7 @@ using GhNvda.Contracts.Abstractions;
 using GhNvda.Contracts.Localization;
 using GhNvda.Contracts.Logging;
 using GhNvda.Services.Settings;
+using GhNvda.Services.Updates;
 
 namespace GhNvda.App.Screens.Settings;
 
@@ -28,17 +29,20 @@ public partial class SettingsView : UserControl, IScreen
 {
     private readonly IAppSettings _settings;
     private readonly IAppLogger _logger;
+    private readonly GitHubUpdateService? _updates;
     private readonly IReadOnlyList<StartSectionChoice> _startSections;
     private readonly List<int> _retentionItems = new();
 
     /// <summary>True while the controls are being filled from the settings, so a fill never saves.</summary>
     private bool _updating;
+    private bool _checkingUpdates;
 
-    /// <summary>Creates the screen over the settings store and the log.</summary>
-    public SettingsView(IAppSettings settings, IAppLogger logger)
+    /// <summary>Creates the screen over the settings store, the log, and the optional auto-updater.</summary>
+    public SettingsView(IAppSettings settings, IAppLogger logger, GitHubUpdateService? updates = null)
     {
         _settings = settings;
         _logger = logger;
+        _updates = updates;
 
         // The sections a user can open on. Only the two that stand on their own are offered: the issue,
         // code and actions sections belong to a repository, and the app has none before the first list
@@ -103,6 +107,17 @@ public partial class SettingsView : UserControl, IScreen
 
         LanguageNote.Text = Ar.Settings.Language.Note;
 
+        UpdatesHeading.Text = Ar.Settings.Section.Updates;
+        var currentVersion = GitHubUpdateService.FormatVersion(GitHubUpdateService.CurrentVersion);
+        var editionLabel = GitHubUpdateService.EditionLabel(GitHubUpdateService.DetectEdition());
+        VersionInfoText.Text = Strings.Format(Ar.Settings.Updates.Current, Bidi.Isolate(currentVersion), editionLabel);
+
+        CheckUpdatesButton.Content = Ar.Settings.Updates.Check;
+        AutomationProperties.SetName(CheckUpdatesButton, Ar.Settings.Updates.Check);
+        AutomationProperties.SetHelpText(CheckUpdatesButton, Ar.Settings.Updates.CheckHelp);
+        AutomationProperties.SetAcceleratorKey(CheckUpdatesButton, "Ctrl+U");
+        CheckUpdatesButton.IsEnabled = _updates is not null;
+
         ResetButton.Content = Ar.Settings.Reset;
         AutomationProperties.SetName(ResetButton, Ar.Settings.Reset);
         AutomationProperties.SetHelpText(ResetButton, Ar.Settings.ResetConfirm.Body);
@@ -119,6 +134,7 @@ public partial class SettingsView : UserControl, IScreen
         AnnounceProgressBox.Checked += (_, _) => OnAnnounceProgressChanged(true);
         AnnounceProgressBox.Unchecked += (_, _) => OnAnnounceProgressChanged(false);
 
+        CheckUpdatesButton.Click += (_, _) => _ = CheckForUpdatesAsync();
         ResetButton.Click += (_, _) => _ = ResetAsync();
     }
 
@@ -376,5 +392,48 @@ public partial class SettingsView : UserControl, IScreen
         AnnouncementRequested?.Invoke(
             this,
             new AnnouncementRequest(SettingsText.ResetDone(), AnnouncementPriority.Polite));
+    }
+
+    private async Task CheckForUpdatesAsync()
+    {
+        if (_updates is null || _checkingUpdates)
+        {
+            return;
+        }
+
+        _checkingUpdates = true;
+        CheckUpdatesButton.IsEnabled = false;
+        UpdateStatusText.Text = Ar.Update.Status.Checking;
+        AnnouncementRequested?.Invoke(this, new AnnouncementRequest(Ar.Update.Status.Checking, AnnouncementPriority.Polite));
+
+        try
+        {
+            var result = await _updates
+                .CheckForUpdateAsync(GitHubUpdateService.CurrentVersion, GitHubUpdateService.DetectEdition(), CancellationToken.None)
+                .ConfigureAwait(true);
+
+            var status = result.StatusArguments.Count == 0
+                ? Strings.Get(result.StatusKey)
+                : Strings.FormatKey(result.StatusKey, result.StatusArguments.ToArray());
+
+            UpdateStatusText.Text = status;
+            AnnouncementRequested?.Invoke(
+                this,
+                new AnnouncementRequest(status, result.Succeeded ? AnnouncementPriority.Polite : AnnouncementPriority.Assertive));
+
+            if (result.Succeeded && result.IsUpdateAvailable)
+            {
+                var launched = UpdateDialog.Show(Window.GetWindow(this), _updates, result);
+                if (launched)
+                {
+                    Application.Current?.Shutdown();
+                }
+            }
+        }
+        finally
+        {
+            _checkingUpdates = false;
+            CheckUpdatesButton.IsEnabled = _updates is not null;
+        }
     }
 }

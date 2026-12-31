@@ -42,6 +42,16 @@
 
             <TextBlock x:Name="LanguageNote" Margin="0,16,0,0" TextWrapping="Wrap" />
 
+            <TextBlock x:Name="UpdatesHeading"
+                       AutomationProperties.HeadingLevel="Level2"
+                       FontSize="16"
+                       Margin="0,16,0,6"
+                       TextWrapping="Wrap" />
+
+            <TextBlock x:Name="VersionInfoText" TextWrapping="Wrap" />
+            <Button x:Name="CheckUpdatesButton" Margin="0,8,0,0" Padding="12,6" HorizontalAlignment="Left" />
+            <TextBlock x:Name="UpdateStatusText" Margin="0,6,0,0" TextWrapping="Wrap" />
+
             <Button x:Name="ResetButton" Margin="0,16,0,0" Padding="12,6" HorizontalAlignment="Left" />
         </StackPanel>
     </ScrollViewer>

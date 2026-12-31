@@ -99,17 +99,21 @@ public partial class App : Application
             // handler arrives on a background thread, so it is dispatched to the window's own thread.
             services.Toasts.Activated += notificationId => OnToastActivated(window, services, notificationId);
 
-            ShowSignIn(window, services);
-            StartupDiagnostics.WriteMarker("sign-in shown");
+            var requestedSection = ReadSection(e.Args);
+            var isDemoOrSample = (e.Args.Contains("--demo") || sampleData) && services.SignIn.SupportsDemoSession;
 
-            // Test hook, placeholder builds only: opens the demo session so the CI job can photograph the
-            // shell without a mouse. It is not a feature and it disappears with the placeholder services.
-            // It shows the screens with no data, which is what the demo session is; there is no switch that
-            // fills them, and --sample-data was removed rather than kept as a name that promised rows the
-            // demo session never had. The switch never reaches a signed-in account or the network.
-            if ((e.Args.Contains("--demo") || sampleData) && services.SignIn.SupportsDemoSession)
+            if (isDemoOrSample)
             {
-                _ = EnterDemoAsync(window, services, ReadSection(e.Args));
+                ShowSignIn(window, services);
+                StartupDiagnostics.WriteMarker("sign-in shown");
+                _ = EnterDemoAsync(window, services, requestedSection);
+            }
+            else
+            {
+                // Restore a previously saved session automatically instead of forcing a new sign-in on
+                // every launch. When no saved token exists (such as a clean first run or CI capture),
+                // ShowSignIn opens immediately.
+                _ = RestoreOrSignInAsync(window, services, requestedSection);
             }
         }
         catch (Exception exception)
@@ -117,6 +121,22 @@ public partial class App : Application
             Fail(exception, StartupStage);
             Shutdown(1);
         }
+    }
+
+    private static async Task RestoreOrSignInAsync(MainWindow window, AppServices services, string? section)
+    {
+        var restored = await services.SignIn.TryRestoreSessionAsync(CancellationToken.None).ConfigureAwait(true);
+
+        if (restored.Account is { } account)
+        {
+            ShowShell(window, services, account, section);
+            services.Announcer.Announce(Strings.Format(Ar.Auth.Session.Restored, Bidi.Isolate(account.DisplayLabel)));
+            StartupDiagnostics.WriteMarker("session restored");
+            return;
+        }
+
+        ShowSignIn(window, services, restored.Expired ? Ar.Auth.Session.Expired : null);
+        StartupDiagnostics.WriteMarker("sign-in shown");
     }
 
     private static async Task EnterDemoAsync(MainWindow window, AppServices services, string? section)
@@ -173,12 +193,28 @@ public partial class App : Application
     // need 1709 or newer, and 1809 is the oldest build still in support when this was written.
     private static bool IsSupportedWindows() => Environment.OSVersion.Version.Build >= 17763;
 
-    private static void ShowSignIn(MainWindow window, AppServices services)
+    private static void ShowSignIn(MainWindow window, AppServices services, string? notice = null)
     {
         var view = new SignInView(services);
+        view.AnnouncementRequested += (_, request) =>
+        {
+            if (request.Priority == Contracts.Abstractions.AnnouncementPriority.Assertive)
+            {
+                services.Announcer.AnnounceError(request.ArabicText);
+            }
+            else
+            {
+                services.Announcer.Announce(request.ArabicText);
+            }
+        };
         view.SignedIn += account => ShowShell(window, services, account);
         window.RootHost.Content = view;
         view.FocusFirstElement();
+
+        if (!string.IsNullOrWhiteSpace(notice))
+        {
+            view.ShowNotice(notice, assertive: true);
+        }
 
         WriteLayoutReport(window);
     }

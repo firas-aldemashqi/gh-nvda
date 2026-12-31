@@ -1,6 +1,7 @@
 <UserControl x:Class="GhNvda.App.Shell.ShellView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:accessibility="clr-namespace:GhNvda.App.Accessibility"
              xmlns:controls="clr-namespace:GhNvda.App.Controls"
              Loaded="OnLoaded"
              PreviewKeyDown="OnPreviewKeyDown"
@@ -13,11 +14,11 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Border x:Name="TopBarRegion"
-                Grid.Row="0"
-                Padding="8"
-                BorderBrush="LightGray"
-                BorderThickness="0,0,0,1">
+        <accessibility:LandmarkBorder x:Name="TopBarRegion"
+                                      Grid.Row="0"
+                                      Padding="8"
+                                      BorderBrush="LightGray"
+                                      BorderThickness="0,0,0,1">
             <DockPanel LastChildFill="True">
                 <Button x:Name="AccountButton"
                         DockPanel.Dock="Left"
@@ -35,7 +36,7 @@
                          Padding="4"
                          VerticalContentAlignment="Center" />
             </DockPanel>
-        </Border>
+        </accessibility:LandmarkBorder>
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
@@ -43,15 +44,14 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <Border x:Name="SidebarRegion"
-                    Grid.Column="0"
-                    Padding="6"
-                    BorderBrush="LightGray"
-                    BorderThickness="0,0,1,0">
+            <accessibility:LandmarkBorder x:Name="SidebarRegion"
+                                          Grid.Column="0"
+                                          Padding="6"
+                                          BorderBrush="LightGray"
+                                          BorderThickness="0,0,1,0">
                 <!--
                     One flat level, the way the navigation in Windows Settings reads: arrow keys move,
-                    Enter selects, and every item announces its position. There is no tree and no nesting,
-                    so nothing has to be expanded before it can be reached.
+                    Enter or Space activates, and every item exposes UIA PositionInSet/SizeOfSet.
                 -->
                 <ListBox x:Name="SectionsList"
                          ItemContainerStyle="{StaticResource Style.NavItem}"
@@ -59,7 +59,7 @@
                          BorderThickness="0"
                          Background="Transparent"
                          ScrollViewer.HorizontalScrollBarVisibility="Disabled" />
-            </Border>
+            </accessibility:LandmarkBorder>
 
             <Grid Grid.Column="1">
                 <Grid.ColumnDefinitions>
@@ -67,34 +67,34 @@
                     <ColumnDefinition Width="3*" />
                 </Grid.ColumnDefinitions>
 
-                <Border x:Name="ListRegion"
-                        Grid.Column="0"
-                        Padding="6"
-                        BorderBrush="LightGray"
-                        BorderThickness="0,0,1,0">
+                <accessibility:LandmarkBorder x:Name="ListRegion"
+                                              Grid.Column="0"
+                                              Padding="6"
+                                              BorderBrush="LightGray"
+                                              BorderThickness="0,0,1,0">
                     <ContentControl x:Name="ListHost" Focusable="False" />
-                </Border>
+                </accessibility:LandmarkBorder>
 
-                <Border x:Name="DetailRegion"
-                        Grid.Column="1"
-                        Padding="6">
+                <accessibility:LandmarkBorder x:Name="DetailRegion"
+                                              Grid.Column="1"
+                                              Padding="6">
                     <ContentControl x:Name="DetailHost" Focusable="False" />
-                </Border>
+                </accessibility:LandmarkBorder>
             </Grid>
         </Grid>
 
-        <Border x:Name="StatusBarRegion"
-                Grid.Row="2"
-                Background="{StaticResource Brush.StatusBar}"
-                BorderBrush="{StaticResource Brush.Border}"
-                BorderThickness="0,1,0,0"
-                Padding="10,8">
+        <accessibility:LandmarkBorder x:Name="StatusBarRegion"
+                                      Grid.Row="2"
+                                      Background="{StaticResource Brush.StatusBar}"
+                                      BorderBrush="{StaticResource Brush.Border}"
+                                      BorderThickness="0,1,0,0"
+                                      Padding="10,8">
             <StackPanel>
                 <TextBlock x:Name="StatusHeading"
                            Style="{StaticResource Style.SectionHeader}"
                            Margin="0,0,0,4" />
                 <controls:ReadOnlyTextPane x:Name="StatusText" MaxHeight="140" MinHeight="52" />
             </StackPanel>
-        </Border>
+        </accessibility:LandmarkBorder>
     </Grid>
 </UserControl>

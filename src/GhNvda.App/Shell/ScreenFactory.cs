@@ -268,7 +268,7 @@ public sealed class ScreenFactory : IScreenFactory
                 return new ErrorLogView(_context.Runner, _context.LogReader, _context.Logger);
 
             case ScreenIds.Settings:
-                return new SettingsView(_context.Settings, _context.Logger);
+                return new SettingsView(_context.Settings, _context.Logger, _context.Updates);
 
             default:
                 return new NotBuiltView(entry.Title);
